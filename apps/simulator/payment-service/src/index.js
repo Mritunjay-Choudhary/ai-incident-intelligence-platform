@@ -1,22 +1,58 @@
 
 import express from "express"
 import "dotenv/config"
+import { randomUUID } from "node:crypto";
 import { faultState } from "./faults.js";
 
 const app = express();
 const PORT = process.env.PORT || 5001;
 
-app.use(express.json());
-
-// Structured logger
-function log(level, message, metadata = {}) {
-  console.log(JSON.stringify({
+// Structured logger. Pass req for request-specific entries.
+function log(level, message, metadata = {}, req = null) {
+  const entry = {
     level,
     service: "payment-service",
     message,
     timestamp: new Date().toISOString(),
     ...metadata,
-  }));
+  };
+
+  if (req?.requestId) {
+    entry.requestId = req.requestId;
+  }
+
+  console.log(JSON.stringify(entry));
+}
+
+// Set request IDs before body parsing and routes so all responses include one.
+app.use((req, res, next) => {
+  const incomingRequestId = req.get("x-request-id");
+  req.requestId = incomingRequestId && /^[A-Za-z0-9_-]{1,64}$/.test(incomingRequestId)
+    ? incomingRequestId
+    : randomUUID();
+  res.setHeader("x-request-id", req.requestId);
+
+  const startedAt = process.hrtime.bigint();
+  res.on("finish", () => {
+    const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+    log("info", "Request completed", {
+      method: req.method,
+      path: req.path,
+      statusCode: res.statusCode,
+      durationMs: Number(durationMs.toFixed(2)),
+    }, req);
+  });
+
+  next();
+});
+
+app.use(express.json());
+
+function createHttpError(statusCode, publicMessage, internalMessage = publicMessage) {
+  const error = new Error(internalMessage);
+  error.statusCode = statusCode;
+  error.publicMessage = publicMessage;
+  return error;
 }
 
 // Health check
@@ -34,20 +70,18 @@ app.get("/api/faults", (req, res) => {
 });
 
 // Enable or disable error injection
-app.post("/api/faults/error", (req, res) => {
-  const { enabled } = req.body;
+app.post("/api/faults/error", (req, res, next) => {
+  const { enabled } = req.body || {};
 
   if (typeof enabled !== "boolean") {
-    return res.status(400).json({
-      message: "enabled must be a boolean",
-    });
+    return next(createHttpError(400, "enabled must be a boolean"));
   }
 
   faultState.errorEnabled = enabled;
 
   log("warn", "Error fault configuration changed", {
     errorEnabled: enabled,
-  });
+  }, req);
 
   return res.status(200).json({
     message: "Error fault configuration updated",
@@ -56,22 +90,18 @@ app.post("/api/faults/error", (req, res) => {
 });
 
 // Enable or disable latency injection
-app.post("/api/faults/latency", (req, res) => {
-  const { enabled, delayMs } = req.body;
+app.post("/api/faults/latency", (req, res, next) => {
+  const { enabled, delayMs } = req.body || {};
 
   if (typeof enabled !== "boolean") {
-    return res.status(400).json({
-      message: "enabled must be a boolean",
-    });
+    return next(createHttpError(400, "enabled must be a boolean"));
   }
 
   if (
     enabled &&
     (!Number.isInteger(delayMs) || delayMs < 1 || delayMs > 5000)
   ) {
-    return res.status(400).json({
-      message: "delayMs must be an integer between 1 and 5000",
-    });
+    return next(createHttpError(400, "delayMs must be an integer between 1 and 5000"));
   }
 
   faultState.latencyEnabled = enabled;
@@ -80,7 +110,7 @@ app.post("/api/faults/latency", (req, res) => {
   log("warn", "Latency fault configuration changed", {
     latencyEnabled: enabled,
     delayMs: faultState.delayMs,
-  });
+  }, req);
 
   return res.status(200).json({
     message: "Latency fault configuration updated",
@@ -98,36 +128,31 @@ app.use("/api/payments", (req, res, next) => {
 
   log("warn", "Artificial latency injected", {
     delayMs: delay,
-  });
+  }, req);
 
   setTimeout(next, delay);
 });
 
 // Payment endpoint
-app.post("/api/payments", (req, res) => {
-  const { orderId, amount } = req.body;
+app.post("/api/payments", (req, res, next) => {
+  const { orderId, amount } = req.body || {};
 
-  log("info", "Payment request received", {
-    orderId,
-    amount,
-  });
-
-  if (!orderId || !amount) {
-    return res.status(400).json({
-      message: "orderId and amount are required",
-    });
+  if (typeof orderId !== "string" || orderId.trim().length === 0) {
+    return next(createHttpError(400, "orderId must be a non-empty string"));
   }
 
-  if (faultState.errorEnabled) {
-    log("error", "Injected payment failure", {
-      orderId,
-    });
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
+    return next(createHttpError(400, "amount must be a positive finite number"));
+  }
 
-    return res.status(500).json({
-      service: "payment-service",
-      error: "Simulated internal payment processing failure",
-      status: "FAILED",
-    });
+  log("info", "Payment request received", {}, req);
+
+  if (faultState.errorEnabled) {
+    return next(createHttpError(
+      500,
+      "Payment processing failed",
+      "Simulated internal payment processing failure",
+    ));
   }
 
   return res.status(200).json({
@@ -140,13 +165,36 @@ app.post("/api/payments", (req, res) => {
 });
 
 // Manual error endpoint kept for direct testing
-app.get("/api/payments/test-error", (req, res) => {
-  log("error", "Manual test error triggered");
+app.get("/api/payments/test-error", (req, res, next) => {
+  return next(createHttpError(
+    500,
+    "Payment processing failed",
+    "Manual test error triggered",
+  ));
+});
 
-  return res.status(500).json({
+// Keep the error handler after all routes and hide internal error details.
+app.use((err, req, res, next) => {
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  const statusCode = Number.isInteger(err.statusCode)
+    ? err.statusCode
+    : (err.status === 400 ? 400 : 500);
+  const publicMessage = err.publicMessage
+    || (statusCode === 400 ? "Invalid request body" : "Internal server error");
+
+  log("error", "Request failed", {
+    error: err.message,
+    stack: err.stack,
+    statusCode,
+  }, req);
+
+  return res.status(statusCode).json({
     service: "payment-service",
-    error: "Internal payment processing error",
-    status: "FAILED",
+    error: publicMessage,
+    requestId: req.requestId,
   });
 });
 
