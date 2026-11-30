@@ -6,6 +6,7 @@ import { faultState } from "./faults.js";
 
 const app = express();
 const PORT = process.env.PORT || 5001;
+let isReady = true;
 
 // Structured logger. Pass req for request-specific entries.
 function log(level, message, metadata = {}, req = null) {
@@ -61,8 +62,47 @@ app.get("/health", (req, res) => {
     service: "payment-service",
     status: "healthy",
     timestamp: new Date().toISOString(),
+    requestId: req.requestId,
   });
 });
+
+// Readiness indicates whether the service should receive production traffic.
+app.get("/ready", (req, res) => {
+  const status = isReady ? "ready" : "not_ready";
+
+  return res.status(isReady ? 200 : 503).json({
+    service: "payment-service",
+    status,
+    timestamp: new Date().toISOString(),
+    requestId: req.requestId,
+  });
+});
+
+// Development-only endpoint for manually exercising readiness checks.
+if (process.env.NODE_ENV !== "production") {
+  app.post("/api/dev/readiness", (req, res, next) => {
+    const { ready } = req.body || {};
+
+    if (typeof ready !== "boolean") {
+      return next(createHttpError(400, "ready must be a boolean"));
+    }
+
+    if (isReady !== ready) {
+      isReady = ready;
+      log("warn", "Readiness state changed", {
+        ready: isReady,
+        status: isReady ? "ready" : "not_ready",
+      }, req);
+    }
+
+    return res.status(200).json({
+      service: "payment-service",
+      status: isReady ? "ready" : "not_ready",
+      timestamp: new Date().toISOString(),
+      requestId: req.requestId,
+    });
+  });
+}
 
 // View current fault configuration
 app.get("/api/faults", (req, res) => {
