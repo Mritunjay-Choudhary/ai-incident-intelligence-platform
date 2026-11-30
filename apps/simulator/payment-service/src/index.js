@@ -4,6 +4,7 @@ import "dotenv/config"
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { faultState } from "./faults.js";
+import { metricsHandler, metricsMiddleware } from "./metrics.js";
 
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -50,7 +51,11 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use(metricsMiddleware);
+
 app.use(express.json());
+
+app.get("/metrics", metricsHandler);
 
 function createHttpError(statusCode, publicMessage, internalMessage = publicMessage) {
   const error = new Error(internalMessage);
