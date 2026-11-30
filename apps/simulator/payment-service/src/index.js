@@ -2,11 +2,14 @@
 import express from "express"
 import "dotenv/config"
 import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
 import { faultState } from "./faults.js";
 
 const app = express();
 const PORT = process.env.PORT || 5001;
+const SHUTDOWN_TIMEOUT_MS = 10_000;
 let isReady = true;
+let shutdownStarted = false;
 
 // Structured logger. Pass req for request-specific entries.
 function log(level, message, metadata = {}, req = null) {
@@ -238,6 +241,46 @@ app.use((err, req, res, next) => {
   });
 });
 
-app.listen(PORT, () => {
+const server = createServer(app);
+
+function shutdown(signal) {
+  if (shutdownStarted) {
+    return;
+  }
+
+  shutdownStarted = true;
+  isReady = false;
+
+  log("warn", "Graceful shutdown initiated", {
+    signal,
+    ready: isReady,
+  });
+
+  const shutdownTimeout = setTimeout(() => {
+    log("warn", "Graceful shutdown timed out; forcing termination", {
+      timeoutMs: SHUTDOWN_TIMEOUT_MS,
+    });
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS);
+
+  server.close((error) => {
+    clearTimeout(shutdownTimeout);
+
+    if (error) {
+      log("error", "Graceful shutdown failed", {
+        error: error.message,
+      });
+      process.exitCode = 1;
+      return;
+    }
+
+    log("info", "Graceful shutdown completed", { signal });
+  });
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+
+server.listen(PORT, () => {
   log("info", `Payment service running on port ${PORT}`);
 });
