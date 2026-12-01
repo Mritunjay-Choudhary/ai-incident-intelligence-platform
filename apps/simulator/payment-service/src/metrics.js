@@ -25,6 +25,10 @@ const httpRequestsInProgress = new Gauge({
 
 // Record route templates, never raw URLs or request IDs, as metric labels.
 export function metricsMiddleware(req, res, next) {
+  if (req.path === "/metrics") {
+    return next();
+  }
+
   const startedAt = process.hrtime.bigint();
   let requestIsActive = true;
   httpRequestsInProgress.inc();
