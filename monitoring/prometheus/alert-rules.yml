@@ -1,0 +1,30 @@
+
+groups:
+  - name: payment-service-alerts
+    rules:
+      - alert: HighPaymentServiceErrorRate
+        expr: sum(rate(http_requests_total{job="payment-service", status_code=~"5..", route!="/metrics"}[1m])) > 0.1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: High Payment Service error rate
+          description: Payment Service is returning 5xx responses at more than 0.1 requests per second over the last minute.
+
+      - alert: HighPaymentServiceP95Latency
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="payment-service", route!="/metrics"}[5m]))) > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: High Payment Service P95 latency
+          description: The Payment Service P95 HTTP request duration across all routes has exceeded 1 second.
+
+      - alert: PaymentServiceDown
+        expr: up{job="payment-service"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: Payment Service is down
+          description: Prometheus has been unable to scrape the Payment Service target for at least 30 seconds.
