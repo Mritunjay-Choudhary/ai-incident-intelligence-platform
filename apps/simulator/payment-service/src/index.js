@@ -11,6 +11,55 @@ const PORT = process.env.PORT || 5001;
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 let isReady = true;
 let shutdownStarted = false;
+const loggedErrors = new WeakSet();
+
+function getRouteTemplate(req) {
+  const routePath = req.route?.path;
+
+  if (!routePath) {
+    return "unmatched";
+  }
+
+  const routePaths = Array.isArray(routePath) ? routePath : [routePath];
+  if (routePaths.some((path) => typeof path !== "string")) {
+    return "unmatched";
+  }
+
+  const baseUrl = req.baseUrl || "";
+  return `${baseUrl}${routePaths.join("|")}` || "/";
+}
+
+function redactSensitiveText(value) {
+  return String(value)
+    .replace(/(["']?\bauthorization\b["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|(?:bearer|basic)\s+\S+|\S+)/gi, "$1[REDACTED]")
+    .replace(/(["']?\b(?:password|passwd|pwd|token|jwt|secret|api[_-]?key|access[_-]?key|card(?:[_-]?number)?|pan|cvv|cvc)\b["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, "$1[REDACTED]")
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[REDACTED_JWT]")
+    .replace(/\b(?:\d[ -]?){13,19}\b/g, "[REDACTED_PAYMENT_NUMBER]")
+    .slice(0, 4000);
+}
+
+function logRequestError(error, req, statusCode) {
+  if (error && (typeof error === "object" || typeof error === "function")) {
+    if (loggedErrors.has(error)) {
+      return;
+    }
+    loggedErrors.add(error);
+  }
+
+  const rawName = typeof error?.name === "string" ? error.name : "Error";
+  const rawCode = typeof error?.code === "string" ? error.code : undefined;
+  const rawMessage = typeof error?.message === "string"
+    ? error.message
+    : "Non-Error value passed to error handler";
+
+  log("error", "Request failed", {
+    statusCode,
+    errorName: /^[A-Za-z][A-Za-z0-9_.]{0,63}$/.test(rawName) ? rawName : "Error",
+    ...(rawCode && /^[A-Za-z0-9_.-]{1,64}$/.test(rawCode) ? { errorCode: rawCode } : {}),
+    errorMessage: redactSensitiveText(rawMessage),
+    ...(typeof error?.stack === "string" ? { stack: redactSensitiveText(error.stack) } : {}),
+  }, req);
+}
 
 // Structured logger. Pass req for request-specific entries.
 function log(level, message, metadata = {}, req = null) {
@@ -42,7 +91,7 @@ app.use((req, res, next) => {
     const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
     log("info", "Request completed", {
       method: req.method,
-      path: req.path,
+      route: getRouteTemplate(req),
       statusCode: res.statusCode,
       durationMs: Number(durationMs.toFixed(2)),
     }, req);
@@ -224,6 +273,7 @@ app.get("/api/payments/test-error", (req, res, next) => {
 // Keep the error handler after all routes and hide internal error details.
 app.use((err, req, res, next) => {
   if (res.headersSent) {
+    logRequestError(err, req, res.statusCode);
     return next(err);
   }
 
@@ -233,11 +283,7 @@ app.use((err, req, res, next) => {
   const publicMessage = err.publicMessage
     || (statusCode === 400 ? "Invalid request body" : "Internal server error");
 
-  log("error", "Request failed", {
-    error: err.message,
-    stack: err.stack,
-    statusCode,
-  }, req);
+  logRequestError(err, req, statusCode);
 
   return res.status(statusCode).json({
     service: "payment-service",
