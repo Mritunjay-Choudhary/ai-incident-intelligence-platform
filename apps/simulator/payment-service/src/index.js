@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { faultState } from "./faults.js";
 import { metricsHandler, metricsMiddleware } from "./metrics.js";
-import { trace } from "@opentelemetry/api";
+import { isSpanContextValid, trace } from "@opentelemetry/api";
 
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -144,6 +144,14 @@ function log(level, message, metadata = {}, req = null) {
 
   if (req?.requestId) {
     entry.requestId = req.requestId;
+  }
+
+  const activeSpan = trace.getActiveSpan();
+  const spanContext = activeSpan?.spanContext();
+
+  if (spanContext && isSpanContextValid(spanContext)) {
+    entry.trace_id = spanContext.traceId;
+    entry.span_id = spanContext.spanId;
   }
 
   console.log(JSON.stringify(entry));
