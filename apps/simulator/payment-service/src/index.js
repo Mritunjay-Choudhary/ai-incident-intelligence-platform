@@ -1,10 +1,12 @@
 
+import { shutdownTracing } from "./tracing.js";
 import express from "express"
 import "dotenv/config"
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { faultState } from "./faults.js";
 import { metricsHandler, metricsMiddleware } from "./metrics.js";
+import { trace } from "@opentelemetry/api";
 
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -36,6 +38,75 @@ function redactSensitiveText(value) {
     .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[REDACTED_JWT]")
     .replace(/\b(?:\d[ -]?){13,19}\b/g, "[REDACTED_PAYMENT_NUMBER]")
     .slice(0, 4000);
+}
+
+function getOpenTelemetryShutdownErrorDetails(error) {
+  const safeErrorCodes = new Set([
+    "ECONNREFUSED",
+    "ECONNRESET",
+    "ETIMEDOUT",
+    "EHOSTUNREACH",
+    "ENOTFOUND",
+    "EPIPE",
+  ]);
+  const errors = [];
+  const seenErrors = new Set();
+  const pendingErrors = [error];
+
+  while (pendingErrors.length > 0 && errors.length < 3) {
+    const currentError = pendingErrors.shift();
+    if (
+      !currentError ||
+      (typeof currentError !== "object" && typeof currentError !== "function") ||
+      seenErrors.has(currentError)
+    ) {
+      continue;
+    }
+
+    seenErrors.add(currentError);
+    errors.push(currentError);
+
+    if (currentError.cause) {
+      pendingErrors.push(currentError.cause);
+    }
+    if (Array.isArray(currentError.errors)) {
+      pendingErrors.push(...currentError.errors.slice(0, 2));
+    }
+  }
+
+  const errorName = typeof error?.name === "string" ? error.name : "Error";
+  const safeErrorNamePattern = /^(?:Error|AggregateError|TypeError|RangeError|ReferenceError|SyntaxError|[A-Z][A-Za-z0-9]*(?:Error|Exception|Failure))$/;
+  const nameForLog = safeErrorNamePattern.test(errorName) ? errorName : "Error";
+  const rawMessages = errors.map((cause) => {
+    const rawCauseName = typeof cause.name === "string" ? cause.name : "Error";
+    const name = safeErrorNamePattern.test(rawCauseName) ? rawCauseName : "Error";
+    const message = typeof cause.message === "string" ? cause.message : "Unknown shutdown error";
+    return `${name}: ${message}`;
+  });
+  if (rawMessages.length === 0) {
+    rawMessages.push(typeof error === "string" ? error : "Unknown shutdown error");
+  }
+  const combinedMessage = rawMessages.join(" <- ");
+  const messageForLog = redactSensitiveText(combinedMessage)
+    .replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/-]+=*/gi, "[REDACTED_AUTH]")
+    .replace(/\bhttps?:\/\/[^\s"'<>]+/gi, "[REDACTED_URL]")
+    .replace(/(\bOTEL_[A-Z0-9_]+\s*=\s*)[^\s,;]+/gi, "$1[REDACTED]")
+    .replace(/(["']?\b(?:endpoint|headers|credentials?|client[_-]?secret)\b["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, "$1[REDACTED]")
+    .slice(0, 1000);
+  const causeErrorCodes = errors
+    .map((cause) => cause.code)
+    .filter((code) => typeof code === "string" && safeErrorCodes.has(code));
+  const errorCode = causeErrorCodes[0];
+  const classificationText = `${errorName} ${causeErrorCodes.join(" ")} ${combinedMessage}`;
+  const isExporterFlushFailure = /(?:otlp|export(?:er|ing)?|flush)/i.test(classificationText)
+    || /\b(?:ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENOTFOUND|EPIPE)\b/.test(classificationText);
+
+  return {
+    shutdownFailureType: isExporterFlushFailure ? "exporter_flush" : "sdk_shutdown",
+    errorName: nameForLog,
+    ...(errorCode && safeErrorCodes.has(errorCode) ? { errorCode } : {}),
+    errorMessage: messageForLog,
+  };
 }
 
 function logRequestError(error, req, statusCode) {
@@ -81,14 +152,22 @@ function log(level, message, metadata = {}, req = null) {
 // Set request IDs before body parsing and routes so all responses include one.
 app.use((req, res, next) => {
   const incomingRequestId = req.get("x-request-id");
+
   req.requestId = incomingRequestId && /^[A-Za-z0-9_-]{1,64}$/.test(incomingRequestId)
     ? incomingRequestId
     : randomUUID();
+
   res.setHeader("x-request-id", req.requestId);
 
+  const activeSpan = trace.getActiveSpan();
+
+  activeSpan?.setAttribute("app.request_id", req.requestId);
+
   const startedAt = process.hrtime.bigint();
+
   res.on("finish", () => {
     const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+
     log("info", "Request completed", {
       method: req.method,
       route: getRouteTemplate(req),
@@ -314,18 +393,27 @@ function shutdown(signal) {
     process.exit(1);
   }, SHUTDOWN_TIMEOUT_MS);
 
-  server.close((error) => {
-    clearTimeout(shutdownTimeout);
-
+  server.close(async (error) => {
     if (error) {
       log("error", "Graceful shutdown failed", {
         error: error.message,
       });
       process.exitCode = 1;
-      return;
     }
 
-    log("info", "Graceful shutdown completed", { signal });
+    try {
+      await shutdownTracing();
+
+      if (!error) {
+        log("info", "Graceful shutdown completed", { signal });
+        clearTimeout(shutdownTimeout);
+      }
+    } catch (tracingError) {
+      log("error", "OpenTelemetry shutdown failed", {
+        ...getOpenTelemetryShutdownErrorDetails(tracingError),
+      });
+      process.exitCode = 1;
+    }
   });
 }
 
