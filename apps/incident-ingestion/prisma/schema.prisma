@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum IncidentSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+
+enum IncidentStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+  CLOSED
+}
+
+enum AlertStatus {
+  FIRING
+  RESOLVED
+}
+
+model Incident {
+  id         String           @id @default(uuid()) @db.Uuid
+  title      String
+  service    String
+  severity   IncidentSeverity
+  status     IncidentStatus   @default(OPEN)
+  startedAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  resolvedAt DateTime?
+
+  alerts IncidentAlert[]
+
+  @@index([status])
+  @@index([service])
+  @@index([startedAt])
+}
+
+model Alert {
+  id            String      @id @default(uuid()) @db.Uuid
+  fingerprint   String      @unique
+  alertName     String
+  currentStatus AlertStatus
+  labels        Json        @default("{}") @db.JsonB
+  annotations   Json        @default("{}") @db.JsonB
+  startsAt      DateTime
+  endsAt        DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  incidents IncidentAlert[]
+  events    AlertEvent[]
+
+  @@index([currentStatus])
+  @@index([startsAt])
+}
+
+model IncidentAlert {
+  incidentId String   @db.Uuid
+  alertId    String   @db.Uuid
+  createdAt  DateTime @default(now())
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  alert    Alert    @relation(fields: [alertId], references: [id], onDelete: Cascade)
+
+  @@unique([incidentId, alertId])
+  @@index([alertId])
+}
+
+model AlertEvent {
+  id         String      @id @default(uuid()) @db.Uuid
+  alertId    String      @db.Uuid
+  status     AlertStatus
+  receivedAt DateTime    @default(now())
+  payload    Json        @db.JsonB
+
+  alert Alert @relation(fields: [alertId], references: [id], onDelete: Restrict)
+
+  @@index([alertId, receivedAt])
+}
