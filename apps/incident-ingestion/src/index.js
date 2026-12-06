@@ -1,5 +1,6 @@
 
 import express from "express";
+import alertsRouter from "./routes/alerts.js";
 
 import {
   connectDatabase,
@@ -12,6 +13,7 @@ const app = express();
 const port = Number.parseInt(process.env.PORT ?? "3002", 10);
 
 app.use(express.json());
+app.use("/api/v1/alerts", alertsRouter);
 
 // Liveness check: Is the application process running?
 app.get("/health", (_request, response) => {
@@ -40,6 +42,16 @@ app.get("/ready", async (_request, response) => {
       database: "disconnected",
     });
   }
+});
+
+app.use((error, _request, response, next) => {
+  if (error instanceof SyntaxError && error.status === 400 && "body" in error) {
+    return response.status(400).json({
+      error: "Malformed JSON request body",
+    });
+  }
+
+  return next(error);
 });
 
 let server;
