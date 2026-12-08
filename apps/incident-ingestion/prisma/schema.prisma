@@ -20,6 +20,7 @@ enum IncidentStatus {
   ACKNOWLEDGED
   RESOLVED
   CLOSED
+  FIRING
 }
 
 enum AlertStatus {
@@ -29,6 +30,7 @@ enum AlertStatus {
 
 model Incident {
   id         String           @id @default(uuid()) @db.Uuid
+  groupKey   String?          @unique
   title      String
   service    String
   severity   IncidentSeverity

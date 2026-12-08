@@ -23,7 +23,8 @@ export const IncidentStatus = {
   OPEN: 'OPEN',
   ACKNOWLEDGED: 'ACKNOWLEDGED',
   RESOLVED: 'RESOLVED',
-  CLOSED: 'CLOSED'
+  CLOSED: 'CLOSED',
+  FIRING: 'FIRING'
 } as const
 
 export type IncidentStatus = (typeof IncidentStatus)[keyof typeof IncidentStatus]

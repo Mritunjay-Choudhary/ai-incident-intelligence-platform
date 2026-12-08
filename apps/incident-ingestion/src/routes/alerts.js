@@ -1,4 +1,5 @@
 import express from "express";
+import { persistAlertmanagerPayload } from "../services/alertPersistence.js";
 
 const router = express.Router();
 const ALERT_STATUSES = new Set(["firing", "resolved"]);
@@ -134,7 +135,7 @@ function validateWebhookPayload(payload) {
   return errors;
 }
 
-router.post("/webhook", (request, response) => {
+router.post("/webhook", async (request, response) => {
   const errors = validateWebhookPayload(request.body);
 
   if (errors.length > 0) {
@@ -144,9 +145,11 @@ router.post("/webhook", (request, response) => {
     });
   }
 
+  const processedAlerts = await persistAlertmanagerPayload(request.body);
+
   return response.status(200).json({
     message: "Alertmanager webhook received",
-    receivedAlerts: request.body.alerts.length,
+    receivedAlerts: processedAlerts,
     groupKey: request.body.groupKey,
   });
 });

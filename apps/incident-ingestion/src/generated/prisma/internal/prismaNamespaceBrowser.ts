@@ -75,6 +75,7 @@ export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof
 
 export const IncidentScalarFieldEnum = {
   id: 'id',
+  groupKey: 'groupKey',
   title: 'title',
   service: 'service',
   severity: 'severity',

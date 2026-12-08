@@ -26,6 +26,7 @@ export type AggregateIncident = {
 
 export type IncidentMinAggregateOutputType = {
   id: string | null
+  groupKey: string | null
   title: string | null
   service: string | null
   severity: $Enums.IncidentSeverity | null
@@ -37,6 +38,7 @@ export type IncidentMinAggregateOutputType = {
 
 export type IncidentMaxAggregateOutputType = {
   id: string | null
+  groupKey: string | null
   title: string | null
   service: string | null
   severity: $Enums.IncidentSeverity | null
@@ -48,6 +50,7 @@ export type IncidentMaxAggregateOutputType = {
 
 export type IncidentCountAggregateOutputType = {
   id: number
+  groupKey: number
   title: number
   service: number
   severity: number
@@ -61,6 +64,7 @@ export type IncidentCountAggregateOutputType = {
 
 export type IncidentMinAggregateInputType = {
   id?: true
+  groupKey?: true
   title?: true
   service?: true
   severity?: true
@@ -72,6 +76,7 @@ export type IncidentMinAggregateInputType = {
 
 export type IncidentMaxAggregateInputType = {
   id?: true
+  groupKey?: true
   title?: true
   service?: true
   severity?: true
@@ -83,6 +88,7 @@ export type IncidentMaxAggregateInputType = {
 
 export type IncidentCountAggregateInputType = {
   id?: true
+  groupKey?: true
   title?: true
   service?: true
   severity?: true
@@ -167,6 +173,7 @@ export type IncidentGroupByArgs<ExtArgs extends runtime.Types.Extensions.Interna
 
 export type IncidentGroupByOutputType = {
   id: string
+  groupKey: string | null
   title: string
   service: string
   severity: $Enums.IncidentSeverity
@@ -199,6 +206,7 @@ export type IncidentWhereInput = {
   OR?: Prisma.IncidentWhereInput[]
   NOT?: Prisma.IncidentWhereInput | Prisma.IncidentWhereInput[]
   id?: Prisma.UuidFilter<"Incident"> | string
+  groupKey?: Prisma.StringNullableFilter<"Incident"> | string | null
   title?: Prisma.StringFilter<"Incident"> | string
   service?: Prisma.StringFilter<"Incident"> | string
   severity?: Prisma.EnumIncidentSeverityFilter<"Incident"> | $Enums.IncidentSeverity
@@ -211,6 +219,7 @@ export type IncidentWhereInput = {
 
 export type IncidentOrderByWithRelationInput = {
   id?: Prisma.SortOrder
+  groupKey?: Prisma.SortOrderInput | Prisma.SortOrder
   title?: Prisma.SortOrder
   service?: Prisma.SortOrder
   severity?: Prisma.SortOrder
@@ -223,6 +232,7 @@ export type IncidentOrderByWithRelationInput = {
 
 export type IncidentWhereUniqueInput = Prisma.AtLeast<{
   id?: string
+  groupKey?: string
   AND?: Prisma.IncidentWhereInput | Prisma.IncidentWhereInput[]
   OR?: Prisma.IncidentWhereInput[]
   NOT?: Prisma.IncidentWhereInput | Prisma.IncidentWhereInput[]
@@ -234,10 +244,11 @@ export type IncidentWhereUniqueInput = Prisma.AtLeast<{
   updatedAt?: Prisma.DateTimeFilter<"Incident"> | Date | string
   resolvedAt?: Prisma.DateTimeNullableFilter<"Incident"> | Date | string | null
   alerts?: Prisma.IncidentAlertListRelationFilter
-}, "id">
+}, "id" | "groupKey">
 
 export type IncidentOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
+  groupKey?: Prisma.SortOrderInput | Prisma.SortOrder
   title?: Prisma.SortOrder
   service?: Prisma.SortOrder
   severity?: Prisma.SortOrder
@@ -255,6 +266,7 @@ export type IncidentScalarWhereWithAggregatesInput = {
   OR?: Prisma.IncidentScalarWhereWithAggregatesInput[]
   NOT?: Prisma.IncidentScalarWhereWithAggregatesInput | Prisma.IncidentScalarWhereWithAggregatesInput[]
   id?: Prisma.UuidWithAggregatesFilter<"Incident"> | string
+  groupKey?: Prisma.StringNullableWithAggregatesFilter<"Incident"> | string | null
   title?: Prisma.StringWithAggregatesFilter<"Incident"> | string
   service?: Prisma.StringWithAggregatesFilter<"Incident"> | string
   severity?: Prisma.EnumIncidentSeverityWithAggregatesFilter<"Incident"> | $Enums.IncidentSeverity
@@ -266,6 +278,7 @@ export type IncidentScalarWhereWithAggregatesInput = {
 
 export type IncidentCreateInput = {
   id?: string
+  groupKey?: string | null
   title: string
   service: string
   severity: $Enums.IncidentSeverity
@@ -278,6 +291,7 @@ export type IncidentCreateInput = {
 
 export type IncidentUncheckedCreateInput = {
   id?: string
+  groupKey?: string | null
   title: string
   service: string
   severity: $Enums.IncidentSeverity
@@ -290,6 +304,7 @@ export type IncidentUncheckedCreateInput = {
 
 export type IncidentUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  groupKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   title?: Prisma.StringFieldUpdateOperationsInput | string
   service?: Prisma.StringFieldUpdateOperationsInput | string
   severity?: Prisma.EnumIncidentSeverityFieldUpdateOperationsInput | $Enums.IncidentSeverity
@@ -302,6 +317,7 @@ export type IncidentUpdateInput = {
 
 export type IncidentUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  groupKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   title?: Prisma.StringFieldUpdateOperationsInput | string
   service?: Prisma.StringFieldUpdateOperationsInput | string
   severity?: Prisma.EnumIncidentSeverityFieldUpdateOperationsInput | $Enums.IncidentSeverity
@@ -314,6 +330,7 @@ export type IncidentUncheckedUpdateInput = {
 
 export type IncidentCreateManyInput = {
   id?: string
+  groupKey?: string | null
   title: string
   service: string
   severity: $Enums.IncidentSeverity
@@ -325,6 +342,7 @@ export type IncidentCreateManyInput = {
 
 export type IncidentUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  groupKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   title?: Prisma.StringFieldUpdateOperationsInput | string
   service?: Prisma.StringFieldUpdateOperationsInput | string
   severity?: Prisma.EnumIncidentSeverityFieldUpdateOperationsInput | $Enums.IncidentSeverity
@@ -336,6 +354,7 @@ export type IncidentUpdateManyMutationInput = {
 
 export type IncidentUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  groupKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   title?: Prisma.StringFieldUpdateOperationsInput | string
   service?: Prisma.StringFieldUpdateOperationsInput | string
   severity?: Prisma.EnumIncidentSeverityFieldUpdateOperationsInput | $Enums.IncidentSeverity
@@ -347,6 +366,7 @@ export type IncidentUncheckedUpdateManyInput = {
 
 export type IncidentCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  groupKey?: Prisma.SortOrder
   title?: Prisma.SortOrder
   service?: Prisma.SortOrder
   severity?: Prisma.SortOrder
@@ -358,6 +378,7 @@ export type IncidentCountOrderByAggregateInput = {
 
 export type IncidentMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  groupKey?: Prisma.SortOrder
   title?: Prisma.SortOrder
   service?: Prisma.SortOrder
   severity?: Prisma.SortOrder
@@ -369,6 +390,7 @@ export type IncidentMaxOrderByAggregateInput = {
 
 export type IncidentMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  groupKey?: Prisma.SortOrder
   title?: Prisma.SortOrder
   service?: Prisma.SortOrder
   severity?: Prisma.SortOrder
@@ -385,6 +407,10 @@ export type IncidentScalarRelationFilter = {
 
 export type StringFieldUpdateOperationsInput = {
   set?: string
+}
+
+export type NullableStringFieldUpdateOperationsInput = {
+  set?: string | null
 }
 
 export type EnumIncidentSeverityFieldUpdateOperationsInput = {
@@ -419,6 +445,7 @@ export type IncidentUpdateOneRequiredWithoutAlertsNestedInput = {
 
 export type IncidentCreateWithoutAlertsInput = {
   id?: string
+  groupKey?: string | null
   title: string
   service: string
   severity: $Enums.IncidentSeverity
@@ -430,6 +457,7 @@ export type IncidentCreateWithoutAlertsInput = {
 
 export type IncidentUncheckedCreateWithoutAlertsInput = {
   id?: string
+  groupKey?: string | null
   title: string
   service: string
   severity: $Enums.IncidentSeverity
@@ -457,6 +485,7 @@ export type IncidentUpdateToOneWithWhereWithoutAlertsInput = {
 
 export type IncidentUpdateWithoutAlertsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  groupKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   title?: Prisma.StringFieldUpdateOperationsInput | string
   service?: Prisma.StringFieldUpdateOperationsInput | string
   severity?: Prisma.EnumIncidentSeverityFieldUpdateOperationsInput | $Enums.IncidentSeverity
@@ -468,6 +497,7 @@ export type IncidentUpdateWithoutAlertsInput = {
 
 export type IncidentUncheckedUpdateWithoutAlertsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  groupKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   title?: Prisma.StringFieldUpdateOperationsInput | string
   service?: Prisma.StringFieldUpdateOperationsInput | string
   severity?: Prisma.EnumIncidentSeverityFieldUpdateOperationsInput | $Enums.IncidentSeverity
@@ -510,6 +540,7 @@ export type IncidentCountOutputTypeCountAlertsArgs<ExtArgs extends runtime.Types
 
 export type IncidentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  groupKey?: boolean
   title?: boolean
   service?: boolean
   severity?: boolean
@@ -523,6 +554,7 @@ export type IncidentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
 
 export type IncidentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  groupKey?: boolean
   title?: boolean
   service?: boolean
   severity?: boolean
@@ -534,6 +566,7 @@ export type IncidentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
 
 export type IncidentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  groupKey?: boolean
   title?: boolean
   service?: boolean
   severity?: boolean
@@ -545,6 +578,7 @@ export type IncidentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
 
 export type IncidentSelectScalar = {
   id?: boolean
+  groupKey?: boolean
   title?: boolean
   service?: boolean
   severity?: boolean
@@ -554,7 +588,7 @@ export type IncidentSelectScalar = {
   resolvedAt?: boolean
 }
 
-export type IncidentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "title" | "service" | "severity" | "status" | "startedAt" | "updatedAt" | "resolvedAt", ExtArgs["result"]["incident"]>
+export type IncidentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "groupKey" | "title" | "service" | "severity" | "status" | "startedAt" | "updatedAt" | "resolvedAt", ExtArgs["result"]["incident"]>
 export type IncidentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   alerts?: boolean | Prisma.Incident$alertsArgs<ExtArgs>
   _count?: boolean | Prisma.IncidentCountOutputTypeDefaultArgs<ExtArgs>
@@ -569,6 +603,7 @@ export type $IncidentPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
+    groupKey: string | null
     title: string
     service: string
     severity: $Enums.IncidentSeverity
@@ -1001,6 +1036,7 @@ export interface Prisma__IncidentClient<T, Null = never, ExtArgs extends runtime
  */
 export interface IncidentFieldRefs {
   readonly id: Prisma.FieldRef<"Incident", 'String'>
+  readonly groupKey: Prisma.FieldRef<"Incident", 'String'>
   readonly title: Prisma.FieldRef<"Incident", 'String'>
   readonly service: Prisma.FieldRef<"Incident", 'String'>
   readonly severity: Prisma.FieldRef<"Incident", 'IncidentSeverity'>
