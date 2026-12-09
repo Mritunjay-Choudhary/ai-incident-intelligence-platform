@@ -12,6 +12,7 @@
     "start": "node src/index.js",
     "predev": "npm run prisma:build",
     "dev": "node --watch src/index.js",
+    "test": "npm run prisma:build && node --test --test-isolation=none",
     "prisma:generate": "prisma generate",
     "prisma:build": "npm run prisma:generate && tsc --project tsconfig.prisma.json",
     "prisma:migrate": "prisma migrate dev --name init",
