@@ -54,7 +54,8 @@ export const ModelName = {
   Incident: 'Incident',
   Alert: 'Alert',
   IncidentAlert: 'IncidentAlert',
-  AlertEvent: 'AlertEvent'
+  AlertEvent: 'AlertEvent',
+  Outbox: 'Outbox'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -82,7 +83,8 @@ export const IncidentScalarFieldEnum = {
   status: 'status',
   startedAt: 'startedAt',
   updatedAt: 'updatedAt',
-  resolvedAt: 'resolvedAt'
+  resolvedAt: 'resolvedAt',
+  initialContextCollectionId: 'initialContextCollectionId'
 } as const
 
 export type IncidentScalarFieldEnum = (typeof IncidentScalarFieldEnum)[keyof typeof IncidentScalarFieldEnum]
@@ -122,6 +124,23 @@ export const AlertEventScalarFieldEnum = {
 } as const
 
 export type AlertEventScalarFieldEnum = (typeof AlertEventScalarFieldEnum)[keyof typeof AlertEventScalarFieldEnum]
+
+
+export const OutboxScalarFieldEnum = {
+  id: 'id',
+  collectionId: 'collectionId',
+  incidentId: 'incidentId',
+  status: 'status',
+  attemptCount: 'attemptCount',
+  lastError: 'lastError',
+  createdAt: 'createdAt',
+  lastAttemptAt: 'lastAttemptAt',
+  dispatchedAt: 'dispatchedAt',
+  claimToken: 'claimToken',
+  leaseExpiresAt: 'leaseExpiresAt'
+} as const
+
+export type OutboxScalarFieldEnum = (typeof OutboxScalarFieldEnum)[keyof typeof OutboxScalarFieldEnum]
 
 
 export const SortOrder = {

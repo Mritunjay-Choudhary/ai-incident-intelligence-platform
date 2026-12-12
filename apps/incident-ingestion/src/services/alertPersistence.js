@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { prisma, transactionOptions, databasePool } from "../config/database.js";
 
 const ALERT_STATUS_MAP = {
@@ -143,6 +144,7 @@ async function refreshAffectedIncidents(transaction, incidentId, alertIds, isTru
     select: {
       id: true,
       status: true,
+      initialContextCollectionId: true,
       startedAt: true,
       resolvedAt: true,
       alerts: {
@@ -183,6 +185,25 @@ async function refreshAffectedIncidents(transaction, incidentId, alertIds, isTru
       if (incident.status !== "FIRING" || incident.resolvedAt !== null) {
         data.status = "FIRING";
         data.resolvedAt = null;
+      }
+
+      if (incident.initialContextCollectionId == null) {
+        const collectionId = randomUUID();
+        // Compare-and-set is safe when concurrent notifications both observe
+        // a null marker: only one transaction can claim the initial run.
+        const claimed = await transaction.incident.updateMany({
+          where: {
+            id: incident.id,
+            initialContextCollectionId: null,
+          },
+          data: { initialContextCollectionId: collectionId },
+        });
+
+        if (claimed.count === 1) {
+          await transaction.outbox.create({
+            data: { collectionId, incidentId: incident.id },
+          });
+        }
       }
     } else if (
       !isTruncated &&

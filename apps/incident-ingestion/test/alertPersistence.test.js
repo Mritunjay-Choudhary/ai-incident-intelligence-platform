@@ -11,6 +11,7 @@ class InMemoryPrisma {
     incidents: new Map(),
     incidentAlert: new Set(),
     events: [],
+    outbox: new Map(),
   };
 
   transactionTail = Promise.resolve();
@@ -25,8 +26,10 @@ class InMemoryPrisma {
       upsert: this.upsertIncident.bind(this),
       findMany: this.findIncidents.bind(this),
       update: this.updateIncident.bind(this),
+      updateMany: this.updateIncidents.bind(this),
     };
     this.incidentAlert = { createMany: this.createIncidentAlerts.bind(this) };
+    this.outbox = { create: this.createOutboxRecord.bind(this) };
   }
 
   async $transaction(callback) {
@@ -97,7 +100,12 @@ class InMemoryPrisma {
     );
 
     if (!incident) {
-      incident = { id: randomUUID(), ...structuredClone(create), updatedAt: new Date() };
+      incident = {
+        id: randomUUID(),
+        initialContextCollectionId: null,
+        ...structuredClone(create),
+        updatedAt: new Date(),
+      };
       this.state.incidents.set(incident.id, incident);
     } else {
       Object.assign(incident, structuredClone(update), { updatedAt: new Date() });
@@ -120,6 +128,21 @@ class InMemoryPrisma {
     return { count };
   }
 
+  async createOutboxRecord({ data }) {
+    if (this.state.outbox.has(data.collectionId)) {
+      throw Object.assign(new Error("duplicate collectionId"), { code: "P2002" });
+    }
+    const record = {
+      id: randomUUID(),
+      status: "PENDING",
+      attemptCount: 0,
+      createdAt: new Date(),
+      ...structuredClone(data),
+    };
+    this.state.outbox.set(record.collectionId, record);
+    return structuredClone(record);
+  }
+
   async findIncidents({ where, select }) {
     const alertIds = new Set(where.OR[1].alerts.some.alertId.in);
     const incidentIds = new Set([
@@ -134,6 +157,7 @@ class InMemoryPrisma {
       .map((incident) => ({
         id: incident.id,
         status: incident.status,
+        initialContextCollectionId: incident.initialContextCollectionId,
         ...(select.startedAt && { startedAt: incident.startedAt }),
         resolvedAt: incident.resolvedAt,
         alerts: [...this.state.incidentAlert]
@@ -150,6 +174,15 @@ class InMemoryPrisma {
     const incident = this.state.incidents.get(where.id);
     Object.assign(incident, structuredClone(data), { updatedAt: new Date() });
     return structuredClone(incident);
+  }
+
+  async updateIncidents({ where, data }) {
+    const incident = this.state.incidents.get(where.id);
+    if (!incident || incident.initialContextCollectionId !== where.initialContextCollectionId) {
+      return { count: 0 };
+    }
+    Object.assign(incident, structuredClone(data), { updatedAt: new Date() });
+    return { count: 1 };
   }
 
   get incidentRows() {
@@ -336,6 +369,69 @@ test("repeated concurrent notifications do not duplicate alerts, incidents, or r
   assert.equal(client.state.incidents.size, 1);
   assert.equal(client.state.incidentAlert.size, 1);
   assert.equal(client.state.events.length, 8);
+  assert.equal(client.state.outbox.size, 1);
+});
+
+test("a newly FIRING incident creates exactly one initial Outbox record", async () => {
+  const client = new InMemoryPrisma();
+
+  await persistAlertmanagerPayload(payload([
+    alert({ fingerprint: "fp-first-firing", status: "firing", startsAt: "2026-12-09T10:00:00Z" }),
+  ]), client);
+
+  assert.equal(incidentFor(client).status, "FIRING");
+  assert.equal(client.state.outbox.size, 1);
+  const [outboxRecord] = client.state.outbox.values();
+  assert.equal(outboxRecord.incidentId, incidentFor(client).id);
+  assert.equal(outboxRecord.status, "PENDING");
+  assert.equal(incidentFor(client).initialContextCollectionId, outboxRecord.collectionId);
+});
+
+test("repeated notifications do not create another initial context run", async () => {
+  const client = new InMemoryPrisma();
+  const notification = payload([
+    alert({ fingerprint: "fp-repeat", status: "firing", startsAt: "2026-12-09T10:00:00Z" }),
+  ]);
+
+  await persistAlertmanagerPayload(notification, client);
+  await persistAlertmanagerPayload(notification, client);
+  await persistAlertmanagerPayload(notification, client);
+
+  assert.equal(client.state.outbox.size, 1);
+  assert.equal(client.state.events.length, 3);
+});
+
+test("concurrent notifications cannot create duplicate initial context runs", async () => {
+  const client = new InMemoryPrisma();
+  const notification = payload([
+    alert({ fingerprint: "fp-concurrent-outbox", status: "firing", startsAt: "2026-12-09T10:00:00Z" }),
+  ]);
+
+  await Promise.all(Array.from({ length: 12 }, () => persistAlertmanagerPayload(notification, client)));
+
+  assert.equal(client.state.outbox.size, 1);
+  assert.equal(client.state.incidents.size, 1);
+});
+
+test("an incident can have a later Outbox run with a new collectionId", async () => {
+  const client = new InMemoryPrisma();
+  await persistAlertmanagerPayload(payload([
+    alert({ fingerprint: "fp-multiple-runs", status: "firing", startsAt: "2026-12-09T10:00:00Z" }),
+  ]), client);
+
+  const incident = incidentFor(client);
+  const initialCollectionId = incident.initialContextCollectionId;
+  const laterCollectionId = randomUUID();
+  await client.outbox.create({
+    data: { incidentId: incident.id, collectionId: laterCollectionId },
+  });
+
+  assert.notEqual(laterCollectionId, initialCollectionId);
+  assert.equal(client.state.outbox.size, 2);
+  assert.deepEqual(
+    [...client.state.outbox.values()].map(({ incidentId }) => incidentId),
+    [incident.id, incident.id]
+  );
 });
 
 test("an empty notification batch remains a no-op", async () => {

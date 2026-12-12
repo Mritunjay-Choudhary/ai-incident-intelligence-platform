@@ -36,3 +36,11 @@ export const AlertStatus = {
 } as const
 
 export type AlertStatus = (typeof AlertStatus)[keyof typeof AlertStatus]
+
+
+export const OutboxStatus = {
+  PENDING: 'PENDING',
+  DISPATCHED: 'DISPATCHED'
+} as const
+
+export type OutboxStatus = (typeof OutboxStatus)[keyof typeof OutboxStatus]

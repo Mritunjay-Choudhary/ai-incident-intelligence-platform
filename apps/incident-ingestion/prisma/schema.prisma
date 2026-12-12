@@ -28,6 +28,11 @@ enum AlertStatus {
   RESOLVED
 }
 
+enum OutboxStatus {
+  PENDING
+  DISPATCHED
+}
+
 model Incident {
   id         String           @id @default(uuid()) @db.Uuid
   groupKey   String?          @unique
@@ -38,8 +43,10 @@ model Incident {
   startedAt  DateTime         @default(now())
   updatedAt  DateTime         @updatedAt
   resolvedAt DateTime?
+  initialContextCollectionId String? @unique @db.Uuid
 
   alerts IncidentAlert[]
+  outbox Outbox[]
 
   @@index([status])
   @@index([service])
@@ -87,4 +94,23 @@ model AlertEvent {
   alert Alert @relation(fields: [alertId], references: [id], onDelete: Restrict)
 
   @@index([alertId, receivedAt])
+}
+
+model Outbox {
+  id             String       @id @default(uuid()) @db.Uuid
+  collectionId   String       @unique @db.Uuid
+  incidentId     String       @db.Uuid
+  status         OutboxStatus @default(PENDING)
+  attemptCount   Int          @default(0)
+  lastError      String?
+  createdAt      DateTime     @default(now())
+  lastAttemptAt  DateTime?
+  dispatchedAt   DateTime?
+  claimToken     String?      @db.Uuid
+  leaseExpiresAt DateTime?
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+
+  @@index([status, leaseExpiresAt, createdAt])
+  @@index([incidentId])
 }

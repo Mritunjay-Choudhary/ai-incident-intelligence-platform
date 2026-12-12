@@ -9,9 +9,10 @@
   },
   "scripts": {
     "prestart": "npm run prisma:build",
-    "start": "node src/index.js",
+    "start": "node --dns-result-order=ipv4first --no-network-family-autoselection src/index.js",
+    "worker": "npm run prisma:build && node --dns-result-order=ipv4first --no-network-family-autoselection src/workers/contextWorker.js",
     "predev": "npm run prisma:build",
-    "dev": "node --watch src/index.js",
+    "dev": "node --dns-result-order=ipv4first --no-network-family-autoselection --watch src/index.js",
     "test": "npm run prisma:build && node --test --test-isolation=none",
     "prisma:generate": "prisma generate",
     "prisma:build": "npm run prisma:generate && tsc --project tsconfig.prisma.json",
@@ -21,8 +22,10 @@
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "bullmq": "^6.7.13",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "ioredis": "^6.1.1",
     "pg": "^8.16.3"
   },
   "devDependencies": {

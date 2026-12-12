@@ -1,10 +1,19 @@
 import "dotenv/config";
 
+import dns from "node:dns";
+import net from "node:net";
 import { PrismaClient } from "../../dist/generated/prisma/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
 
 const { Pool } = pg;
+
+// The Docker route supports direct IPv4 connections, but Node's default
+// autoSelectFamily behavior fails for pg's multi-address attempts here. Resolve
+// one IPv4 address and connect by the configured hostname; TLS verification
+// therefore continues to use the Neon hostname.
+dns.setDefaultResultOrder("ipv4first");
+net.setDefaultAutoSelectFamily(false);
 
 export const databasePool = new Pool({
   connectionString: process.env.DATABASE_URL,
