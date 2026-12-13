@@ -98,11 +98,40 @@ test("worker accepts a valid context job for an existing incident", async () => 
     id: contextCollectionJobId(collectionId),
     data: { incidentId, collectionId },
   }, {
-    prismaClient: { incident: { findUnique: async () => ({ id: incidentId }) } },
+    prismaClient: {
+      incident: { findUnique: async () => ({
+        id: incidentId,
+        service: "payment-service",
+        startedAt: new Date("2026-12-13T11:00:00Z"),
+        status: "FIRING",
+        resolvedAt: null,
+        alerts: [],
+      }) },
+      $transaction: async (callback) => {
+        let record;
+        return callback({ incidentContext: {
+          createMany: async ({ data }) => { record ??= structuredClone(data[0]); return { count: 1 }; },
+          findUnique: async () => structuredClone(record),
+          update: async ({ data }) => Object.assign(record, structuredClone(data)),
+        } });
+      },
+    },
+    capturedAt: new Date("2026-12-13T12:00:00Z"),
+    collectMetrics: async () => ({
+      status: "SUCCESS",
+      partial: false,
+      data: {
+        source: "prometheus",
+        window: { start: "2026-12-13T10:55:00.000Z", end: "2026-12-13T12:00:00.000Z" },
+        stepSeconds: 15,
+        queries: [],
+      },
+      error: null,
+    }),
     logger: { info: (...args) => logEntries.push(args) },
   });
 
-  assert.deepEqual(result, { incidentId, collectionId, accepted: true });
+  assert.deepEqual(result, { incidentId, collectionId, accepted: true, status: "PARTIAL" });
   assert.equal(logEntries.length, 1);
 });
 

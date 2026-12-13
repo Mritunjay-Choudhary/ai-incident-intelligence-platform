@@ -33,6 +33,18 @@ enum OutboxStatus {
   DISPATCHED
 }
 
+enum IncidentContextStatus {
+  COMPLETE
+  PARTIAL
+  FAILED
+}
+
+enum ContextSourceStatus {
+  SUCCESS
+  EMPTY
+  FAILED
+}
+
 model Incident {
   id         String           @id @default(uuid()) @db.Uuid
   groupKey   String?          @unique
@@ -47,6 +59,7 @@ model Incident {
 
   alerts IncidentAlert[]
   outbox Outbox[]
+  contexts IncidentContext[]
 
   @@index([status])
   @@index([service])
@@ -113,4 +126,29 @@ model Outbox {
 
   @@index([status, leaseExpiresAt, createdAt])
   @@index([incidentId])
+}
+
+model IncidentContext {
+  id             String                @id @default(uuid()) @db.Uuid
+  collectionId   String                @unique @db.Uuid
+  incidentId     String                @db.Uuid
+  capturedAt     DateTime              @default(now())
+  windowStart    DateTime
+  windowEnd      DateTime
+  status         IncidentContextStatus
+  metricsStatus  ContextSourceStatus
+  logsStatus     ContextSourceStatus
+  tracesStatus   ContextSourceStatus
+  metricsData    Json?                 @db.JsonB
+  logsData       Json?                 @db.JsonB
+  tracesData     Json?                 @db.JsonB
+  metricsError   Json?                 @db.JsonB
+  logsError      Json?                 @db.JsonB
+  tracesError    Json?                 @db.JsonB
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+
+  @@index([incidentId, capturedAt])
 }

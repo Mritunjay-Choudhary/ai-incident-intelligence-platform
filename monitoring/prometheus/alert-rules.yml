@@ -7,6 +7,7 @@ groups:
         for: 1m
         labels:
           severity: warning
+          service: payment-service
         annotations:
           summary: High Payment Service error rate
           description: Payment Service is returning 5xx responses at more than 0.1 requests per second over the last minute.
@@ -16,6 +17,7 @@ groups:
         for: 2m
         labels:
           severity: warning
+          service: payment-service
         annotations:
           summary: High Payment Service P95 latency
           description: The Payment Service P95 HTTP request duration across all routes has exceeded 1 second.
@@ -25,6 +27,7 @@ groups:
         for: 30s
         labels:
           severity: critical
+          service: payment-service
         annotations:
           summary: Payment Service is down
           description: Prometheus has been unable to scrape the Payment Service target for at least 30 seconds.

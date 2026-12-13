@@ -42,3 +42,8 @@ export type AlertEvent = Prisma.AlertEventModel
  *
  */
 export type Outbox = Prisma.OutboxModel
+/**
+ * Model IncidentContext
+ *
+ */
+export type IncidentContext = Prisma.IncidentContextModel

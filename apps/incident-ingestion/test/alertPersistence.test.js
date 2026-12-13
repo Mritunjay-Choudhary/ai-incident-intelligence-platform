@@ -387,6 +387,20 @@ test("a newly FIRING incident creates exactly one initial Outbox record", async 
   assert.equal(incidentFor(client).initialContextCollectionId, outboxRecord.collectionId);
 });
 
+test("payment service alert labels, including service identity, are preserved in persistence", async () => {
+  const client = new InMemoryPrisma();
+  const firingAlert = alert({
+    fingerprint: "fp-payment-service-label",
+    status: "firing",
+    startsAt: "2026-12-09T10:00:00Z",
+  });
+  firingAlert.labels.service = "payment-service";
+
+  await persistAlertmanagerPayload(payload([firingAlert]), client);
+
+  assert.equal(client.state.alerts.get("fp-payment-service-label").labels.service, "payment-service");
+});
+
 test("repeated notifications do not create another initial context run", async () => {
   const client = new InMemoryPrisma();
   const notification = payload([

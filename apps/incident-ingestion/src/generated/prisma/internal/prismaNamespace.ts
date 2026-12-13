@@ -401,7 +401,8 @@ export const ModelName = {
   Alert: 'Alert',
   IncidentAlert: 'IncidentAlert',
   AlertEvent: 'AlertEvent',
-  Outbox: 'Outbox'
+  Outbox: 'Outbox',
+  IncidentContext: 'IncidentContext'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -417,7 +418,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox"
+    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -791,6 +792,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    IncidentContext: {
+      payload: Prisma.$IncidentContextPayload<ExtArgs>
+      fields: Prisma.IncidentContextFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IncidentContextFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentContextPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IncidentContextFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentContextPayload>
+        }
+        findFirst: {
+          args: Prisma.IncidentContextFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentContextPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IncidentContextFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentContextPayload>
+        }
+        findMany: {
+          args: Prisma.IncidentContextFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentContextPayload>[]
+        }
+        create: {
+          args: Prisma.IncidentContextCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentContextPayload>
+        }
+        createMany: {
+          args: Prisma.IncidentContextCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IncidentContextCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentContextPayload>[]
+        }
+        delete: {
+          args: Prisma.IncidentContextDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentContextPayload>
+        }
+        update: {
+          args: Prisma.IncidentContextUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentContextPayload>
+        }
+        deleteMany: {
+          args: Prisma.IncidentContextDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IncidentContextUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IncidentContextUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentContextPayload>[]
+        }
+        upsert: {
+          args: Prisma.IncidentContextUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentContextPayload>
+        }
+        aggregate: {
+          args: Prisma.IncidentContextAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIncidentContext>
+        }
+        groupBy: {
+          args: Prisma.IncidentContextGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentContextGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IncidentContextCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentContextCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -899,6 +974,30 @@ export const OutboxScalarFieldEnum = {
 export type OutboxScalarFieldEnum = (typeof OutboxScalarFieldEnum)[keyof typeof OutboxScalarFieldEnum]
 
 
+export const IncidentContextScalarFieldEnum = {
+  id: 'id',
+  collectionId: 'collectionId',
+  incidentId: 'incidentId',
+  capturedAt: 'capturedAt',
+  windowStart: 'windowStart',
+  windowEnd: 'windowEnd',
+  status: 'status',
+  metricsStatus: 'metricsStatus',
+  logsStatus: 'logsStatus',
+  tracesStatus: 'tracesStatus',
+  metricsData: 'metricsData',
+  logsData: 'logsData',
+  tracesData: 'tracesData',
+  metricsError: 'metricsError',
+  logsError: 'logsError',
+  tracesError: 'tracesError',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type IncidentContextScalarFieldEnum = (typeof IncidentContextScalarFieldEnum)[keyof typeof IncidentContextScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -912,6 +1011,14 @@ export const JsonNullValueInput = {
 } as const
 
 export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
+
+
+export const NullableJsonNullValueInput = {
+  DbNull: DbNull,
+  JsonNull: JsonNull
+} as const
+
+export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
 
 
 export const QueryMode = {
@@ -1054,6 +1161,34 @@ export type IntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'In
  * Reference to a field of type 'Int[]'
  */
 export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int[]'>
+
+
+
+/**
+ * Reference to a field of type 'IncidentContextStatus'
+ */
+export type EnumIncidentContextStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'IncidentContextStatus'>
+
+
+
+/**
+ * Reference to a field of type 'IncidentContextStatus[]'
+ */
+export type ListEnumIncidentContextStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'IncidentContextStatus[]'>
+
+
+
+/**
+ * Reference to a field of type 'ContextSourceStatus'
+ */
+export type EnumContextSourceStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ContextSourceStatus'>
+
+
+
+/**
+ * Reference to a field of type 'ContextSourceStatus[]'
+ */
+export type ListEnumContextSourceStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ContextSourceStatus[]'>
 
 
 
@@ -1226,6 +1361,7 @@ export type GlobalOmitConfig = {
   incidentAlert?: Prisma.IncidentAlertOmit
   alertEvent?: Prisma.AlertEventOmit
   outbox?: Prisma.OutboxOmit
+  incidentContext?: Prisma.IncidentContextOmit
 }
 
 /* Types for Logging */
