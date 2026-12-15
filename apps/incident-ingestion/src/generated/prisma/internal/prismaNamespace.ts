@@ -402,7 +402,8 @@ export const ModelName = {
   IncidentAlert: 'IncidentAlert',
   AlertEvent: 'AlertEvent',
   Outbox: 'Outbox',
-  IncidentContext: 'IncidentContext'
+  IncidentContext: 'IncidentContext',
+  IncidentEvidenceAnalysis: 'IncidentEvidenceAnalysis'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -418,7 +419,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext"
+    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext" | "incidentEvidenceAnalysis"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -866,6 +867,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    IncidentEvidenceAnalysis: {
+      payload: Prisma.$IncidentEvidenceAnalysisPayload<ExtArgs>
+      fields: Prisma.IncidentEvidenceAnalysisFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IncidentEvidenceAnalysisFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentEvidenceAnalysisPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IncidentEvidenceAnalysisFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentEvidenceAnalysisPayload>
+        }
+        findFirst: {
+          args: Prisma.IncidentEvidenceAnalysisFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentEvidenceAnalysisPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IncidentEvidenceAnalysisFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentEvidenceAnalysisPayload>
+        }
+        findMany: {
+          args: Prisma.IncidentEvidenceAnalysisFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentEvidenceAnalysisPayload>[]
+        }
+        create: {
+          args: Prisma.IncidentEvidenceAnalysisCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentEvidenceAnalysisPayload>
+        }
+        createMany: {
+          args: Prisma.IncidentEvidenceAnalysisCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IncidentEvidenceAnalysisCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentEvidenceAnalysisPayload>[]
+        }
+        delete: {
+          args: Prisma.IncidentEvidenceAnalysisDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentEvidenceAnalysisPayload>
+        }
+        update: {
+          args: Prisma.IncidentEvidenceAnalysisUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentEvidenceAnalysisPayload>
+        }
+        deleteMany: {
+          args: Prisma.IncidentEvidenceAnalysisDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IncidentEvidenceAnalysisUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IncidentEvidenceAnalysisUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentEvidenceAnalysisPayload>[]
+        }
+        upsert: {
+          args: Prisma.IncidentEvidenceAnalysisUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentEvidenceAnalysisPayload>
+        }
+        aggregate: {
+          args: Prisma.IncidentEvidenceAnalysisAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIncidentEvidenceAnalysis>
+        }
+        groupBy: {
+          args: Prisma.IncidentEvidenceAnalysisGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentEvidenceAnalysisGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IncidentEvidenceAnalysisCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentEvidenceAnalysisCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -996,6 +1071,20 @@ export const IncidentContextScalarFieldEnum = {
 } as const
 
 export type IncidentContextScalarFieldEnum = (typeof IncidentContextScalarFieldEnum)[keyof typeof IncidentContextScalarFieldEnum]
+
+
+export const IncidentEvidenceAnalysisScalarFieldEnum = {
+  id: 'id',
+  collectionId: 'collectionId',
+  processorVersion: 'processorVersion',
+  inputHash: 'inputHash',
+  configuration: 'configuration',
+  result: 'result',
+  aiContext: 'aiContext',
+  createdAt: 'createdAt'
+} as const
+
+export type IncidentEvidenceAnalysisScalarFieldEnum = (typeof IncidentEvidenceAnalysisScalarFieldEnum)[keyof typeof IncidentEvidenceAnalysisScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1362,6 +1451,7 @@ export type GlobalOmitConfig = {
   alertEvent?: Prisma.AlertEventOmit
   outbox?: Prisma.OutboxOmit
   incidentContext?: Prisma.IncidentContextOmit
+  incidentEvidenceAnalysis?: Prisma.IncidentEvidenceAnalysisOmit
 }
 
 /* Types for Logging */

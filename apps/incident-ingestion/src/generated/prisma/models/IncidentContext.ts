@@ -263,6 +263,7 @@ export type IncidentContextWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"IncidentContext"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"IncidentContext"> | Date | string
   incident?: Prisma.XOR<Prisma.IncidentScalarRelationFilter, Prisma.IncidentWhereInput>
+  analyses?: Prisma.IncidentEvidenceAnalysisListRelationFilter
 }
 
 export type IncidentContextOrderByWithRelationInput = {
@@ -285,6 +286,7 @@ export type IncidentContextOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   incident?: Prisma.IncidentOrderByWithRelationInput
+  analyses?: Prisma.IncidentEvidenceAnalysisOrderByRelationAggregateInput
 }
 
 export type IncidentContextWhereUniqueInput = Prisma.AtLeast<{
@@ -310,6 +312,7 @@ export type IncidentContextWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"IncidentContext"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"IncidentContext"> | Date | string
   incident?: Prisma.XOR<Prisma.IncidentScalarRelationFilter, Prisma.IncidentWhereInput>
+  analyses?: Prisma.IncidentEvidenceAnalysisListRelationFilter
 }, "id" | "collectionId">
 
 export type IncidentContextOrderByWithAggregationInput = {
@@ -379,6 +382,7 @@ export type IncidentContextCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   incident: Prisma.IncidentCreateNestedOneWithoutContextsInput
+  analyses?: Prisma.IncidentEvidenceAnalysisCreateNestedManyWithoutContextInput
 }
 
 export type IncidentContextUncheckedCreateInput = {
@@ -400,6 +404,7 @@ export type IncidentContextUncheckedCreateInput = {
   tracesError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  analyses?: Prisma.IncidentEvidenceAnalysisUncheckedCreateNestedManyWithoutContextInput
 }
 
 export type IncidentContextUpdateInput = {
@@ -421,6 +426,7 @@ export type IncidentContextUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   incident?: Prisma.IncidentUpdateOneRequiredWithoutContextsNestedInput
+  analyses?: Prisma.IncidentEvidenceAnalysisUpdateManyWithoutContextNestedInput
 }
 
 export type IncidentContextUncheckedUpdateInput = {
@@ -442,6 +448,7 @@ export type IncidentContextUncheckedUpdateInput = {
   tracesError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  analyses?: Prisma.IncidentEvidenceAnalysisUncheckedUpdateManyWithoutContextNestedInput
 }
 
 export type IncidentContextCreateManyInput = {
@@ -567,6 +574,11 @@ export type IncidentContextMinOrderByAggregateInput = {
   updatedAt?: Prisma.SortOrder
 }
 
+export type IncidentContextScalarRelationFilter = {
+  is?: Prisma.IncidentContextWhereInput
+  isNot?: Prisma.IncidentContextWhereInput
+}
+
 export type IncidentContextCreateNestedManyWithoutIncidentInput = {
   create?: Prisma.XOR<Prisma.IncidentContextCreateWithoutIncidentInput, Prisma.IncidentContextUncheckedCreateWithoutIncidentInput> | Prisma.IncidentContextCreateWithoutIncidentInput[] | Prisma.IncidentContextUncheckedCreateWithoutIncidentInput[]
   connectOrCreate?: Prisma.IncidentContextCreateOrConnectWithoutIncidentInput | Prisma.IncidentContextCreateOrConnectWithoutIncidentInput[]
@@ -617,6 +629,20 @@ export type EnumContextSourceStatusFieldUpdateOperationsInput = {
   set?: $Enums.ContextSourceStatus
 }
 
+export type IncidentContextCreateNestedOneWithoutAnalysesInput = {
+  create?: Prisma.XOR<Prisma.IncidentContextCreateWithoutAnalysesInput, Prisma.IncidentContextUncheckedCreateWithoutAnalysesInput>
+  connectOrCreate?: Prisma.IncidentContextCreateOrConnectWithoutAnalysesInput
+  connect?: Prisma.IncidentContextWhereUniqueInput
+}
+
+export type IncidentContextUpdateOneRequiredWithoutAnalysesNestedInput = {
+  create?: Prisma.XOR<Prisma.IncidentContextCreateWithoutAnalysesInput, Prisma.IncidentContextUncheckedCreateWithoutAnalysesInput>
+  connectOrCreate?: Prisma.IncidentContextCreateOrConnectWithoutAnalysesInput
+  upsert?: Prisma.IncidentContextUpsertWithoutAnalysesInput
+  connect?: Prisma.IncidentContextWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.IncidentContextUpdateToOneWithWhereWithoutAnalysesInput, Prisma.IncidentContextUpdateWithoutAnalysesInput>, Prisma.IncidentContextUncheckedUpdateWithoutAnalysesInput>
+}
+
 export type IncidentContextCreateWithoutIncidentInput = {
   id?: string
   collectionId: string
@@ -635,6 +661,7 @@ export type IncidentContextCreateWithoutIncidentInput = {
   tracesError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  analyses?: Prisma.IncidentEvidenceAnalysisCreateNestedManyWithoutContextInput
 }
 
 export type IncidentContextUncheckedCreateWithoutIncidentInput = {
@@ -655,6 +682,7 @@ export type IncidentContextUncheckedCreateWithoutIncidentInput = {
   tracesError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  analyses?: Prisma.IncidentEvidenceAnalysisUncheckedCreateNestedManyWithoutContextInput
 }
 
 export type IncidentContextCreateOrConnectWithoutIncidentInput = {
@@ -707,6 +735,106 @@ export type IncidentContextScalarWhereInput = {
   updatedAt?: Prisma.DateTimeFilter<"IncidentContext"> | Date | string
 }
 
+export type IncidentContextCreateWithoutAnalysesInput = {
+  id?: string
+  collectionId: string
+  capturedAt?: Date | string
+  windowStart: Date | string
+  windowEnd: Date | string
+  status: $Enums.IncidentContextStatus
+  metricsStatus: $Enums.ContextSourceStatus
+  logsStatus: $Enums.ContextSourceStatus
+  tracesStatus: $Enums.ContextSourceStatus
+  metricsData?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  logsData?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  tracesData?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  metricsError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  logsError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  tracesError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  incident: Prisma.IncidentCreateNestedOneWithoutContextsInput
+}
+
+export type IncidentContextUncheckedCreateWithoutAnalysesInput = {
+  id?: string
+  collectionId: string
+  incidentId: string
+  capturedAt?: Date | string
+  windowStart: Date | string
+  windowEnd: Date | string
+  status: $Enums.IncidentContextStatus
+  metricsStatus: $Enums.ContextSourceStatus
+  logsStatus: $Enums.ContextSourceStatus
+  tracesStatus: $Enums.ContextSourceStatus
+  metricsData?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  logsData?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  tracesData?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  metricsError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  logsError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  tracesError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type IncidentContextCreateOrConnectWithoutAnalysesInput = {
+  where: Prisma.IncidentContextWhereUniqueInput
+  create: Prisma.XOR<Prisma.IncidentContextCreateWithoutAnalysesInput, Prisma.IncidentContextUncheckedCreateWithoutAnalysesInput>
+}
+
+export type IncidentContextUpsertWithoutAnalysesInput = {
+  update: Prisma.XOR<Prisma.IncidentContextUpdateWithoutAnalysesInput, Prisma.IncidentContextUncheckedUpdateWithoutAnalysesInput>
+  create: Prisma.XOR<Prisma.IncidentContextCreateWithoutAnalysesInput, Prisma.IncidentContextUncheckedCreateWithoutAnalysesInput>
+  where?: Prisma.IncidentContextWhereInput
+}
+
+export type IncidentContextUpdateToOneWithWhereWithoutAnalysesInput = {
+  where?: Prisma.IncidentContextWhereInput
+  data: Prisma.XOR<Prisma.IncidentContextUpdateWithoutAnalysesInput, Prisma.IncidentContextUncheckedUpdateWithoutAnalysesInput>
+}
+
+export type IncidentContextUpdateWithoutAnalysesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  collectionId?: Prisma.StringFieldUpdateOperationsInput | string
+  capturedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  windowStart?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  windowEnd?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  status?: Prisma.EnumIncidentContextStatusFieldUpdateOperationsInput | $Enums.IncidentContextStatus
+  metricsStatus?: Prisma.EnumContextSourceStatusFieldUpdateOperationsInput | $Enums.ContextSourceStatus
+  logsStatus?: Prisma.EnumContextSourceStatusFieldUpdateOperationsInput | $Enums.ContextSourceStatus
+  tracesStatus?: Prisma.EnumContextSourceStatusFieldUpdateOperationsInput | $Enums.ContextSourceStatus
+  metricsData?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  logsData?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  tracesData?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  metricsError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  logsError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  tracesError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  incident?: Prisma.IncidentUpdateOneRequiredWithoutContextsNestedInput
+}
+
+export type IncidentContextUncheckedUpdateWithoutAnalysesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  collectionId?: Prisma.StringFieldUpdateOperationsInput | string
+  incidentId?: Prisma.StringFieldUpdateOperationsInput | string
+  capturedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  windowStart?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  windowEnd?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  status?: Prisma.EnumIncidentContextStatusFieldUpdateOperationsInput | $Enums.IncidentContextStatus
+  metricsStatus?: Prisma.EnumContextSourceStatusFieldUpdateOperationsInput | $Enums.ContextSourceStatus
+  logsStatus?: Prisma.EnumContextSourceStatusFieldUpdateOperationsInput | $Enums.ContextSourceStatus
+  tracesStatus?: Prisma.EnumContextSourceStatusFieldUpdateOperationsInput | $Enums.ContextSourceStatus
+  metricsData?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  logsData?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  tracesData?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  metricsError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  logsError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  tracesError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
 export type IncidentContextCreateManyIncidentInput = {
   id?: string
   collectionId: string
@@ -745,6 +873,7 @@ export type IncidentContextUpdateWithoutIncidentInput = {
   tracesError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  analyses?: Prisma.IncidentEvidenceAnalysisUpdateManyWithoutContextNestedInput
 }
 
 export type IncidentContextUncheckedUpdateWithoutIncidentInput = {
@@ -765,6 +894,7 @@ export type IncidentContextUncheckedUpdateWithoutIncidentInput = {
   tracesError?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  analyses?: Prisma.IncidentEvidenceAnalysisUncheckedUpdateManyWithoutContextNestedInput
 }
 
 export type IncidentContextUncheckedUpdateManyWithoutIncidentInput = {
@@ -788,6 +918,35 @@ export type IncidentContextUncheckedUpdateManyWithoutIncidentInput = {
 }
 
 
+/**
+ * Count Type IncidentContextCountOutputType
+ */
+
+export type IncidentContextCountOutputType = {
+  analyses: number
+}
+
+export type IncidentContextCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  analyses?: boolean | IncidentContextCountOutputTypeCountAnalysesArgs
+}
+
+/**
+ * IncidentContextCountOutputType without action
+ */
+export type IncidentContextCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the IncidentContextCountOutputType
+   */
+  select?: Prisma.IncidentContextCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * IncidentContextCountOutputType without action
+ */
+export type IncidentContextCountOutputTypeCountAnalysesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.IncidentEvidenceAnalysisWhereInput
+}
+
 
 export type IncidentContextSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -809,6 +968,8 @@ export type IncidentContextSelect<ExtArgs extends runtime.Types.Extensions.Inter
   createdAt?: boolean
   updatedAt?: boolean
   incident?: boolean | Prisma.IncidentDefaultArgs<ExtArgs>
+  analyses?: boolean | Prisma.IncidentContext$analysesArgs<ExtArgs>
+  _count?: boolean | Prisma.IncidentContextCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["incidentContext"]>
 
 export type IncidentContextSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -879,6 +1040,8 @@ export type IncidentContextSelectScalar = {
 export type IncidentContextOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "collectionId" | "incidentId" | "capturedAt" | "windowStart" | "windowEnd" | "status" | "metricsStatus" | "logsStatus" | "tracesStatus" | "metricsData" | "logsData" | "tracesData" | "metricsError" | "logsError" | "tracesError" | "createdAt" | "updatedAt", ExtArgs["result"]["incidentContext"]>
 export type IncidentContextInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   incident?: boolean | Prisma.IncidentDefaultArgs<ExtArgs>
+  analyses?: boolean | Prisma.IncidentContext$analysesArgs<ExtArgs>
+  _count?: boolean | Prisma.IncidentContextCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type IncidentContextIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   incident?: boolean | Prisma.IncidentDefaultArgs<ExtArgs>
@@ -891,6 +1054,7 @@ export type $IncidentContextPayload<ExtArgs extends runtime.Types.Extensions.Int
   name: "IncidentContext"
   objects: {
     incident: Prisma.$IncidentPayload<ExtArgs>
+    analyses: Prisma.$IncidentEvidenceAnalysisPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1306,6 +1470,7 @@ readonly fields: IncidentContextFieldRefs;
 export interface Prisma__IncidentContextClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   incident<T extends Prisma.IncidentDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.IncidentDefaultArgs<ExtArgs>>): Prisma.Prisma__IncidentClient<runtime.Types.Result.GetResult<Prisma.$IncidentPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  analyses<T extends Prisma.IncidentContext$analysesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.IncidentContext$analysesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IncidentEvidenceAnalysisPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1751,6 +1916,30 @@ export type IncidentContextDeleteManyArgs<ExtArgs extends runtime.Types.Extensio
    * Limit how many IncidentContexts to delete.
    */
   limit?: number
+}
+
+/**
+ * IncidentContext.analyses
+ */
+export type IncidentContext$analysesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the IncidentEvidenceAnalysis
+   */
+  select?: Prisma.IncidentEvidenceAnalysisSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the IncidentEvidenceAnalysis
+   */
+  omit?: Prisma.IncidentEvidenceAnalysisOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.IncidentEvidenceAnalysisInclude<ExtArgs> | null
+  where?: Prisma.IncidentEvidenceAnalysisWhereInput
+  orderBy?: Prisma.IncidentEvidenceAnalysisOrderByWithRelationInput | Prisma.IncidentEvidenceAnalysisOrderByWithRelationInput[]
+  cursor?: Prisma.IncidentEvidenceAnalysisWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.IncidentEvidenceAnalysisScalarFieldEnum | Prisma.IncidentEvidenceAnalysisScalarFieldEnum[]
 }
 
 /**

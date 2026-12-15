@@ -8,10 +8,13 @@
 | Incident ingestion | v4 webhook, alert event history, fingerprint lifecycle ordering, incident grouping and resolution, database health checks. | In-memory Prisma tests exercise lifecycle, truncation, shared alerts, repeated deliveries, the initial collection marker, and conflict retries. Database tests exercise pool settings and shutdown. The HTTP route has no direct automated test. |
 | Context dispatch | Transactional Outbox, token-based leasing, Redis enqueue, deterministic BullMQ jobs and worker startup. | Substitute queue/Prisma tests exercise enqueue outcomes, stable IDs, dispatcher error redaction, and job processing. Real PostgreSQL locks and Redis recovery remain unverified by this suite. |
 | Milestone 16 context collection | A durable shared window, concurrent Prometheus, Loki, and Jaeger queries, evidence-preserving merges, and bounded BullMQ retries. | Collector and worker tests exercise successful, empty, and malformed results, correlation IDs, caps, timeout, partial and total failures, retry, duplicate jobs, legacy snapshots, and overlapping worker attempts. |
+| Milestone 17 evidence processing | On-demand deterministic analysis of a collection, cross-source associations, revision-checked evidence pointers and a bounded AI context. | Pure analyzer tests, integrated fixtures, reference verification and persistence substitutes. Live analysis persistence awaits migration deployment. |
 
 Milestone 16 verification ran the focused collector and worker tests, the full `npm test` suite, Prisma schema validation and client build, and `docker compose config --quiet`. Loki compatibility was checked against the range API documentation and Alloy labels. Jaeger compatibility was checked against the pinned 2.14.1 query parser, response converter, and in-memory storage implementation. Milestone 16 uses the existing `IncidentContext` migration.
 
 ### Milestone 16 live verification
+
+Reported Milestone 16 acceptance passed 67 automated tests, live multi-source collection, log-to-trace correlation, duplicate notification prevention for initial collection, automatic partial-failure recovery on attempt 3, immutable-window and SHA-256 evidence-preservation checks, and all 15 PostgreSQL concurrency checks across three rounds. These live results predate Milestone 17. Duplicate alert events remain append-only.
 
 Live checks used the local Docker Compose stack and the authorized Neon development database with synthetic records.
 
@@ -20,6 +23,64 @@ Live checks used the local Docker Compose stack and the authorized Neon developm
 - **Phase 3 — concurrent persistence passed all 15 checks across three rounds.** Concurrent reservations retained the winning window. Complementary writes merged without lost updates, and incoming `FAILED` or `EMPTY` results preserved successful evidence, hashes, and error metadata. PostgreSQL reported distinct `READ COMMITTED` transactions and confirmed nine blocking relationships through `pg_blocking_pids()` and `pg_locks`, at the competing `INSERT` and `SELECT … FOR NO KEY UPDATE` statements. Rollback released the lock, discarded the uncommitted evidence, and allowed the waiting write to commit. A final read-only audit found six synthetic collections with one `IncidentContext` row each, all `COMPLETE` with three `SUCCESS` sources, null source errors, and evidence windows matching the reserved windows.
 
 Live coverage included bounded two-writer contention and BullMQ retry scheduling. Sustained contention, database failover, and Redis job loss after dispatch remain unverified.
+
+## Milestone 17 verification
+
+The focused analysis suite passed 27 tests. The full suite passed 94 tests including all 67 previous tests. Prisma schema validation, generation, TypeScript build, offline schema comparison and Compose configuration validation passed. [Processing contracts and limitations](ARCHITECTURE.md#on-demand-evidence-analysis) describe the input windows, thresholds, budgets and evidence references.
+
+The [integrated fixtures](../apps/incident-ingestion/test/evidenceAnalysis.test.js) report compact UTF-8 JSON bytes. Snapshot includes the selected incident. Result and AI context are separate columns. These are synthetic examples, not estimates of PostgreSQL storage.
+
+| Fixture | Snapshot | Full result | AI context |
+| --- | ---: | ---: | ---: |
+| Four metric samples, two error logs and one failed span | 2,420 | 7,000 | 3,359 |
+| 2,500 distinct error entries including multibyte text, default settings | 1,815,654 | 86,344 | 14,951 |
+| 100 latency series, finding count raised to 80, default byte limit | 27,357 | 146,193 | 24,565 |
+
+Run from the repository root with Node 24+ in a fresh PowerShell session. These local placeholders are for automated checks only.
+
+```powershell
+docker compose config --quiet
+Push-Location apps/incident-ingestion
+$env:DATABASE_URL = 'postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder'
+$env:DIRECT_URL = $env:DATABASE_URL
+$env:REDIS_URL = 'redis://127.0.0.1:6379'
+npx --no-install prisma validate
+npm run prisma:build
+node --test --test-isolation=none test/*Analysis.test.js
+npm test
+# Trim generator whitespace in the regenerated client before checking the diff.
+Get-ChildItem src/generated/prisma -Recurse -Filter *.ts | ForEach-Object {
+  $body = [IO.File]::ReadAllText($_.FullName)
+  $clean = $body -replace '[ \t]+(?=\r?\n|$)', ''
+  if ($body -cne $clean) { [IO.File]::WriteAllText($_.FullName, $clean, [Text.UTF8Encoding]::new($false)) }
+}
+Pop-Location
+git diff --check
+```
+
+### Pending live analysis checks
+
+Migration `20261216120000_add_incident_evidence_analysis` is prepared and has not been deployed to Neon. The automated persistence tests use a Prisma substitute. A migrated isolated disposable PostgreSQL target is required to verify the actual CLI insert, JSONB round trip, FK and unique constraints, concurrent insert contention and a simultaneous retry updating source data. Verify the database and collection target before writes. No remote migration is part of these checks.
+
+After confirming that both connection variables point to the migrated disposable database in a separate session, run from the repository root. Supply the ID of an existing synthetic collection.
+
+```powershell
+Push-Location apps/incident-ingestion
+$collectionId = [guid]::Parse((Read-Host 'Disposable collection UUID')).ToString()
+npm run analyze -- $collectionId
+npm run analyze -- $collectionId
+1..4 | ForEach-Object -Parallel { node src/analysis/command.js $using:collectionId } -ThrottleLimit 4
+@'
+SELECT "processorVersion", "inputHash", count(*) AS copies,
+       bool_and("aiContext"->>'inputHash' = "inputHash") AS same_revision
+FROM "IncidentEvidenceAnalysis"
+WHERE "collectionId" = :'collection'::uuid
+GROUP BY "processorVersion", "inputHash";
+'@ | psql "$env:DIRECT_URL" -v ON_ERROR_STOP=1 -v "collection=$collectionId"
+Pop-Location
+```
+
+The parallel step uses PowerShell 7. Expect one ID for identical inputs, one copy per key and matching revision hashes. On a fresh partial collection, repeat while a source retry commits, then rerun after completion. Check that every stored hash matches a whole before or after snapshot and the old analysis is unchanged. Verify preserved evidence hashes, resolve cited records against their matching revisions and compare compact context bytes with the configured limit. Keep raw evidence out of console output.
 
 ## Open issues
 
@@ -30,7 +91,7 @@ Live coverage included bounded two-writer contention and BullMQ retry scheduling
 - **Evidence timing.** The reservation fixes the cutoff at first capture for active incidents. Telemetry that arrives late can be absent from a source already recorded as successful or empty, and a duplicate delivery skips those sources. The Jaeger UI endpoint is validated against the pinned image and should be rechecked on upgrade.
 - **Shared worker lifecycle.** The dispatcher poll adds an abort listener per wait and leaves it registered when the timer finishes normally. The worker calls `prisma.$disconnect()` on shutdown while the API also explicitly ends the shared `pg` pool through `disconnectDatabase()`.
 
-- **Generated client churn.** `npm test` regenerates tracked Prisma client files. Prisma 7.10.1 produced whitespace-only differences during this audit. The documentation change excludes that generated diff.
+- **Generated client churn.** `npm test` regenerates tracked Prisma client files. Prisma 7.10.1 adds trailing whitespace. The Milestone 17 client was regenerated and trailing whitespace was trimmed before the final diff check.
 
 <a id="next-milestone-loki-and-jaeger"></a>
 

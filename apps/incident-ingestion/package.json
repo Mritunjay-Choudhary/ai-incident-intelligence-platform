@@ -14,6 +14,8 @@
     "predev": "npm run prisma:build",
     "dev": "node --dns-result-order=ipv4first --no-network-family-autoselection --watch src/index.js",
     "test": "npm run prisma:build && node --test --test-isolation=none",
+    "preanalyze": "npm run prisma:build",
+    "analyze": "node src/analysis/command.js",
     "prisma:generate": "prisma generate",
     "prisma:build": "npm run prisma:generate && tsc --project tsconfig.prisma.json",
     "prisma:migrate": "prisma migrate dev --name init",

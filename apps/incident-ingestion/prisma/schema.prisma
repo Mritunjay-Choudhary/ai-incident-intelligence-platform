@@ -149,6 +149,22 @@ model IncidentContext {
   updatedAt      DateTime              @updatedAt
 
   incident Incident @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+  analyses IncidentEvidenceAnalysis[]
 
   @@index([incidentId, capturedAt])
+}
+
+model IncidentEvidenceAnalysis {
+  id               String   @id @default(uuid()) @db.Uuid
+  collectionId     String   @db.Uuid
+  processorVersion String
+  inputHash        String   @db.Char(64)
+  configuration    Json     @db.JsonB
+  result           Json     @db.JsonB
+  aiContext        Json     @db.JsonB
+  createdAt        DateTime @default(now())
+
+  context IncidentContext @relation(fields: [collectionId], references: [collectionId], onDelete: Restrict)
+
+  @@unique([collectionId, processorVersion, inputHash], map: "analysis_input_key")
 }

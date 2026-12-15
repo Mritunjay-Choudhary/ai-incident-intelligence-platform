@@ -56,7 +56,8 @@ export const ModelName = {
   IncidentAlert: 'IncidentAlert',
   AlertEvent: 'AlertEvent',
   Outbox: 'Outbox',
-  IncidentContext: 'IncidentContext'
+  IncidentContext: 'IncidentContext',
+  IncidentEvidenceAnalysis: 'IncidentEvidenceAnalysis'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -166,6 +167,20 @@ export const IncidentContextScalarFieldEnum = {
 } as const
 
 export type IncidentContextScalarFieldEnum = (typeof IncidentContextScalarFieldEnum)[keyof typeof IncidentContextScalarFieldEnum]
+
+
+export const IncidentEvidenceAnalysisScalarFieldEnum = {
+  id: 'id',
+  collectionId: 'collectionId',
+  processorVersion: 'processorVersion',
+  inputHash: 'inputHash',
+  configuration: 'configuration',
+  result: 'result',
+  aiContext: 'aiContext',
+  createdAt: 'createdAt'
+} as const
+
+export type IncidentEvidenceAnalysisScalarFieldEnum = (typeof IncidentEvidenceAnalysisScalarFieldEnum)[keyof typeof IncidentEvidenceAnalysisScalarFieldEnum]
 
 
 export const SortOrder = {

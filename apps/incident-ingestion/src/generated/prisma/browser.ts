@@ -47,3 +47,8 @@ export type Outbox = Prisma.OutboxModel
  *
  */
 export type IncidentContext = Prisma.IncidentContextModel
+/**
+ * Model IncidentEvidenceAnalysis
+ *
+ */
+export type IncidentEvidenceAnalysis = Prisma.IncidentEvidenceAnalysisModel
