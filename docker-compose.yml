@@ -37,6 +37,8 @@ services:
     environment:
       REDIS_URL: redis://redis:6379
       PROMETHEUS_URL: http://prometheus:9090
+      LOKI_URL: http://loki:3100
+      JAEGER_URL: http://jaeger:16686
     depends_on:
       redis:
         condition: service_healthy

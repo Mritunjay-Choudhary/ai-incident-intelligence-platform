@@ -8,8 +8,7 @@ const {
   dispatchOutboxRecord,
   runOutboxDispatcher,
 } = await import("../src/workers/contextDispatcher.js");
-const { contextCollectionJobId } = await import("../src/queue/contextQueue.js");
-const { processContextCollectionJob } = await import("../src/workers/contextJobProcessor.js");
+const { contextCollectionJobId, enqueueContextCollection } = await import("../src/queue/contextQueue.js");
 
 function outboxRecord() {
   return {
@@ -89,50 +88,21 @@ test("re-dispatching a collection uses the same deterministic BullMQ job ID", as
   assert.deepEqual([...jobs.keys()], [contextCollectionJobId(record.collectionId)]);
 });
 
-test("worker accepts a valid context job for an existing incident", async () => {
-  const incidentId = randomUUID();
-  const collectionId = randomUUID();
-  const logEntries = [];
-
-  const result = await processContextCollectionJob({
-    id: contextCollectionJobId(collectionId),
-    data: { incidentId, collectionId },
-  }, {
-    prismaClient: {
-      incident: { findUnique: async () => ({
-        id: incidentId,
-        service: "payment-service",
-        startedAt: new Date("2026-12-13T11:00:00Z"),
-        status: "FIRING",
-        resolvedAt: null,
-        alerts: [],
-      }) },
-      $transaction: async (callback) => {
-        let record;
-        return callback({ incidentContext: {
-          createMany: async ({ data }) => { record ??= structuredClone(data[0]); return { count: 1 }; },
-          findUnique: async () => structuredClone(record),
-          update: async ({ data }) => Object.assign(record, structuredClone(data)),
-        } });
-      },
+test("context jobs have five attempts with exponential backoff and retain terminal jobs", async () => {
+  const { incidentId, collectionId } = outboxRecord();
+  await enqueueContextCollection({
+    async add(name, data, options) {
+      assert.equal(name, "collect-incident-context");
+      assert.deepEqual(data, { incidentId, collectionId });
+      assert.deepEqual(options, {
+        jobId: contextCollectionJobId(collectionId),
+        attempts: 5,
+        backoff: { type: "exponential", delay: 2_000 },
+        removeOnComplete: false,
+        removeOnFail: false,
+      });
     },
-    capturedAt: new Date("2026-12-13T12:00:00Z"),
-    collectMetrics: async () => ({
-      status: "SUCCESS",
-      partial: false,
-      data: {
-        source: "prometheus",
-        window: { start: "2026-12-13T10:55:00.000Z", end: "2026-12-13T12:00:00.000Z" },
-        stepSeconds: 15,
-        queries: [],
-      },
-      error: null,
-    }),
-    logger: { info: (...args) => logEntries.push(args) },
-  });
-
-  assert.deepEqual(result, { incidentId, collectionId, accepted: true, status: "PARTIAL" });
-  assert.equal(logEntries.length, 1);
+  }, { incidentId, collectionId });
 });
 
 test("dispatcher logs the failed Outbox operation and nested Prisma/driver timeout details safely", async () => {

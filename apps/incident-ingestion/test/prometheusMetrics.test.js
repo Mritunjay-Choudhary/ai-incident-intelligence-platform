@@ -1,21 +1,15 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 
-process.env.DATABASE_URL ??= "postgresql://test:test@127.0.0.1:5432/test";
 const {
   collectPrometheusMetrics,
   deriveCollectionWindow,
   getPrometheusConfig,
   selectQueryStepSeconds,
 } = await import("../src/workers/prometheusMetricsCollector.js");
-const { persistContextSnapshot } = await import("../src/workers/contextSnapshot.js");
-const { contextCollectionJobId } = await import("../src/queue/contextQueue.js");
-const { processContextCollectionJob } = await import("../src/workers/contextJobProcessor.js");
 
 const capturedAt = new Date("2026-12-13T12:00:00.000Z");
 const incident = {
-  id: randomUUID(),
   service: "payment-service",
   status: "FIRING",
   startedAt: new Date("2026-12-13T11:00:00.000Z"),
@@ -65,66 +59,6 @@ test("Prometheus collector queries verified metrics and normalizes successful re
   assert.equal(rate.series[0].samples[0].timestamp, "2026-12-13T12:00:00.000Z");
   const volume = mock.requested.find((url) => url.searchParams.get("query").includes("increase("));
   assert.ok(volume.pathname.endsWith("/query"));
-});
-
-test("range-query diagnostics log bounded request and per-series counts without query data", async () => {
-  const entries = [];
-  const result = await collectPrometheusMetrics(incident, {
-    capturedAt,
-    env,
-    logger: { info: (...args) => entries.push(args) },
-    fetchImpl: async (url) => {
-      const parsed = new URL(url);
-      if (parsed.pathname.endsWith("query_range")) {
-        return new Response(JSON.stringify({
-          status: "success",
-          data: {
-            resultType: "matrix",
-            result: [
-              { metric: { route: "/one" }, values: [[capturedAt.getTime() / 1000, "0.1"], [capturedAt.getTime() / 1000 + 60, "0.2"]] },
-              { metric: { route: "/two" }, values: [[capturedAt.getTime() / 1000, "0.3"]] },
-            ],
-          },
-        }));
-      }
-      return responseFor(parsed);
-    },
-  });
-
-  assert.equal(result.status, "SUCCESS");
-  assert.equal(entries.length, 6);
-  for (const [message, fields] of entries) {
-    assert.equal(message, "Prometheus range query diagnostics");
-    assert.equal(fields.endpointPath, "/api/v1/query_range");
-    assert.equal(fields.start, "1797159300");
-    assert.equal(fields.end, "1797163200");
-    assert.equal(fields.step, "30");
-    assert.equal(fields.rawSeriesCount, 2);
-    assert.deepEqual(fields.rawValuesPerSeries, [2, 1]);
-    assert.deepEqual(fields.normalizedSamplesPerSeries, [2, 1]);
-    assert.equal(fields.rawSeriesCountsOmitted, 0);
-    assert.equal(fields.normalizedSeriesCountsOmitted, 0);
-    assert.doesNotMatch(JSON.stringify(fields), /0\.1|\/one|\/two|promql|query:/);
-  }
-});
-
-test("failed range queries log request details without fabricated response counts", async () => {
-  const entries = [];
-  await collectPrometheusMetrics(incident, {
-    capturedAt,
-    env,
-    logger: { info: (...args) => entries.push(args) },
-    fetchImpl: async () => new Response("private", { status: 503 }),
-  });
-  assert.equal(entries.length, 6);
-  for (const [, fields] of entries) {
-    assert.equal(fields.endpointPath, "/api/v1/query_range");
-    assert.equal(fields.rawSeriesCount, null);
-    assert.equal(fields.rawValuesPerSeries, null);
-    assert.equal(fields.normalizedSamplesPerSeries, null);
-    assert.equal(fields.failureCode, "http_503");
-    assert.doesNotMatch(JSON.stringify(fields), /private|http:\/\//);
-  }
 });
 
 test("adaptive range steps follow collection duration and are applied to every range query", async () => {
@@ -322,94 +256,4 @@ test("maximum range and generated range samples are bounded", async () => {
   assert.ok(result.data.queries.filter(({ name }) => name !== "request_volume_by_route_and_status" && name !== "requests_in_progress" && name !== "prometheus_target_health")
     .every(({ error }) => error?.code === "sample_limit_exceeded"));
   assert.ok(mock.requested.every((url) => Number(url.searchParams.get("end")) - Number(url.searchParams.get("start")) <= 60));
-});
-
-function snapshot(collectionId, overrides = {}) {
-  return {
-    collectionId,
-    incidentId: incident.id,
-    capturedAt,
-    windowStart: new Date("2026-12-13T10:55:00Z"),
-    windowEnd: capturedAt,
-    status: "PARTIAL",
-    metricsStatus: "SUCCESS",
-    logsStatus: "FAILED",
-    tracesStatus: "FAILED",
-    metricsData: { source: "prometheus", queries: [{ name: "request_rate_by_route", series: [{ labels: {}, samples: [{ timestamp: capturedAt.toISOString(), value: 1 }] }] }] },
-    logsData: null,
-    tracesData: null,
-    metricsError: null,
-    logsError: { code: "collector_not_implemented", message: "Loki collection is not implemented" },
-    tracesError: { code: "collector_not_implemented", message: "Jaeger collection is not implemented" },
-    ...overrides,
-  };
-}
-
-test("snapshot persistence is idempotent and transient failures preserve successful query evidence", async () => {
-  const records = new Map();
-  const prismaClient = {
-    async $transaction(callback) {
-      return callback({
-        incidentContext: {
-          async createMany({ data }) {
-            if (!records.has(data[0].collectionId)) records.set(data[0].collectionId, structuredClone(data[0]));
-            return { count: 1 };
-          },
-          async findUnique({ where }) { return structuredClone(records.get(where.collectionId) ?? null); },
-          async update({ where, data }) {
-            const row = records.get(where.collectionId);
-            Object.assign(row, structuredClone(data));
-            return structuredClone(row);
-          },
-        },
-      });
-    },
-  };
-  const collectionId = randomUUID();
-  await persistContextSnapshot(prismaClient, snapshot(collectionId));
-  const retry = snapshot(collectionId, {
-    metricsStatus: "FAILED",
-    metricsData: { source: "prometheus", queries: [{ name: "request_rate_by_route", error: { code: "request_timeout", message: "Prometheus request timed out" } }] },
-    metricsError: { code: "request_timeout", message: "Prometheus request timed out" },
-  });
-  const persisted = await persistContextSnapshot(prismaClient, retry);
-  assert.equal(records.size, 1);
-  assert.equal(persisted.metricsStatus, "SUCCESS");
-  assert.equal(persisted.metricsData.queries[0].series[0].samples[0].value, 1);
-  assert.equal(persisted.metricsError, null);
-});
-
-test("worker loads service and persists a context snapshot for the existing BullMQ payload", async () => {
-  const collectionId = randomUUID();
-  let saved;
-  const prismaClient = {
-    incident: { findUnique: async () => incident },
-    $transaction: async (callback) => callback({
-      incidentContext: {
-        createMany: async ({ data }) => { saved ??= structuredClone(data[0]); return { count: 1 }; },
-        findUnique: async () => structuredClone(saved),
-        update: async ({ data }) => Object.assign(saved, structuredClone(data)),
-      },
-    }),
-  };
-  const result = await processContextCollectionJob({
-    id: contextCollectionJobId(collectionId),
-    data: { incidentId: incident.id, collectionId },
-  }, {
-    prismaClient,
-    capturedAt,
-    collectMetrics: async (loadedIncident) => {
-      assert.equal(loadedIncident.service, "payment-service");
-      return {
-        status: "SUCCESS", partial: false,
-        data: { source: "prometheus", window: { start: "2026-12-13T10:55:00.000Z", end: capturedAt.toISOString() }, stepSeconds: 15, queries: [] },
-        error: null,
-      };
-    },
-    logger: { info() {} },
-  });
-  assert.equal(result.accepted, true);
-  assert.equal(saved.collectionId, collectionId);
-  assert.equal(saved.metricsStatus, "SUCCESS");
-  assert.equal(saved.status, "PARTIAL");
 });

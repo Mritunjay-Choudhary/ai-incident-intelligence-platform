@@ -1,96 +1,36 @@
-const SERVICE_TO_PROMETHEUS_JOB = Object.freeze({
-  "payment-service": "payment-service",
-});
+import {
+  collectionError,
+  collectorBaseUrl,
+  fetchCollectorJson,
+  positiveInteger,
+  serializeWindow,
+  shouldRetryCollectionError,
+} from "./contextCollector.js";
+import { deriveCollectionWindow, getCollectionWindowConfig } from "./contextWindow.js";
 
-const DEFAULT_BASELINE_MS = 5 * 60 * 1000;
-const DEFAULT_MAX_RANGE_MS = 6 * 60 * 60 * 1000;
+export { deriveCollectionWindow } from "./contextWindow.js";
+
 const DEFAULT_TIMEOUT_MS = 5_000;
 const DEFAULT_MAX_SAMPLES = 10_000;
 const MAX_RESPONSE_BYTES = 1_000_000;
-const MAX_DIAGNOSTIC_SERIES = 100;
 const RATE_WINDOW = "5m";
 
-function parsePositiveNumber(value, fallback, name, { integer = false } = {}) {
-  if (value === undefined || value === "") return fallback;
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed <= 0 || (integer && !Number.isInteger(parsed))) {
-    throw new Error(`${name} must be a positive ${integer ? "integer" : "number"}`);
-  }
-  return parsed;
+export function getPrometheusConfig(env = process.env) {
+  return { ...getPrometheusRequestConfig(env), ...getCollectionWindowConfig(env) };
 }
 
-export function getPrometheusConfig(env = process.env) {
-  const rawBaseUrl = env.PROMETHEUS_URL || "http://prometheus:9090";
-  let baseUrl;
-  try {
-    baseUrl = new URL(rawBaseUrl);
-  } catch {
-    throw new Error("PROMETHEUS_URL must be a valid absolute URL");
-  }
-  if (!(["http:", "https:"].includes(baseUrl.protocol)) || !baseUrl.hostname ||
-      baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash) {
-    throw new Error("PROMETHEUS_URL must be an HTTP(S) URL without credentials, query, or fragment");
-  }
-
+function getPrometheusRequestConfig(env) {
   return {
-    baseUrl: baseUrl.toString().replace(/\/$/, ""),
-    timeoutMs: parsePositiveNumber(env.PROMETHEUS_TIMEOUT_MS, DEFAULT_TIMEOUT_MS, "PROMETHEUS_TIMEOUT_MS", { integer: true }),
-    baselineMs: parsePositiveNumber(env.PROMETHEUS_BASELINE_MS, DEFAULT_BASELINE_MS, "PROMETHEUS_BASELINE_MS", { integer: true }),
-    maxRangeMs: parsePositiveNumber(env.PROMETHEUS_MAX_RANGE_MS, DEFAULT_MAX_RANGE_MS, "PROMETHEUS_MAX_RANGE_MS", { integer: true }),
-    maxSamples: parsePositiveNumber(env.PROMETHEUS_MAX_SAMPLES, DEFAULT_MAX_SAMPLES, "PROMETHEUS_MAX_SAMPLES", { integer: true }),
+    baseUrl: collectorBaseUrl(env, "PROMETHEUS_URL", "http://prometheus:9090"),
+    timeoutMs: positiveInteger(env, "PROMETHEUS_TIMEOUT_MS", DEFAULT_TIMEOUT_MS, 2_147_483_647),
+    maxSamples: positiveInteger(env, "PROMETHEUS_MAX_SAMPLES", DEFAULT_MAX_SAMPLES),
   };
 }
-
-function validDate(value) {
-  if (value === null || value === undefined || value === "") return null;
-  const date = value instanceof Date ? new Date(value) : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-export function deriveCollectionWindow(incident, capturedAt, {
-  baselineMs = DEFAULT_BASELINE_MS,
-  maxRangeMs = DEFAULT_MAX_RANGE_MS,
-} = {}) {
-  const incidentStart = validDate(incident?.startedAt);
-  const isResolved = incident?.status === "RESOLVED" || incident?.status === "CLOSED";
-  const end = isResolved ? validDate(incident.resolvedAt) : validDate(capturedAt);
-  const alertStarts = (incident?.alerts ?? [])
-    .map(({ alert }) => validDate(alert?.startsAt))
-    .filter(Boolean);
-
-  if (!incidentStart) throw new Error("Incident startedAt is missing or invalid");
-  if (!end) {
-    throw new Error(isResolved
-      ? "Resolved incident resolvedAt timestamp is missing or invalid"
-      : "Collection end timestamp is missing or invalid");
-  }
-
-  const earliestStart = [incidentStart, ...alertStarts]
-    .reduce((earliest, candidate) => candidate < earliest ? candidate : earliest);
-  let start = new Date(earliestStart.getTime() - baselineMs);
-  if (start >= end) throw new Error("Collection window start must be earlier than its end");
-  if (end.getTime() - start.getTime() > maxRangeMs) {
-    start = new Date(end.getTime() - maxRangeMs);
-  }
-  if (start >= end) throw new Error("Configured maximum range produces an invalid collection window");
-
-  return { start, end };
-}
-
 export function selectQueryStepSeconds(window) {
   const rangeMs = window.end.getTime() - window.start.getTime();
   if (rangeMs <= 60 * 60 * 1000) return 15;
   if (rangeMs <= 3 * 60 * 60 * 1000) return 30;
   return 60;
-}
-
-function errorFor(code, message) {
-  return { code, message };
-}
-
-function errorCode(error) {
-  if (error?.name === "AbortError" || error?.name === "TimeoutError") return "request_timeout";
-  return /^[A-Z0-9_]{1,40}$/.test(error?.code ?? "") ? error.code : "prometheus_request_failed";
 }
 
 function parsePrometheusValue(value) {
@@ -100,35 +40,6 @@ function parsePrometheusValue(value) {
   }
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : null;
-}
-
-async function readResponseText(response) {
-  const reader = response.body?.getReader?.();
-  if (!reader) {
-    const text = await response.text();
-    if (Buffer.byteLength(text, "utf8") > MAX_RESPONSE_BYTES) throw new Error("response_too_large");
-    return text;
-  }
-
-  const chunks = [];
-  let length = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    length += value.byteLength;
-    if (length > MAX_RESPONSE_BYTES) {
-      await reader.cancel();
-      throw new Error("response_too_large");
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(bytes);
 }
 
 function normalizeResponse(body, expectedResultType, maxSamples) {
@@ -183,36 +94,6 @@ function normalizeResponse(body, expectedResultType, maxSamples) {
   return { resultType: expectedResultType, series };
 }
 
-function boundedCounts(counts) {
-  if (!Array.isArray(counts)) return { counts: null, omitted: 0 };
-  return {
-    counts: counts.slice(0, MAX_DIAGNOSTIC_SERIES),
-    omitted: Math.max(0, counts.length - MAX_DIAGNOSTIC_SERIES),
-  };
-}
-
-function logRangeQueryDiagnostics(logger, diagnostic) {
-  try {
-    const rawCounts = boundedCounts(diagnostic.rawValuesPerSeries);
-    const normalizedCounts = boundedCounts(diagnostic.normalizedSamplesPerSeries);
-    logger?.info?.("Prometheus range query diagnostics", {
-      queryName: diagnostic.queryName,
-      endpointPath: diagnostic.endpointPath,
-      start: diagnostic.start,
-      end: diagnostic.end,
-      step: diagnostic.step,
-      rawSeriesCount: diagnostic.rawSeriesCount,
-      rawValuesPerSeries: rawCounts.counts,
-      rawSeriesCountsOmitted: rawCounts.omitted,
-      normalizedSamplesPerSeries: normalizedCounts.counts,
-      normalizedSeriesCountsOmitted: normalizedCounts.omitted,
-      ...(diagnostic.failureCode ? { failureCode: diagnostic.failureCode } : {}),
-    });
-  } catch {
-    // Diagnostic logging must not change collection behavior.
-  }
-}
-
 function durationSelector(window) {
   return `${Math.max(1, Math.ceil((window.end.getTime() - window.start.getTime()) / 1000))}s`;
 }
@@ -238,7 +119,7 @@ function buildQueries(job, window) {
   ];
 }
 
-async function executeQuery(query, window, stepSeconds, config, fetchImpl, logger) {
+async function executeQuery(query, window, stepSeconds, config, fetchImpl) {
   const url = new URL(`${config.baseUrl}/api/v1/${query.endpoint}`);
   const params = new URLSearchParams({ query: query.promql });
   if (query.endpoint === "query_range") {
@@ -247,152 +128,103 @@ async function executeQuery(query, window, stepSeconds, config, fetchImpl, logge
     params.set("step", String(stepSeconds));
     const generatedSamples = Math.floor((window.end.getTime() - window.start.getTime()) / (stepSeconds * 1000)) + 1;
     if (generatedSamples > config.maxSamples) {
-      return { query, error: errorFor("sample_limit_exceeded", "Prometheus query would exceed the configured sample limit") };
+      return collectionError("sample_limit_exceeded", "Prometheus query would exceed the configured sample limit");
     }
   } else {
     params.set("time", String(window.end.getTime() / 1000));
   }
   url.search = params.toString();
 
-  const diagnostic = query.endpoint === "query_range" ? {
-    queryName: query.name,
-    endpointPath: url.pathname,
-    start: params.get("start"),
-    end: params.get("end"),
-    step: params.get("step"),
-    rawSeriesCount: null,
-    rawValuesPerSeries: null,
-    normalizedSamplesPerSeries: null,
-    failureCode: null,
-  } : null;
+  const result = await fetchCollectorJson(url, {
+    fetchImpl,
+    timeoutMs: config.timeoutMs,
+    maxResponseBytes: MAX_RESPONSE_BYTES,
+  });
+  if (result.error) return result.error;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), config.timeoutMs);
   try {
-    const response = await fetchImpl(url, { signal: controller.signal });
-    if (!response.ok) {
-      if (diagnostic) diagnostic.failureCode = `http_${response.status}`;
-      return { query, error: errorFor(`http_${response.status}`, "Prometheus returned a non-success HTTP status") };
-    }
-    const text = await readResponseText(response);
-    let body;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      if (diagnostic) diagnostic.failureCode = "malformed_json";
-      return { query, error: errorFor("malformed_json", "Prometheus returned malformed JSON") };
-    }
-    if (diagnostic && body?.data?.resultType === "matrix" && Array.isArray(body.data.result)) {
-      diagnostic.rawSeriesCount = body.data.result.length;
-      diagnostic.rawValuesPerSeries = body.data.result.map((series) =>
-        Array.isArray(series?.values) ? series.values.length : null
-      );
-    }
-    const normalized = normalizeResponse(body, query.resultType, config.maxSamples);
-    if (diagnostic) {
-      diagnostic.normalizedSamplesPerSeries = normalized.series.map((series) => series.samples.length);
-    }
-    return { query, ...normalized };
+    return normalizeResponse(result.body, query.resultType, config.maxSamples);
   } catch (error) {
-    const knownCollectorErrors = new Set([
-      "response_too_large",
-      "sample_limit_exceeded",
-      "prometheus_query_error",
-      "malformed_prometheus_response",
-      "malformed_prometheus_series",
-      "malformed_prometheus_labels",
-      "malformed_prometheus_samples",
-      "malformed_prometheus_sample",
-    ]);
-    const code = knownCollectorErrors.has(error?.message) ? error.message : errorCode(error);
-    if (diagnostic) diagnostic.failureCode = code;
-    return { query, error: errorFor(code, code === "request_timeout"
-      ? "Prometheus request timed out"
-      : code === "response_too_large"
-        ? "Prometheus response exceeded the configured size limit"
-        : code === "sample_limit_exceeded"
-          ? "Prometheus response exceeded the configured sample limit"
-          : code === "prometheus_query_error"
-            ? "Prometheus rejected the query"
-          : "Prometheus request failed") };
-  } finally {
-    clearTimeout(timer);
-    if (diagnostic) logRangeQueryDiagnostics(logger, diagnostic);
+    const code = /^(response_too_large|sample_limit_exceeded|prometheus_query_error|malformed_prometheus_\w+)$/
+      .test(error.message) ? error.message : "malformed_prometheus_sample";
+    return collectionError(code, "Prometheus query response could not be normalized");
   }
 }
 
-function failedCollection(window, stepSeconds, code, message) {
+function hasUsableSamples(query) {
+  return query.series?.some((series) => series.samples.some((sample) => Number.isFinite(sample.value)));
+}
+
+function summarizeMetrics(data) {
+  const errors = data.queries.filter((query) => query.error)
+    .map(({ name, error }) => ({ query: name, ...error }));
+  const useful = data.queries.some(hasUsableSamples);
+  const partial = errors.length > 0 && errors.length < data.queries.length;
+  const error = errors.length > 0 ? {
+    code: "query_failures",
+    partial,
+    retryable: errors.some(shouldRetryCollectionError),
+    errors,
+  } : null;
+
+  return { status: useful ? "SUCCESS" : error ? "FAILED" : "EMPTY", partial, data, error };
+}
+
+function failedCollection(window, code, message) {
   return {
     status: "FAILED",
     partial: false,
-    data: { source: "prometheus", window: window ? serializeWindow(window) : null, stepSeconds, queries: [] },
-    error: { code, message },
+    data: { source: "prometheus", window: serializeWindow(window), stepSeconds: selectQueryStepSeconds(window), queries: [] },
+    error: collectionError(code, message),
   };
 }
 
-function serializeWindow(window) {
-  return { start: window.start.toISOString(), end: window.end.toISOString() };
+export function mergePrometheusResults(previous, incoming) {
+  if (!previous.data?.queries?.length || !incoming.data?.queries?.length) return incoming;
+  const queries = new Map(previous.data.queries.map((query) => [query.name, query]));
+  for (const query of incoming.data.queries) {
+    const old = queries.get(query.name);
+    if (!old || (old.error && (!query.error || shouldRetryCollectionError(old.error))) ||
+        (!hasUsableSamples(old) && hasUsableSamples(query))) {
+      queries.set(query.name, query);
+    }
+  }
+  return summarizeMetrics({ ...previous.data, ...incoming.data, queries: [...queries.values()] });
 }
 
 export async function collectPrometheusMetrics(incident, {
   capturedAt = new Date(),
+  window,
+  previous,
   fetchImpl = globalThis.fetch,
   env = process.env,
-  logger = console,
 } = {}) {
   let config;
+  let windowConfig;
   try {
-    config = getPrometheusConfig(env);
+    config = getPrometheusRequestConfig(env);
+    if (!window) windowConfig = getCollectionWindowConfig(env);
   } catch (error) {
-    let fallbackWindow;
-    try {
-      fallbackWindow = deriveCollectionWindow(incident, capturedAt);
-    } catch {
-      throw new Error("Incident collection window is invalid");
-    }
-    return failedCollection(fallbackWindow, selectQueryStepSeconds(fallbackWindow), "invalid_configuration", error.message);
+    return failedCollection(window ?? deriveCollectionWindow(incident, capturedAt), "invalid_configuration", error.message);
   }
+  window ??= deriveCollectionWindow(incident, capturedAt, windowConfig);
+  if (!fetchImpl) return failedCollection(window, "fetch_unavailable", "Node fetch is unavailable");
 
-  let window;
-  try {
-    window = deriveCollectionWindow(incident, capturedAt, config);
-  } catch (error) {
-    throw error;
+  if (incident?.service !== "payment-service") {
+    return failedCollection(window, "unsupported_service", "Incident service is not configured for Prometheus collection");
   }
 
   const stepSeconds = selectQueryStepSeconds(window);
-  if (!fetchImpl) return failedCollection(window, stepSeconds, "fetch_unavailable", "Node fetch is unavailable");
+  const savedQueries = new Map(previous?.data?.queries?.map((query) => [query.name, query]));
+  const queries = await Promise.all(buildQueries(incident.service, window).map(async (query) => {
+    const saved = savedQueries.get(query.name);
+    if (saved && !shouldRetryCollectionError(saved.error)) return saved;
 
-  const job = SERVICE_TO_PROMETHEUS_JOB[incident?.service];
-  if (!job) {
-    return failedCollection(window, stepSeconds, "unsupported_service", "Incident service is not configured for Prometheus collection");
-  }
-
-  const queries = buildQueries(job, window);
-  const results = await Promise.all(queries.map((query) => executeQuery(query, window, stepSeconds, config, fetchImpl, logger)));
-  const errors = results.filter((result) => result.error).map((result) => ({
-    query: result.query.name,
-    code: result.error.code,
-    message: result.error.message,
+    const result = await executeQuery(query, window, stepSeconds, config, fetchImpl);
+    return result.code
+      ? { name: query.name, resultType: query.resultType, error: result }
+      : { name: query.name, ...result };
   }));
-  const completed = results.filter((result) => !result.error);
-  const useful = completed.some((result) => result.series.length > 0 && result.series.some((series) =>
-    series.samples.some((sample) => sample.sampleStatus !== "UNDEFINED" && sample.value !== null)
-  ));
-  const hasFailures = errors.length > 0;
-  const status = results.length === errors.length ? "FAILED" : useful ? "SUCCESS" : hasFailures ? "FAILED" : "EMPTY";
 
-  return {
-    status,
-    partial: hasFailures && completed.length > 0,
-    data: {
-      source: "prometheus",
-      window: serializeWindow(window),
-      stepSeconds,
-      queries: results.map((result) => result.error
-        ? { name: result.query.name, resultType: result.query.resultType, error: result.error }
-        : { name: result.query.name, resultType: result.resultType, series: result.series }),
-    },
-    error: errors.length > 0 ? { code: "query_failures", partial: completed.length > 0, errors } : null,
-  };
+  return summarizeMetrics({ source: "prometheus", window: serializeWindow(window), stepSeconds, queries });
 }

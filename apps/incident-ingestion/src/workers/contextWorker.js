@@ -28,10 +28,12 @@ async function startWorker() {
   });
   worker.on("failed", (job, error) => {
     console.error("Context collection job failed", {
-      jobId: job?.id,
-      collectionId: job?.data?.collectionId,
-      errorCode: error?.code ?? error?.name ?? "unknown",
-      error: error?.message?.replace(/[a-z][a-z0-9+.-]*:\/\/[^\s]+/gi, "[redacted-url]").slice(0, 500),
+      jobId: /^context-[0-9a-f-]{36}$/i.test(job?.id) ? job.id : undefined,
+      attemptsMade: job?.attemptsMade,
+      maxAttempts: job?.opts?.attempts,
+      errorCode: /^[a-z0-9_]{1,40}$/i.test(error?.code ?? error?.name)
+        ? (error.code ?? error.name)
+        : "unknown",
     });
   });
 
