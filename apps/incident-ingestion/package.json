@@ -16,6 +16,8 @@
     "test": "npm run prisma:build && node --test --test-isolation=none",
     "preanalyze": "npm run prisma:build",
     "analyze": "node src/analysis/command.js",
+    "prerca": "npm run prisma:build",
+    "rca": "node src/rca/command.js",
     "prisma:generate": "prisma generate",
     "prisma:build": "npm run prisma:generate && tsc --project tsconfig.prisma.json",
     "prisma:migrate": "prisma migrate dev --name init",
@@ -27,6 +29,7 @@
     "bullmq": "^6.7.13",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "gpt-tokenizer": "3.4.0",
     "ioredis": "^6.1.1",
     "pg": "^8.16.3"
   },

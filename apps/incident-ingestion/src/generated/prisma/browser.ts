@@ -52,3 +52,8 @@ export type IncidentContext = Prisma.IncidentContextModel
  * 
  */
 export type IncidentEvidenceAnalysis = Prisma.IncidentEvidenceAnalysisModel
+/**
+ * Model IncidentRootCauseAnalysis
+ * 
+ */
+export type IncidentRootCauseAnalysis = Prisma.IncidentRootCauseAnalysisModel

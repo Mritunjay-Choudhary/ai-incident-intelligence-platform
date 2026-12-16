@@ -420,6 +420,23 @@ export type JsonNullableWithAggregatesFilterBase<$PrismaModel = never> = {
   _max?: Prisma.NestedJsonNullableFilter<$PrismaModel>
 }
 
+export type EnumRootCauseExecutionStateFilter<$PrismaModel = never> = {
+  equals?: $Enums.RootCauseExecutionState | Prisma.EnumRootCauseExecutionStateFieldRefInput<$PrismaModel>
+  in?: $Enums.RootCauseExecutionState[] | Prisma.ListEnumRootCauseExecutionStateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.RootCauseExecutionState[] | Prisma.ListEnumRootCauseExecutionStateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumRootCauseExecutionStateFilter<$PrismaModel> | $Enums.RootCauseExecutionState
+}
+
+export type EnumRootCauseExecutionStateWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.RootCauseExecutionState | Prisma.EnumRootCauseExecutionStateFieldRefInput<$PrismaModel>
+  in?: $Enums.RootCauseExecutionState[] | Prisma.ListEnumRootCauseExecutionStateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.RootCauseExecutionState[] | Prisma.ListEnumRootCauseExecutionStateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumRootCauseExecutionStateWithAggregatesFilter<$PrismaModel> | $Enums.RootCauseExecutionState
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumRootCauseExecutionStateFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumRootCauseExecutionStateFilter<$PrismaModel>
+}
+
 export type NestedUuidFilter<$PrismaModel = never> = {
   equals?: string | Prisma.StringFieldRefInput<$PrismaModel>
   in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
@@ -779,6 +796,23 @@ export type NestedJsonNullableFilterBase<$PrismaModel = never> = {
   gt?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel>
   gte?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel>
   not?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel> | Prisma.JsonNullValueFilter
+}
+
+export type NestedEnumRootCauseExecutionStateFilter<$PrismaModel = never> = {
+  equals?: $Enums.RootCauseExecutionState | Prisma.EnumRootCauseExecutionStateFieldRefInput<$PrismaModel>
+  in?: $Enums.RootCauseExecutionState[] | Prisma.ListEnumRootCauseExecutionStateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.RootCauseExecutionState[] | Prisma.ListEnumRootCauseExecutionStateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumRootCauseExecutionStateFilter<$PrismaModel> | $Enums.RootCauseExecutionState
+}
+
+export type NestedEnumRootCauseExecutionStateWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.RootCauseExecutionState | Prisma.EnumRootCauseExecutionStateFieldRefInput<$PrismaModel>
+  in?: $Enums.RootCauseExecutionState[] | Prisma.ListEnumRootCauseExecutionStateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.RootCauseExecutionState[] | Prisma.ListEnumRootCauseExecutionStateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumRootCauseExecutionStateWithAggregatesFilter<$PrismaModel> | $Enums.RootCauseExecutionState
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumRootCauseExecutionStateFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumRootCauseExecutionStateFilter<$PrismaModel>
 }
 
 

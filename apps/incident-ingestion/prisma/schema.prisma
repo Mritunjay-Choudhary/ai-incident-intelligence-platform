@@ -165,6 +165,43 @@ model IncidentEvidenceAnalysis {
   createdAt        DateTime @default(now())
 
   context IncidentContext @relation(fields: [collectionId], references: [collectionId], onDelete: Restrict)
+  rootCauseAnalyses IncidentRootCauseAnalysis[]
 
   @@unique([collectionId, processorVersion, inputHash], map: "analysis_input_key")
+}
+
+enum RootCauseExecutionState {
+  RESERVED
+  IN_FLIGHT
+  COMPLETED
+  FAILED
+  UNCERTAIN
+}
+
+model IncidentRootCauseAnalysis {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  evidenceAnalysisId String                  @db.Uuid
+  requestHash        String                  @unique @db.Char(64)
+  provider           String
+  model              String
+  inputVersion       Int
+  promptVersion      String
+  schemaVersion      String
+  configuration      Json                    @db.JsonB
+  budget             Json                    @db.JsonB
+  evidenceMap        Json                    @db.JsonB
+  state              RootCauseExecutionState @default(RESERVED)
+  claimToken         String?                 @db.Uuid
+  leaseExpiresAt     DateTime?
+  reservations       Int                     @default(1)
+  attempts           Int                     @default(0)
+  result             Json?                   @db.JsonB
+  usage              Json?                   @db.JsonB
+  failureCode        String?
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+
+  evidenceAnalysis IncidentEvidenceAnalysis @relation(fields: [evidenceAnalysisId], references: [id], onDelete: Restrict)
+
+  @@index([evidenceAnalysisId])
 }

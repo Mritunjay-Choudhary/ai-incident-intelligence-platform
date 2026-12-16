@@ -62,3 +62,14 @@ export const ContextSourceStatus = {
 } as const
 
 export type ContextSourceStatus = (typeof ContextSourceStatus)[keyof typeof ContextSourceStatus]
+
+
+export const RootCauseExecutionState = {
+  RESERVED: 'RESERVED',
+  IN_FLIGHT: 'IN_FLIGHT',
+  COMPLETED: 'COMPLETED',
+  FAILED: 'FAILED',
+  UNCERTAIN: 'UNCERTAIN'
+} as const
+
+export type RootCauseExecutionState = (typeof RootCauseExecutionState)[keyof typeof RootCauseExecutionState]

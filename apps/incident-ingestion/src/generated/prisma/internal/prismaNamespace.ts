@@ -403,7 +403,8 @@ export const ModelName = {
   AlertEvent: 'AlertEvent',
   Outbox: 'Outbox',
   IncidentContext: 'IncidentContext',
-  IncidentEvidenceAnalysis: 'IncidentEvidenceAnalysis'
+  IncidentEvidenceAnalysis: 'IncidentEvidenceAnalysis',
+  IncidentRootCauseAnalysis: 'IncidentRootCauseAnalysis'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -419,7 +420,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext" | "incidentEvidenceAnalysis"
+    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext" | "incidentEvidenceAnalysis" | "incidentRootCauseAnalysis"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -941,6 +942,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    IncidentRootCauseAnalysis: {
+      payload: Prisma.$IncidentRootCauseAnalysisPayload<ExtArgs>
+      fields: Prisma.IncidentRootCauseAnalysisFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IncidentRootCauseAnalysisFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRootCauseAnalysisPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IncidentRootCauseAnalysisFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRootCauseAnalysisPayload>
+        }
+        findFirst: {
+          args: Prisma.IncidentRootCauseAnalysisFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRootCauseAnalysisPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IncidentRootCauseAnalysisFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRootCauseAnalysisPayload>
+        }
+        findMany: {
+          args: Prisma.IncidentRootCauseAnalysisFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRootCauseAnalysisPayload>[]
+        }
+        create: {
+          args: Prisma.IncidentRootCauseAnalysisCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRootCauseAnalysisPayload>
+        }
+        createMany: {
+          args: Prisma.IncidentRootCauseAnalysisCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IncidentRootCauseAnalysisCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRootCauseAnalysisPayload>[]
+        }
+        delete: {
+          args: Prisma.IncidentRootCauseAnalysisDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRootCauseAnalysisPayload>
+        }
+        update: {
+          args: Prisma.IncidentRootCauseAnalysisUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRootCauseAnalysisPayload>
+        }
+        deleteMany: {
+          args: Prisma.IncidentRootCauseAnalysisDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IncidentRootCauseAnalysisUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IncidentRootCauseAnalysisUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRootCauseAnalysisPayload>[]
+        }
+        upsert: {
+          args: Prisma.IncidentRootCauseAnalysisUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRootCauseAnalysisPayload>
+        }
+        aggregate: {
+          args: Prisma.IncidentRootCauseAnalysisAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIncidentRootCauseAnalysis>
+        }
+        groupBy: {
+          args: Prisma.IncidentRootCauseAnalysisGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentRootCauseAnalysisGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IncidentRootCauseAnalysisCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentRootCauseAnalysisCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -1085,6 +1160,33 @@ export const IncidentEvidenceAnalysisScalarFieldEnum = {
 } as const
 
 export type IncidentEvidenceAnalysisScalarFieldEnum = (typeof IncidentEvidenceAnalysisScalarFieldEnum)[keyof typeof IncidentEvidenceAnalysisScalarFieldEnum]
+
+
+export const IncidentRootCauseAnalysisScalarFieldEnum = {
+  id: 'id',
+  evidenceAnalysisId: 'evidenceAnalysisId',
+  requestHash: 'requestHash',
+  provider: 'provider',
+  model: 'model',
+  inputVersion: 'inputVersion',
+  promptVersion: 'promptVersion',
+  schemaVersion: 'schemaVersion',
+  configuration: 'configuration',
+  budget: 'budget',
+  evidenceMap: 'evidenceMap',
+  state: 'state',
+  claimToken: 'claimToken',
+  leaseExpiresAt: 'leaseExpiresAt',
+  reservations: 'reservations',
+  attempts: 'attempts',
+  result: 'result',
+  usage: 'usage',
+  failureCode: 'failureCode',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type IncidentRootCauseAnalysisScalarFieldEnum = (typeof IncidentRootCauseAnalysisScalarFieldEnum)[keyof typeof IncidentRootCauseAnalysisScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1282,6 +1384,20 @@ export type ListEnumContextSourceStatusFieldRefInput<$PrismaModel> = FieldRefInp
 
 
 /**
+ * Reference to a field of type 'RootCauseExecutionState'
+ */
+export type EnumRootCauseExecutionStateFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RootCauseExecutionState'>
+    
+
+
+/**
+ * Reference to a field of type 'RootCauseExecutionState[]'
+ */
+export type ListEnumRootCauseExecutionStateFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RootCauseExecutionState[]'>
+    
+
+
+/**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -1452,6 +1568,7 @@ export type GlobalOmitConfig = {
   outbox?: Prisma.OutboxOmit
   incidentContext?: Prisma.IncidentContextOmit
   incidentEvidenceAnalysis?: Prisma.IncidentEvidenceAnalysisOmit
+  incidentRootCauseAnalysis?: Prisma.IncidentRootCauseAnalysisOmit
 }
 
 /* Types for Logging */

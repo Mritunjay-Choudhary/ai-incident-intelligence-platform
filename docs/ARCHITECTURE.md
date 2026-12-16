@@ -92,6 +92,52 @@ The [AI context](../apps/incident-ingestion/src/analysis/aiContext.js) keeps ver
 
 Log facts use fixed event names, HTTP descriptions and recognized exception or network error tokens. Loki normalization does not retain separate exception fields. Trace findings prefer a named failed span when available. Null operations remain unknown even if a route is available. Correlation facts come from the cited observations. A trace-only match cannot establish which span handled a log.
 
+## On-demand root cause analysis
+
+Run `npm run rca -- <evidenceAnalysisId>` only after approving the cost and external processing of that analysis. [Setup and verification](PROJECT_PROGRESS.md#milestone-18-verification) covers the command environment and evaluation plan. The [command](../apps/incident-ingestion/src/rca/command.js) has no webhook, worker, scheduler or remediation path. It prints identifiers, execution state, assessment when available, usage and a safe failure code. Exit codes are 0 for completed, 2 for usage and 1 otherwise. Review the stored report in an authorized session. Treat model prose as untrusted, including investigation suggestions.
+
+### Evidence and assessment
+
+The [executor](../apps/incident-ingestion/src/rca/execute.js) selects only the analysis ID, processor version, input hash, collection ID and AI context. It requires processor 1.1.0, context version 1 and matching revision metadata. The [prompt](../apps/incident-ingestion/src/rca/prompt.js) uses fixed instructions separate from a JSON input version 1. It includes coverage, limitations, window and onset, service, omission counts and allowlisted observations. Unknown free text, secrets, source identifiers, UUIDs and raw JSON pointers have no role in the request. Findings precede descriptive series and correlations. Only a whole prefix that fits is sent. The stored map links each supplied E1, E2, … to its source, AI context path and original references. Use the linked evidence analysis result and matching snapshot with `resolveEvidence` to check those references.
+
+[Prompt 1.2.0 and response schema 1.0.0](../apps/incident-ingestion/src/rca/contracts.js) require a summary, assessment, symptoms, hypotheses, supportedConclusions, affectedServices, missingEvidence and recommendedInvestigations. Each claim has a statement and one to six distinct evidenceIds. Hypotheses add LOW or MEDIUM confidence. Strings are limited locally to 500 UTF-16 code units on a single line. All fields are required, extra fields are rejected, and at least one investigation is required. Only payment-service can be named as affected.
+
+Projected log findings expose `firstObservedAt` and `lastObservedAt` in ISO 8601 UTC at the stored analysis's millisecond precision. The fields describe observed boundaries and carry the original evidence references. For conflicting observations the prompt asks for citations to each signal, an explicit statement of uncertainty, and checks of times, labels and query scope. An explanation offered as a hypothesis must carry that uncertainty in its wording.
+
+The RCA projection derives metric scope from the allowlisted query name. Aggregate 5xx measurements carry a 5xx status group. Instant gauges carry an observation time when present, and evaluated window estimates carry that time plus the report's window bounds. An omitted series can leave the associated target-down finding without a timestamp. Source status and flags for incomplete, partial or truncated evidence are included independently. Local rules check exact timestamp and window wording in cited factual claims and reject selected status-specific trend, persistence and empty-source failure statements. Human review still evaluates relevance, temporal scope, causality and paraphrases.
+
+| Assessment | Required interpretation |
+| --- | --- |
+| INSUFFICIENT | Identify missing evidence. No claims or affected services. |
+| OBSERVATIONS | Cited symptoms or normal readings only. |
+| HYPOTHESES | Cited symptoms, tentative explanations and missing evidence. |
+| SUPPORTED | Cited symptoms and corroborated observations. Each conclusion cites at least two distinct sources among metrics, logs and traces. Any hypotheses still require missing evidence. |
+
+Local validation enforces the closed schema, assessment rules, source diversity, citations and common overclaim checks. A valid ID establishes that an observation was supplied. Relevance, contradictory signals, wording and causal reasoning require human review.
+
+### Provider and execution
+
+Providers implement `generate` with a model, instructions, input, schema, output limit, timeout and attempt cap. The [OpenAI adapter](../apps/incident-ingestion/src/rca/openai.js) uses native fetch to the fixed [Responses endpoint](https://developers.openai.com/api/reference/resources/responses/methods/create), strict [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs), no tools, no redirects and `store: false`. Only the command process needs a key. This setting alone makes no guarantee about provider data retention. Automated tests inject a mock provider or substitute fetch.
+
+The [pinned model](https://developers.openai.com/api/docs/models/gpt-5.4-mini) uses [o200k_base](https://github.com/openai/tiktoken/blob/main/tiktoken/model.py). The local tokenizer measures instructions, schema and input separately, adding 256 tokens for estimated framing. The byte-based fallback is conservative for the mock. The input budget is an estimate, separate from reported usage. The provider enforces max_output_tokens. Responses are capped at 256 KiB and deadlines include body reads. Only HTTP 429 rate rejections retry, with 250 and 500 ms backoff, honoring longer Retry-After values up to 2 s and stopping above that. Quota, authentication, refusals, incomplete replies, failed responses, malformed data and invalid output stop. No SDK retry layer runs.
+
+SHA-256 binds the evidence ID and context content, actual projected input and instructions, schema, versions, evidence map, budget, provider, model and effective settings. PostgreSQL arbitrates inserts by unique request hash. Each guarded update is a single statement. No transaction remains open during provider I/O.
+
+1. RESERVED holds a random token for 30 seconds. On another invocation, an expired reservation can be reclaimed twice. A third expiry ends in FAILED.
+2. A conditional token and lease check switches to IN_FLIGHT before dispatch. Its lease covers all timeouts, up to two seconds per attempt for backoff and a 30-second margin. Contenders read the current state. A new invocation after dispatch expiry marks UNCERTAIN. A late owner cannot overwrite that decision.
+3. COMPLETED stores validated output. FAILED stores a safe code. Timeout, transport errors, HTTP 408 or 5xx, unknown provider exceptions and ambiguous persistence yield UNCERTAIN. Reported token counts are stored when available. Attempt counts reflect known provider attempts and can be zero after interruption.
+4. On a write exception the owner retries the same guarded final write once. If both fail it tries to record uncertainty. A lost commit acknowledgement cannot replace a committed result. An unavailable database can leave IN_FLIGHT for later expiry. Terminal states do not replay for the same identity. Inspect stored state and provider billing before considering a separately authorized new request. Changing the model or settings creates a different identity and can incur another charge.
+
+### Gemini provider
+
+`RCA_PROVIDER=gemini` selects the Gemini Developer API. Set `RCA_GEMINI_MODEL=gemini-3.8-flash` and supply `GEMINI_API_KEY` to the command process. The default provider remains OpenAI. One invocation uses a single provider, with no fallback. Provider and model participate in the request hash, so each provider can store its own report for the same evidence analysis.
+
+The adapter calls the fixed `v1beta` generateContent endpoint with the key in the `x-goog-api-key` header and redirects disabled. It sends one candidate request, the Gemini-supported projection of the RCA schema as JSON response format, and LOW thinking. System instructions and projected telemetry remain separate. Local schema and citation validation applies to every candidate accepted by the adapter. [Model](https://aistudio.google.com/docs/models/gemini-3.8-flash) · [API reference](https://aistudio.google.com/api-reference/generate-content) · [Authentication](https://aistudio.google.com/docs/api-key) · [JSON schema support](https://aistudio.google.com/docs/structured-output#json-schema-support)
+
+Gemini uses a UTF-8 byte estimate over the prompt, schema and evidence, with the same framing allowance. This estimate caps the local projection and may differ from Google's reported token counts. The adapter makes one kind of external call, generateContent. The executor stores the reported prompt and total tokens. Output tokens combine candidate and thinking counts, with the reported thinking subtotal in `thinkingTokens` when provided. [Token accounting](https://aistudio.google.com/api-reference/generate-content#UsageMetadata)
+
+Gemini uses the shared 256 KiB response cap and request deadline. Prompt and candidate blocks, incomplete or missing candidates, invalid JSON, credential errors and explicit quota exhaustion end the request. HTTP 429 responses without an explicit terminal quota reason can retry within the existing attempt and delay limits, honoring Retry-After and Google RetryInfo when supplied. Timeouts, transport failures, HTTP 408 and 5xx use the existing UNCERTAIN behavior.
+
 ## Data model and migration history
 
 | Model | Identity and relationships |
@@ -103,6 +149,7 @@ Log facts use fixed event names, HTTP descriptions and recognized exception or n
 | `Outbox` | Many runs per incident, each with a unique `collectionId`, dispatch state, and claim/retry metadata |
 | `IncidentContext` | Many snapshots per incident, each with a unique `collectionId`, window, aggregate and per-source statuses, and per-source JSONB data/errors |
 | `IncidentEvidenceAnalysis` | Many analyses per context via collectionId. Unique collectionId, processorVersion and inputHash triple. Effective configuration, full result and AI context stored separately as JSONB. |
+| `IncidentRootCauseAnalysis` | Many requests per evidence analysis via an indexed, deletion-restricted foreign key. Unique requestHash. Tracks versions, settings, budget, map, execution ownership, attempts, validated result, usage and failure code. |
 
 Events, Outbox rows, and snapshots restrict deletion of their referenced parents. A shared collection UUID correlates an Outbox row and snapshot without a foreign key between them. The migrations create core tables, add group-based ingestion, add the Outbox, backfill the initial marker before allowing multiple Outbox rows per incident, and add context snapshots.
 

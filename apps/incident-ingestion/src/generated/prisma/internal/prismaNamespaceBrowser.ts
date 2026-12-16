@@ -57,7 +57,8 @@ export const ModelName = {
   AlertEvent: 'AlertEvent',
   Outbox: 'Outbox',
   IncidentContext: 'IncidentContext',
-  IncidentEvidenceAnalysis: 'IncidentEvidenceAnalysis'
+  IncidentEvidenceAnalysis: 'IncidentEvidenceAnalysis',
+  IncidentRootCauseAnalysis: 'IncidentRootCauseAnalysis'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -181,6 +182,33 @@ export const IncidentEvidenceAnalysisScalarFieldEnum = {
 } as const
 
 export type IncidentEvidenceAnalysisScalarFieldEnum = (typeof IncidentEvidenceAnalysisScalarFieldEnum)[keyof typeof IncidentEvidenceAnalysisScalarFieldEnum]
+
+
+export const IncidentRootCauseAnalysisScalarFieldEnum = {
+  id: 'id',
+  evidenceAnalysisId: 'evidenceAnalysisId',
+  requestHash: 'requestHash',
+  provider: 'provider',
+  model: 'model',
+  inputVersion: 'inputVersion',
+  promptVersion: 'promptVersion',
+  schemaVersion: 'schemaVersion',
+  configuration: 'configuration',
+  budget: 'budget',
+  evidenceMap: 'evidenceMap',
+  state: 'state',
+  claimToken: 'claimToken',
+  leaseExpiresAt: 'leaseExpiresAt',
+  reservations: 'reservations',
+  attempts: 'attempts',
+  result: 'result',
+  usage: 'usage',
+  failureCode: 'failureCode',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type IncidentRootCauseAnalysisScalarFieldEnum = (typeof IncidentRootCauseAnalysisScalarFieldEnum)[keyof typeof IncidentRootCauseAnalysisScalarFieldEnum]
 
 
 export const SortOrder = {
