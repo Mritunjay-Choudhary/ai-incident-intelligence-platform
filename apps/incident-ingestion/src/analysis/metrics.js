@@ -202,7 +202,9 @@ export function analyzeMetrics(input) {
         const drop = signal?.code === "traffic_drop";
         const ref = drop ? series.incident.minRef : series.incident.peakRef;
         const timeMs = Date.parse(drop ? series.incident.minAt : series.incident.peakAt);
-        result.observations.push({ ref, timeMs, service, route });
+        result.observations.push({ ref, timeMs, service, route, facts: {
+          query: series.query, unit, route, value: drop ? series.incident.min : series.incident.max,
+        } });
       }
     }
   }

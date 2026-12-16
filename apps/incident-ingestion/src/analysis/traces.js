@@ -4,9 +4,15 @@ import { analyzerResult, requestId, safeRoute, validId } from "./contracts.js";
 // Preserve grouping without propagating arbitrary service and operation names.
 function label(value) {
   if (typeof value !== "string" || !value.length || value.length > 160) return null;
+  if (["middleware - patched", "middleware - metricsMiddleware", "middleware - jsonParser"].includes(value) ||
+      safeRoute(/^request handler - (\/\S+)$/.exec(value)?.[1])) return value;
   const http = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|TRACE|CONNECT)(?: (\/\S+))?$/.exec(value);
   if (value === "payment-service" || (http && (!http[2] || safeRoute(http[2])))) return value;
   return "sha256:" + createHash("sha256").update(value).digest("hex");
+}
+
+function operationFacts(operation) {
+  return operation && !operation.startsWith("sha256:") ? { operation } : {};
 }
 
 function readSpan(raw, traceId, ref) {
@@ -20,14 +26,21 @@ function readSpan(raw, traceId, ref) {
   const parentTraceId = validId(raw.parentTraceId, 32);
   const invalidParent = (raw.parentSpanId != null || raw.parentTraceId != null) &&
     (!parentSpanId || !parentTraceId || (parentSpanId === spanId && parentTraceId === traceId));
+  const operation = label(raw.operation);
+  const status = raw.attributes?.httpStatusCode;
+  const route = safeRoute(raw.attributes?.httpRoute);
   const observation = {
+    facts: {
+      ...operationFacts(operation), ...(route && { route }), error: raw.error, durationMs: duration / 1000,
+      ...(Number.isInteger(status) && status >= 100 && status <= 599 && { statusCode: status }),
+    },
     ref, traceId, spanId, parentTraceId, parentSpanId,
     timeMs: start / 1000, requestId: requestId(raw.requestId),
-    service: label(raw.service), route: safeRoute(raw.attributes?.httpRoute),
+    service: label(raw.service), route,
   };
   return {
     observation, invalidParent, start, end: start + duration, durationMs: duration / 1000,
-    operation: label(raw.operation), error: raw.error,
+    operation, error: raw.error,
   };
 }
 
@@ -115,7 +128,8 @@ function summarizeTrace(trace, groups, result, config) {
     if (!last || span.end > last.end) last = span;
     if (span.error) {
       errorSpanCount++;
-      failure ??= span;
+      // Prefer an identifiable failure over an anonymous internal span.
+      if (!failure || (!failure.observation.facts.operation && span.observation.facts.operation)) failure = span;
     }
     recordOperation(groups, span, config.maxGroups, quality);
   }
@@ -129,14 +143,16 @@ function summarizeTrace(trace, groups, result, config) {
     if (!summary.failedExample || summary.failedExample.errorSpanCount < errorSpanCount) {
       summary.failedExample = representative(failure, facts);
     }
-    result.findings.push({ code: "trace_with_errors", priority: 75, refs, facts });
+    result.findings.push({ code: "trace_with_errors", priority: 75, refs,
+      facts: { ...facts, failedSpan: failure.observation.facts } });
   }
   if (observedDurationMs >= config.slowTraceMs) {
     summary.slowTraceCount++;
     if (!summary.slowExample || summary.slowExample.observedDurationMs < observedDurationMs) {
       summary.slowExample = representative(first, facts);
     }
-    result.findings.push({ code: "slow_observed_trace", priority: 55, refs, facts });
+    result.findings.push({ code: "slow_observed_trace", priority: 55, refs,
+      facts: { ...facts, earliestSpan: first.observation.facts, lastEndingSpan: last.observation.facts } });
   }
   if (trace.incomplete) summary.incompleteTraceCount++;
   return observedDurationMs;
@@ -187,7 +203,7 @@ export function analyzeTraces({ status, data, config, startMs, endMs, service })
     if (!group.errorSpanCount) continue;
     result.findings.push({
       code: "operation_with_errors", priority: 65, route: group.route, refs: [group.errorRef],
-      facts: { errorSpanCount: group.errorSpanCount, spanCount: group.spanCount },
+      facts: { ...operationFacts(group.operation), errorSpanCount: group.errorSpanCount, spanCount: group.spanCount },
     });
   }
   if (summary.incompleteTraceCount || data.completeness?.complete === false) limitations.push("incomplete_traces");

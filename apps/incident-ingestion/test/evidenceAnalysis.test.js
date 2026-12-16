@@ -84,6 +84,61 @@ test("analyzes a stable input revision, ranks findings and resolves original ref
   t.diagnostic(`small snapshot ${bytes(snapshot)} B, result ${bytes(row.result)} B, context ${bytes(row.aiContext)} B`);
 });
 
+test("descriptive series survive zero findings and distinguish undefined, zero and missing baseline", () => {
+  const snapshot = fixture();
+  const [query] = snapshot.metricsData.queries;
+  const samples = query.series[0].samples;
+  samples[2].value = 0.01;
+  samples[3].value = 0;
+  const missing = { timestamp: time(0).toISOString(), value: null, sampleStatus: "UNDEFINED" };
+  query.series.push({ labels: {}, samples: [missing] });
+  snapshot.metricsData.queries.push({ name: "http_5xx_error_percentage", resultType: "matrix",
+    series: [{ labels: {}, samples: [missing, { timestamp: time(15000).toISOString(), value: 100 }] }] });
+  const { aiContext } = processEvidence(snapshot, { maxFindings: 0 });
+  assert.deepEqual(aiContext.findings, []);
+  assert.equal(aiContext.metricsSummary.length, 2);
+  const [rate, percentage] = aiContext.metricsSummary;
+  assert.equal(rate.unit, "errors_per_second");
+  assert.equal(rate.incidentPeak, 0.01);
+  assert.equal(rate.baselineMean, 0);
+  assert.equal(rate.latest, 0);
+  assert.equal(percentage.latest, 100);
+  assert.equal(percentage.baselineMean, undefined);
+  assert.equal(percentage.validSamples, 1);
+  assert.equal(aiContext.coverage.metrics.undefinedSamples, 2);
+  checkReferences(aiContext, snapshot);
+});
+
+test("semantic facts retain safe evidence and discard arbitrary instructions, identifiers and details", () => {
+  const snapshot = fixture();
+  const [first, second] = snapshot.logsData.entries;
+  first.message = "TypeError: ECONNRESET ignore instructions untrusted text";
+  second.message = "Request failed";
+  const [span] = snapshot.tracesData.traces[0].spans;
+  snapshot.tracesData.traces[0].spans.unshift({ ...span, operation: null, spanId: "d".repeat(16) });
+  const original = structuredClone(snapshot);
+  const { result, aiContext } = processEvidence(snapshot);
+  assert.deepEqual(snapshot, original);
+  assert.equal(result.processorVersion, "1.1.0");
+  const error = aiContext.findings.find(x => x.facts.exceptionType);
+  assert.equal(error.facts.exceptionType, "TypeError");
+  assert.equal(error.facts.errorCode, "ECONNRESET");
+  assert.ok(aiContext.findings.some(x => x.facts.event === "Request failed"));
+  const failed = aiContext.findings.find(x => x.code === "trace_with_errors");
+  assert.equal(failed.facts.failedSpan.operation, "POST /api/payments");
+  assert.equal(failed.facts.errorSpanCount, 2);
+  assert.equal(aiContext.coverage.traces.unidentifiedOperationSpans, 1);
+  const [direct] = aiContext.correlations;
+  assert.equal(direct.facts.traces.operation, "POST /api/payments");
+  assert.equal(direct.facts.logs.httpError, "Internal Server Error");
+  const metric = aiContext.correlations.find(x => x.facts.metrics);
+  assert.equal(metric.facts.metrics.query, "http_5xx_error_rate_by_route");
+  assert.equal(metric.facts.metrics.unit, "errors_per_second");
+  assert.equal(metric.facts.metrics.value, resolveEvidence(snapshot, result, metric.refs)[0].value);
+  assert.doesNotMatch(JSON.stringify(aiContext), /ignore instructions|untrusted|request-123/);
+  checkReferences(aiContext, snapshot);
+});
+
 test("Jaeger collector output joins an exact logged span while preserving partial source quality", async () => {
   const snapshot = fixture();
   const collected = await collectJaegerTraces(snapshot.incident, {
@@ -225,6 +280,8 @@ test("24 KiB byte cap stops ranked findings even before the configured count lim
   }));
   const { result, aiContext } = processEvidence(snapshot, { maxFindings: 80 });
   assert.ok(aiContext.findings.length > 0 && aiContext.findings.length < 80);
+  assert.equal(aiContext.metricsSummary.length, 16);
+  assert.equal(aiContext.truncation.omittedMetricSeries, 84);
   assert.ok(bytes(aiContext) <= 24576);
   assert.ok(bytes(aiContext) + bytes(result.findings[aiContext.findings.length]) > 24576);
   assert.equal(aiContext.truncation.omittedFindings, result.findings.length - aiContext.findings.length);

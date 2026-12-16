@@ -1,5 +1,5 @@
 // Bump when changing interpretation, output shape or ranking.
-export const PROCESSOR_VERSION = "1.0.0";
+export const PROCESSOR_VERSION = "1.1.0";
 export const CONTEXT_VERSION = 1;
 
 const defaults = Object.freeze({
@@ -50,7 +50,7 @@ export function requestId(value) {
 // Time fields are epoch milliseconds. onsetMs may be null. Source data is read-only.
 // refs are JSON pointers rooted at IncidentContext, using original array indices.
 // findings: { code, priority (1..100, higher first), refs: string[], route?, facts? }
-// facts carry bounded numeric/boolean fields with units in names or a fixed unit enum.
+// facts carry numbers with units, booleans and allowlisted semantic labels only.
 // observations (internal join only): { ref, timeMs, service, route, traceId?, spanId?, requestId? }
 // Include each usable log/span and relevant metric sample peaks. Never copy arbitrary text.
 // summary is source-specific JSON. limitations are fixed codes. Count omitted findings

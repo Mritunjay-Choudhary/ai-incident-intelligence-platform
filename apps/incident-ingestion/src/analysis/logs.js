@@ -50,6 +50,25 @@ function patternKey(entry, observation) {
   return JSON.stringify([entry.severity, entry.route, entry.method, entry.statusCode, template]);
 }
 
+// Never interpolate message fragments. Only emit fixed labels from recognized
+// simulator events or conventional exception and network error tokens.
+function logFacts(entry) {
+  const { message, severity, method, statusCode } = entry;
+  const facts = { severity, ...(method && { method }), ...(statusCode && { statusCode }) };
+  const description = { 500: "Internal Server Error", 502: "Bad Gateway",
+    503: "Service Unavailable", 504: "Gateway Timeout" }[statusCode];
+  if (description) facts.httpError = description;
+  if (entry.format === "unstructured") return facts;
+  if (message === "Request failed") facts.event = "Request failed";
+  if (message === "Request completed") facts.event = "Request completed";
+  const exception = /^(TypeError|RangeError|ReferenceError|SyntaxError|TimeoutError|AggregateError|Error)\b/.exec(message);
+  const code = /\b(ETIMEDOUT|ECONNREFUSED|ECONNRESET|EPIPE|ENOTFOUND|EAI_AGAIN)\b/.exec(message);
+  if (exception) facts.exceptionType = exception[1];
+  if (code) facts.errorCode = code[1];
+  if (!facts.event && statusCode >= 500) facts.event = "HTTP server error";
+  return facts;
+}
+
 function recordOccurrence(group, observation) {
   group.count++;
   const ns = BigInt(observation.timestampNs);
@@ -96,7 +115,7 @@ export function analyzeLogs(input) {
       continue;
     }
     seen.add(key);
-    result.observations.push(observation);
+    result.observations.push({ ...observation, facts: { ...logFacts(entry), route: observation.route } });
     summary.entryCount++;
     summary.severityCounts[severity] = (summary.severityCounts[severity] ?? 0) + 1;
     if (entry.format === "unstructured") summary.unstructuredCount++;
@@ -110,7 +129,8 @@ export function analyzeLogs(input) {
     errors.bySeverity[severity] = (errors.bySeverity[severity] ?? 0) + 1;
     const pattern = patternKey(entry, observation);
     if (!groups.has(pattern)) {
-      groups.set(pattern, { severity, statusCode: statusCode ?? null, method: entry.method ?? null, count: 0 });
+      groups.set(pattern, { severity, statusCode: statusCode ?? null, method: entry.method ?? null,
+        facts: logFacts(entry), count: 0 });
     }
     recordOccurrence(groups.get(pattern), observation);
   }
@@ -120,11 +140,11 @@ export function analyzeLogs(input) {
   summary.errorPatterns = [...groups.values()].sort((a, b) => b.count - a.count).slice(0, config.maxGroups);
   quality.omittedFindings = groups.size - summary.errorPatterns.length;
   quality.truncated ||= quality.omittedFindings > 0;
-  for (const { first, last, count, statusCode } of summary.errorPatterns) {
+  for (const { first, last, count, statusCode, facts } of summary.errorPatterns) {
     result.findings.push({
       code: count > 1 ? "repeated_log_error" : "log_error", priority: count > 1 ? 80 : 55,
       route: first.route, refs: first === last ? [first.ref] : [first.ref, last.ref],
-      facts: { count, statusCode, firstMs: first.timeMs, lastMs: last.timeMs },
+      facts: { ...facts, count, statusCode, firstMs: first.timeMs, lastMs: last.timeMs },
     });
   }
   return result;

@@ -8,7 +8,7 @@
 | Incident ingestion | v4 webhook, alert event history, fingerprint lifecycle ordering, incident grouping and resolution, database health checks. | In-memory Prisma tests exercise lifecycle, truncation, shared alerts, repeated deliveries, the initial collection marker, and conflict retries. Database tests exercise pool settings and shutdown. The HTTP route has no direct automated test. |
 | Context dispatch | Transactional Outbox, token-based leasing, Redis enqueue, deterministic BullMQ jobs and worker startup. | Substitute queue/Prisma tests exercise enqueue outcomes, stable IDs, dispatcher error redaction, and job processing. Real PostgreSQL locks and Redis recovery remain unverified by this suite. |
 | Milestone 16 context collection | A durable shared window, concurrent Prometheus, Loki, and Jaeger queries, evidence-preserving merges, and bounded BullMQ retries. | Collector and worker tests exercise successful, empty, and malformed results, correlation IDs, caps, timeout, partial and total failures, retry, duplicate jobs, legacy snapshots, and overlapping worker attempts. |
-| Milestone 17 evidence processing | On-demand deterministic analysis of a collection, cross-source associations, revision-checked evidence pointers and a bounded AI context. | Pure analyzer tests, integrated fixtures, reference verification and persistence substitutes. Live analysis persistence awaits migration deployment. |
+| Milestone 17 evidence processing | On-demand deterministic analysis of a collection, cross-source associations, revision-checked evidence pointers and a bounded AI context. | Pure analyzer tests, integrated fixtures, reference verification and persistence substitutes. Live versioned persistence and repeat execution passed. |
 
 Milestone 16 verification ran the focused collector and worker tests, the full `npm test` suite, Prisma schema validation and client build, and `docker compose config --quiet`. Loki compatibility was checked against the range API documentation and Alloy labels. Jaeger compatibility was checked against the pinned 2.14.1 query parser, response converter, and in-memory storage implementation. Milestone 16 uses the existing `IncidentContext` migration.
 
@@ -26,15 +26,15 @@ Live coverage included bounded two-writer contention and BullMQ retry scheduling
 
 ## Milestone 17 verification
 
-The focused analysis suite passed 27 tests. The full suite passed 94 tests including all 67 previous tests. Prisma schema validation, generation, TypeScript build, offline schema comparison and Compose configuration validation passed. [Processing contracts and limitations](ARCHITECTURE.md#on-demand-evidence-analysis) describe the input windows, thresholds, budgets and evidence references.
+The focused analysis suite passed 29 tests. The full suite passed 96 tests including all 67 previous tests. Prisma schema validation, generation, TypeScript build, offline schema comparison and Compose configuration validation passed. [Processing contracts and limitations](ARCHITECTURE.md#on-demand-evidence-analysis) describe the input windows, thresholds, budgets and evidence references.
 
 The [integrated fixtures](../apps/incident-ingestion/test/evidenceAnalysis.test.js) report compact UTF-8 JSON bytes. Snapshot includes the selected incident. Result and AI context are separate columns. These are synthetic examples, not estimates of PostgreSQL storage.
 
 | Fixture | Snapshot | Full result | AI context |
 | --- | ---: | ---: | ---: |
-| Four metric samples, two error logs and one failed span | 2,420 | 7,000 | 3,359 |
-| 2,500 distinct error entries including multibyte text, default settings | 1,815,654 | 86,344 | 14,951 |
-| 100 latency series, finding count raised to 80, default byte limit | 27,357 | 146,193 | 24,565 |
+| Four metric samples, two error logs and one failed span | 2,420 | 8,777 | 5,106 |
+| 2,500 distinct error entries including multibyte text, default settings | 1,815,654 | 122,288 | 24,214 |
+| 100 latency series, finding count raised to 80, default byte limit | 27,357 | 147,478 | 24,356 |
 
 Run from the repository root with Node 24+ in a fresh PowerShell session. These local placeholders are for automated checks only.
 
@@ -58,9 +58,13 @@ Pop-Location
 git diff --check
 ```
 
-### Pending live analysis checks
+### Live analysis and remaining checks
 
-Migration `20261216120000_add_incident_evidence_analysis` is prepared and has not been deployed to Neon. The automated persistence tests use a Prisma substitute. A migrated isolated disposable PostgreSQL target is required to verify the actual CLI insert, JSONB round trip, FK and unique constraints, concurrent insert contention and a simultaneous retry updating source data. Verify the database and collection target before writes. No remote migration is part of these checks.
+Processor 1.1.0 was run twice on the same authorized development collection. The stored context grew from 8,105 to 19,024 bytes with 11 descriptive metric series, 13 findings, 20 direct matches and 6 heuristic associations. All 88 references resolved, coverage was unchanged and the repeat returned the same analysis ID. The original snapshot and processor 1.0.0 analysis retained their hashes. No schema changes were needed.
+
+The 5xx mean increase was about 0.0046 errors/s against a 0.1 threshold. Traffic started at zero and percentages and quantiles lacked valid baselines. All 40 unidentified spans had null normalized operations. Their original names cannot be recovered from this snapshot.
+
+Use a migrated disposable PostgreSQL target for the remaining checks of concurrent insert contention, foreign key enforcement and simultaneous source retry. Verify the target before writes.
 
 After confirming that both connection variables point to the migrated disposable database in a separate session, run from the repository root. Supply the ID of an existing synthetic collection.
 

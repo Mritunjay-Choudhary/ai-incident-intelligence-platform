@@ -99,8 +99,16 @@ export function correlate({ metrics, logs, traces }, { toleranceMs, maxCorrelati
   scoped.sort((a, b) => Number(a.reason.startsWith("request")) - Number(b.reason.startsWith("request")));
   temporal.sort((a, b) => a.deltaMs - b.deltaMs);
   const ranked = [...direct, ...scoped, ...temporal];
+  const factsByRef = new Map();
+  for (const [source, rows] of Object.entries({ metrics, logs, traces })) {
+    for (const row of rows) {
+      if (row.facts) factsByRef.set(row.ref, { [source]: row.facts });
+    }
+  }
   return {
-    correlations: ranked.slice(0, maxCorrelations),
+    correlations: ranked.slice(0, maxCorrelations).map((match) => ({
+      ...match, facts: Object.assign({}, ...match.refs.map((ref) => factsByRef.get(ref))),
+    })),
     omittedCorrelations: Math.max(0, ranked.length - maxCorrelations),
   };
 }
