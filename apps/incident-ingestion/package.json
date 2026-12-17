@@ -18,6 +18,8 @@
     "analyze": "node src/analysis/command.js",
     "prerca": "npm run prisma:build",
     "rca": "node src/rca/command.js",
+    "prerecommend": "npm run prisma:build",
+    "recommend": "node src/remediation/command.js",
     "prisma:generate": "prisma generate",
     "prisma:build": "npm run prisma:generate && tsc --project tsconfig.prisma.json",
     "prisma:migrate": "prisma migrate dev --name init",

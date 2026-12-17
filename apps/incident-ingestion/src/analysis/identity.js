@@ -11,22 +11,29 @@ export function sourceInput(snapshot, source) {
 // A retry can replace or reorder a source array. Check only the referenced
 // sources, once per batch, and fail closed even if an old index still exists.
 export function resolveEvidence(snapshot, result, refs) {
-  const verified = new Set();
-  return refs.map((ref) => {
+  return refs.map(createEvidenceResolver(snapshot, result).resolve);
+}
+
+export function createEvidenceResolver(snapshot, result) {
+  const matches = new Map();
+  function matchesSource(source) {
+    if (!matches.has(source)) {
+      matches.set(source, result.collection.collectionId === snapshot.collectionId &&
+        digest(sourceInput(snapshot, source)) === result.sourceHashes[source]);
+    }
+    return matches.get(source);
+  }
+  function resolve(ref) {
     const match = typeof ref === "string" &&
       /^\/(metrics|logs|traces)Data\/(?:queries|entries|traces)\/\d+(?:\/(?:series|samples|spans)\/\d+)*$/.exec(ref);
     if (!match || result.collection.collectionId !== snapshot.collectionId) throw new Error("Invalid evidence reference");
     const source = match[1];
-    if (!verified.has(source)) {
-      if (digest(sourceInput(snapshot, source)) !== result.sourceHashes[source]) {
-        throw new Error("Evidence revision changed");
-      }
-      verified.add(source);
-    }
+    if (!matchesSource(source)) throw new Error("Evidence revision changed");
     const target = ref.slice(1).split("/").reduce((object, key) => object?.[key], snapshot);
     if (!target) throw new Error("Missing evidence");
     return target;
-  });
+  }
+  return { matchesSource, resolve };
 }
 
 // Hash all evidence, including tails omitted by analyzer limits. Reject inputs

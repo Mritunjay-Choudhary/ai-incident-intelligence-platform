@@ -202,6 +202,25 @@ model IncidentRootCauseAnalysis {
   updatedAt          DateTime                @updatedAt
 
   evidenceAnalysis IncidentEvidenceAnalysis @relation(fields: [evidenceAnalysisId], references: [id], onDelete: Restrict)
+  remediationPlans IncidentRemediationPlan[]
 
   @@index([evidenceAnalysisId])
+}
+
+model IncidentRemediationPlan {
+  id                  String   @id @default(uuid()) @db.Uuid
+  rootCauseAnalysisId String   @db.Uuid
+  engineVersion       String
+  policyVersion       String
+  catalogVersion      String
+  inputHash           String   @unique @db.Char(64)
+  inputState          Json     @db.JsonB
+  configuration       Json     @db.JsonB
+  executionAllowed    Boolean  @default(false)
+  result              Json     @db.JsonB
+  createdAt           DateTime @default(now())
+
+  rootCauseAnalysis IncidentRootCauseAnalysis @relation(fields: [rootCauseAnalysisId], references: [id], onDelete: Restrict)
+
+  @@index([rootCauseAnalysisId])
 }

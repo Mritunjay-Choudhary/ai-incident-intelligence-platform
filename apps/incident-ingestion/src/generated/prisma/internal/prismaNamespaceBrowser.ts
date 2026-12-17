@@ -58,7 +58,8 @@ export const ModelName = {
   Outbox: 'Outbox',
   IncidentContext: 'IncidentContext',
   IncidentEvidenceAnalysis: 'IncidentEvidenceAnalysis',
-  IncidentRootCauseAnalysis: 'IncidentRootCauseAnalysis'
+  IncidentRootCauseAnalysis: 'IncidentRootCauseAnalysis',
+  IncidentRemediationPlan: 'IncidentRemediationPlan'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -209,6 +210,23 @@ export const IncidentRootCauseAnalysisScalarFieldEnum = {
 } as const
 
 export type IncidentRootCauseAnalysisScalarFieldEnum = (typeof IncidentRootCauseAnalysisScalarFieldEnum)[keyof typeof IncidentRootCauseAnalysisScalarFieldEnum]
+
+
+export const IncidentRemediationPlanScalarFieldEnum = {
+  id: 'id',
+  rootCauseAnalysisId: 'rootCauseAnalysisId',
+  engineVersion: 'engineVersion',
+  policyVersion: 'policyVersion',
+  catalogVersion: 'catalogVersion',
+  inputHash: 'inputHash',
+  inputState: 'inputState',
+  configuration: 'configuration',
+  executionAllowed: 'executionAllowed',
+  result: 'result',
+  createdAt: 'createdAt'
+} as const
+
+export type IncidentRemediationPlanScalarFieldEnum = (typeof IncidentRemediationPlanScalarFieldEnum)[keyof typeof IncidentRemediationPlanScalarFieldEnum]
 
 
 export const SortOrder = {

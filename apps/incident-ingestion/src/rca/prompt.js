@@ -307,9 +307,9 @@ function validateEvidenceSemantics(summary, observedClaims, missingEvidence, inp
   }
 }
 
-export function validateResult(value, { evidenceMap, input }) {
+function validateResultContract(value, evidenceMap) {
   validate(value, RCA_SCHEMA);
-  const { assessment, summary, symptoms, hypotheses, supportedConclusions, affectedServices, missingEvidence } = value;
+  const { assessment, symptoms, hypotheses, supportedConclusions, affectedServices, missingEvidence } = value;
   const insufficient = assessment === "INSUFFICIENT";
   check(insufficient ? !symptoms.length && !affectedServices.length : symptoms.length);
   check(affectedServices.every((name) => name === "payment-service"));
@@ -325,6 +325,30 @@ export function validateResult(value, { evidenceMap, input }) {
     const cited = claim.evidenceIds.map((id) => evidenceMap[id].source);
     check(new Set(cited.filter((source) => sources.includes(source))).size >= 2);
   }
+  return claims;
+}
+
+// Completed rows were validated with their own prompt version. Recheck the
+// shared schema and bind the stored citation prefix to the linked AI context.
+export function validateStoredResult(value, evidenceMap, context, omittedObservations) {
+  check(evidenceMap && typeof evidenceMap === "object" && !Array.isArray(evidenceMap));
+  const rows = candidates(context);
+  const count = Object.keys(evidenceMap).length;
+  check(count <= rows.length && omittedObservations === rows.length - count &&
+    (count > 0 || rows.length === 0));
+  for (const { supplied, mapping } of rows.slice(0, count)) {
+    check(Object.hasOwn(evidenceMap, supplied.id));
+    const entry = evidenceMap[supplied.id];
+    check(entry?.path === mapping.path && entry.source === mapping.source &&
+      Array.isArray(entry.refs) && mapping.refs.length === entry.refs.length &&
+      mapping.refs.every((ref, index) => ref === entry.refs[index]));
+  }
+  validateResultContract(value, evidenceMap);
+}
+
+export function validateResult(value, { evidenceMap, input }) {
+  const claims = validateResultContract(value, evidenceMap);
+  const { summary, symptoms, supportedConclusions, missingEvidence } = value;
   validateEvidenceSemantics(summary, [...symptoms, ...supportedConclusions], missingEvidence, input);
   // Catch common overclaims. Human review is still needed for semantic support.
   for (const text of [summary, ...claims.map((claim) => claim.statement)]) {

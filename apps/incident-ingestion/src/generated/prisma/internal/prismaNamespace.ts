@@ -404,7 +404,8 @@ export const ModelName = {
   Outbox: 'Outbox',
   IncidentContext: 'IncidentContext',
   IncidentEvidenceAnalysis: 'IncidentEvidenceAnalysis',
-  IncidentRootCauseAnalysis: 'IncidentRootCauseAnalysis'
+  IncidentRootCauseAnalysis: 'IncidentRootCauseAnalysis',
+  IncidentRemediationPlan: 'IncidentRemediationPlan'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -420,7 +421,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext" | "incidentEvidenceAnalysis" | "incidentRootCauseAnalysis"
+    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext" | "incidentEvidenceAnalysis" | "incidentRootCauseAnalysis" | "incidentRemediationPlan"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1016,6 +1017,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    IncidentRemediationPlan: {
+      payload: Prisma.$IncidentRemediationPlanPayload<ExtArgs>
+      fields: Prisma.IncidentRemediationPlanFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IncidentRemediationPlanFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationPlanPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IncidentRemediationPlanFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationPlanPayload>
+        }
+        findFirst: {
+          args: Prisma.IncidentRemediationPlanFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationPlanPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IncidentRemediationPlanFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationPlanPayload>
+        }
+        findMany: {
+          args: Prisma.IncidentRemediationPlanFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationPlanPayload>[]
+        }
+        create: {
+          args: Prisma.IncidentRemediationPlanCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationPlanPayload>
+        }
+        createMany: {
+          args: Prisma.IncidentRemediationPlanCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IncidentRemediationPlanCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationPlanPayload>[]
+        }
+        delete: {
+          args: Prisma.IncidentRemediationPlanDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationPlanPayload>
+        }
+        update: {
+          args: Prisma.IncidentRemediationPlanUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationPlanPayload>
+        }
+        deleteMany: {
+          args: Prisma.IncidentRemediationPlanDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IncidentRemediationPlanUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IncidentRemediationPlanUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationPlanPayload>[]
+        }
+        upsert: {
+          args: Prisma.IncidentRemediationPlanUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationPlanPayload>
+        }
+        aggregate: {
+          args: Prisma.IncidentRemediationPlanAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIncidentRemediationPlan>
+        }
+        groupBy: {
+          args: Prisma.IncidentRemediationPlanGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentRemediationPlanGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IncidentRemediationPlanCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentRemediationPlanCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -1187,6 +1262,23 @@ export const IncidentRootCauseAnalysisScalarFieldEnum = {
 } as const
 
 export type IncidentRootCauseAnalysisScalarFieldEnum = (typeof IncidentRootCauseAnalysisScalarFieldEnum)[keyof typeof IncidentRootCauseAnalysisScalarFieldEnum]
+
+
+export const IncidentRemediationPlanScalarFieldEnum = {
+  id: 'id',
+  rootCauseAnalysisId: 'rootCauseAnalysisId',
+  engineVersion: 'engineVersion',
+  policyVersion: 'policyVersion',
+  catalogVersion: 'catalogVersion',
+  inputHash: 'inputHash',
+  inputState: 'inputState',
+  configuration: 'configuration',
+  executionAllowed: 'executionAllowed',
+  result: 'result',
+  createdAt: 'createdAt'
+} as const
+
+export type IncidentRemediationPlanScalarFieldEnum = (typeof IncidentRemediationPlanScalarFieldEnum)[keyof typeof IncidentRemediationPlanScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1398,6 +1490,13 @@ export type ListEnumRootCauseExecutionStateFieldRefInput<$PrismaModel> = FieldRe
 
 
 /**
+ * Reference to a field of type 'Boolean'
+ */
+export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+
+
+
+/**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -1569,6 +1668,7 @@ export type GlobalOmitConfig = {
   incidentContext?: Prisma.IncidentContextOmit
   incidentEvidenceAnalysis?: Prisma.IncidentEvidenceAnalysisOmit
   incidentRootCauseAnalysis?: Prisma.IncidentRootCauseAnalysisOmit
+  incidentRemediationPlan?: Prisma.IncidentRemediationPlanOmit
 }
 
 /* Types for Logging */

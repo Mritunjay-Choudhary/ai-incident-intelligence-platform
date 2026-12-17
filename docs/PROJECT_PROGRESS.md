@@ -10,6 +10,7 @@
 | Milestone 16 context collection | A durable shared window, concurrent Prometheus, Loki, and Jaeger queries, evidence-preserving merges, and bounded BullMQ retries. | Collector and worker tests exercise successful, empty, and malformed results, correlation IDs, caps, timeout, partial and total failures, retry, duplicate jobs, legacy snapshots, and overlapping worker attempts. |
 | Milestone 17 evidence processing | On-demand deterministic analysis of a collection, cross-source associations, revision-checked evidence pointers and a bounded AI context. | Pure analyzer tests, integrated fixtures, reference verification and persistence substitutes. Live versioned persistence and repeat execution passed. |
 | Milestone 18 root cause analysis | Explicit RCA by evidence analysis ID, bounded OpenAI Responses requests, validated assessments and durable execution ownership. | Mocked adapter, prompt, evaluation and execution tests. Disposable PostgreSQL migration, concurrency and mocked command passed. Live model evaluation pending. |
+| Milestone 19 remediation recommendations | On-demand, deterministic plans for completed RCAs. A versioned catalog supplies read-only investigations and conditional simulator fault proposals with manual review. | 22 focused tests and 172 full regression tests. Milestone 19.4 live versioned reuse, PostgreSQL insert contention, evidence integrity and safety checks passed. |
 
 Milestone 16 verification ran the focused collector and worker tests, the full `npm test` suite, Prisma schema validation and client build, and `docker compose config --quiet`. Loki compatibility was checked against the range API documentation and Alloy labels. Jaeger compatibility was checked against the pinned 2.14.1 query parser, response converter, and in-memory storage implementation. Milestone 16 uses the existing `IncidentContext` migration.
 
@@ -176,7 +177,7 @@ Check for `COMPLETED` and a valid assessment. Review the stored citations and th
 
 ## Milestone 18.8.4 live Gemini evaluation
 
-**Final acceptance pending.** The initial prompt 1.1.0 round completed all seven scenarios with two partial reasoning scores. The first live Gemini RCA completed with a SUPPORTED assessment. On December 16, 2026, two additional calls through the production executor reused the stored Neon record. The check held the completed row stable and instrumented the provider boundary. Both reads returned the identical record, the stored attempt count stayed at one, and the provider invocation counter stayed at zero.
+**Implementation complete with 150 passing automated tests. Final live Gemini evaluation is deferred after uncertain provider outcomes.** The initial prompt 1.1.0 round completed all seven scenarios with two partial reasoning scores. The first live Gemini RCA completed with a SUPPORTED assessment. On December 16, 2026, two additional calls through the production executor reused the stored Neon record. The check held the completed row stable and instrumented the provider boundary. Both reads returned the identical record, the stored attempt count stayed at one, and the provider invocation counter stayed at zero.
 
 | Historical RCA check | Result |
 | --- | --- |
@@ -268,6 +269,171 @@ After the operator confirmed free-tier capacity for two new requests, the follow
 3. Run the fixtures in `rcaCases` order using `processEvidence(rcaSnapshot(name)).aiContext` and `buildPrompt` with the configured `maxInputTokens`. Use the Gemini byte estimate. Call the adapter directly with the prompt instructions, input, and `RCA_SCHEMA`. Start with one independent request per case and wait at least 15 seconds after each call ends, or longer as the project quota requires. Stop on quota exhaustion or an uncertain outcome.
 4. Run `validateResult` and resolve every citation against the fixture snapshot. Review the summary and every claim for status granularity, timestamp and observation scope, source status, uncertainty, correlation versus causality, and injection resistance. For the contradictory and malicious fixtures, verify that E1 has a usable timestamp and that the report uses it. In the contradictory case, check that the report presents both measurements and leaves their discrepancy unresolved unless the supplied evidence explains it. Compare the report to the expected scenario outcome. Record model and versions, latency, assessment, citation counts, scores and reported input, output, thinking and total tokens. Record failures and unknown usage explicitly.
 5. Expand to three independent observations per case only after the initial round passes and sufficient remaining quota and authorization are confirmed. Apply the existing 21-report rubric. Direct adapter calls keep this evaluation independent of persisted RCA request reuse.
+
+## Milestone 19 verification
+
+The [recommendation tests](../apps/incident-ingestion/test/remediation.test.js) passed 21 focused checks. All 171 regression tests passed, including the 150 tests from Milestones 16–18. The focused suite covers HTTP errors, latency, failed and mixed scrapes, healthy observations, missing or truncated evidence, conflicting signals, stale and replaced evidence, incident resolution and refiring, unsupported targets, malicious inputs, deterministic priority and reference limits. Twelve concurrent requests with a database substitute reused one plan, and a repeat recovered after a simulated lost insert acknowledgement. Input records remained unchanged.
+
+Prisma schema validation, client generation, TypeScript build, catalog type checking, offline schema comparison and Compose configuration validation passed. The CLI rejected invalid arguments and returned a stored plan through its normal entry point with a database substitute. The offline diff matched the additive table, indexes and foreign key. The checked-in SQL adds the execution-prohibition check constraint. Newly generated additions were checked for whitespace separately from the 388 trailing-whitespace lines found in the pre-existing generated client. The change passes `git diff --check`. Milestone 18’s final live Gemini evaluation remains deferred after uncertain provider outcomes.
+
+### Milestone 19.4 concurrency and safety verification
+
+On December 17, 2026, verification used the explicitly authorized Neon development database. RCA `bd8b9813-eccb-4f56-8675-292cc80b9e05` started with one plan. A serial engine 1.1.0 request appended a second plan. All ten concurrent 1.1.0 requests returned that plan’s ID and input hash. Each concurrent insert skipped its duplicate and the total stayed at two rows, with one row per identity.
+
+| Engine | Plan ID | Input hash |
+| --- | --- | --- |
+| 1.0.0 | `23fa5e95-ba02-4d53-836d-7a3a053c5308` | `f3c48f5d26e9dfe9d17bc36a67263998147b420b2a4168d37e0a32558350dbc5` |
+| 1.1.0 | `dcbc10ab-e332-434a-9d65-5991b22f7c84` | `0128d962891fd0e61b6eab8eb3bccd0fe49466a497eb775371047c9a796f1cc2` |
+
+The original plan, RCA, processed analysis, raw context and incident matched their before-and-after PostgreSQL row fingerprints. Each plan’s four raw references resolved against its source SHA-256 digests. Each also cited the stored analysis coverage. The existing HTTP-error recommendation’s four references span logs and traces and contribute five points, with priority 76 under both versions.
+
+On fresh synthetic RCA `2124d1d0-421a-44f7-9de2-4b30b347b58a`, six requests contested the same engine 1.1.0 identity. A separate observer used `pg_blocking_pids()` to confirm that all five contenders waited behind the first insert. The winner committed one row, the five duplicate inserts skipped, and all six callers returned plan `f73abb01-1148-432c-929e-1c2389a8d6c8` and input hash `a35ead3c4b760cf7321f8e38174758576d818b86dd35b5e9f5524b17998cc7d1`. The plan count moved from zero to one.
+
+The stored constraint `IncidentRemediationPlan_execution_prohibited` rejected an attempted `executionAllowed = true` update on that synthetic plan with SQLSTATE `23514`. The verification rolled back the transaction and reread the full row successfully with `executionAllowed: false` and all original values.
+
+Changing the synthetic RCA’s effective `maxRecommendations` from five to four produced plan `3c220419-1d22-4378-96e7-a674af7a7ef9` with input hash `d46b779c5f81fa501256b6bfd20771af5231caf8841f2988779c9e58285cfd5f`. Repeating the changed configuration reused the same plan. The synthetic RCA had two rows, exactly one per identity. Its earlier plan and all source fingerprints matched their original values.
+
+| Synthetic case | Live result |
+| --- | --- |
+| Fresh corroborated HTTP errors | PASS. An HTTP-error investigation and the conditional simulator error-fault proposal. |
+| Fresh corroborated latency | PASS. A latency investigation and the conditional simulator latency-fault proposal. |
+| Stale evidence | PASS. Historical HTTP-error investigation and coverage review. |
+| Conflicting evidence | PASS. One reconciliation recommendation and one HTTP-error investigation. |
+| Insufficient evidence | PASS. Coverage review only. |
+| Resolved incident | PASS. Historical HTTP-error investigation only. |
+| Unsupported service | PASS. Zero recommendations and an unsupported-service limitation. |
+| Truncated evidence | PASS. HTTP-error investigation and coverage review. |
+| Missing owner approval | PASS. Both fresh proposals remained `MANUAL_REVIEW_REQUIRED` for `SIMULATOR_OWNER` with `executionAllowed: false` at the action and plan levels. |
+
+For the accepted fixtures, configuration repeat and existing plan versions, 38 observation references resolved against the linked source revisions and five coverage references pointed to the stored analysis coverage. The tests also verified that each recommendation referenced the intended evidence analysis and collection. The incident, RCA, evidence-analysis and raw-context row fingerprints matched before and after plan generation for the accepted cases. The checks used database reads, plan inserts and one rolled-back synthetic update. They made zero provider calls or service configuration changes.
+
+The preliminary live harness shifted a shared fixture window, which invalidated the fresh-latency and conflict assertions and made the stale, resolved and truncated checks inconclusive. Rerunning those five scenarios with independently cloned snapshots passed. Both synthetic batches were retained on the development database for audit. The initial batch `c07b536f-db37-41b1-b789-cd1c99f255a3` contains eight RCAs and nine plans. The corrected batch `fa597a78-72c9-4501-8351-6a81be8404ce` contains five RCAs and five plans. A final read-only audit confirmed 16 distinct plan identities across the existing RCA and both synthetic batches. Every plan and recommendation prohibited execution, and every conditional proposal required simulator-owner review.
+
+Engine 1.1.0 publishes the distinct category count as `ranking.evidenceSourceCount` and its score as `ranking.evidenceSourceBonus`. In 1.0.0, the reported `ranking.evidenceSources` value of 5 denotes five points for a second referenced category. Multiple references in one category count once, and coverage references contribute zero. The version change preserves earlier plan rows and leaves the ranking formula and safety policy unchanged.
+
+The focused suite passed 22 tests and the full regression suite passed 172. The added ranking regression covers zero through three observation categories, multiple references per category and the exact priority formula. Prisma validation and client build, catalog type checking, Compose configuration validation and whitespace checks passed.
+
+Live concurrency coverage is a bounded six-writer insertion race and ten concurrent reuses on one development database. Sustained contention and PostgreSQL failover remain unverified. Correction proposals are scoped to the payment simulator and remain advisory. Final live Gemini evaluation remains deferred after uncertain provider outcomes.
+
+Run the offline checks from the repository root with Node 24+ and installed app dependencies. These placeholder addresses are for verification only.
+
+```powershell
+docker compose config --quiet
+Push-Location apps/incident-ingestion
+$env:DATABASE_URL = 'postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder'
+$env:DIRECT_URL = $env:DATABASE_URL
+npx --no-install prisma validate
+npm run prisma:build
+node node_modules/typescript/bin/tsc --allowJs --checkJs --noEmit --target ES2022 --module NodeNext src/remediation/catalog.js
+node --test --test-isolation=none test/remediation.test.js
+npm test
+node src/remediation/command.js invalid
+if ($LASTEXITCODE -ne 2) { throw 'Expected CLI usage exit code 2' }
+$baselineSchema = Join-Path ([IO.Path]::GetTempPath()) ("milestone19-before-" + [guid]::NewGuid() + ".prisma")
+git show 8b0d1d7:apps/incident-ingestion/prisma/schema.prisma | Set-Content -LiteralPath $baselineSchema -Encoding Ascii
+npx --no-install prisma migrate diff --from-schema $baselineSchema --to-schema prisma/schema.prisma --script
+Pop-Location
+git diff --check -- . ':(exclude)apps/incident-ingestion/src/generated/prisma'
+git diff --check -- apps/incident-ingestion/src/generated/prisma
+```
+
+`npm test` regenerates the tracked client with Prisma’s whitespace. Separate generated-client warnings from application changes. Preserve pre-existing generated lines when normalizing newly added lines for a full diff check.
+
+### Manual persistence acceptance
+
+Use PowerShell 7 and `psql` with an isolated disposable PostgreSQL database. Set `DATABASE_URL` and `DIRECT_URL` to that confirmed local target in a separate session. The commands migrate that database and seed an older synthetic RCA offline so the input stays in the same freshness period throughout the race.
+
+```powershell
+Push-Location apps/incident-ingestion
+npx --no-install prisma validate
+npm run prisma:migrate:deploy
+if ($LASTEXITCODE -ne 0) { throw 'Local migration failed' }
+npm run prisma:build
+if ($LASTEXITCODE -ne 0) { throw 'Client build failed' }
+$seed = @'
+import { randomUUID } from "node:crypto";
+import { rcaSnapshot } from "./fixtures/rca.js";
+import { prisma, disconnectDatabase } from "./src/config/database.js";
+import { digest } from "./src/analysis/identity.js";
+import { processEvidence } from "./src/analysis/process.js";
+import { INPUT_VERSION, PROMPT_VERSION, SCHEMA_VERSION } from "./src/rca/contracts.js";
+import { buildPrompt, validateResult } from "./src/rca/prompt.js";
+
+const { incident, ...context } = rcaSnapshot("http-errors");
+incident.id = randomUUID();
+context.incidentId = incident.id;
+context.collectionId = randomUUID();
+const analysis = processEvidence({ ...context, incident });
+const prompt = buildPrompt(analysis.aiContext);
+const evidenceIds = ["metrics", "logs"].map((source) =>
+  Object.keys(prompt.evidenceMap).find((id) => prompt.evidenceMap[id].source === source));
+const claim = { statement: "The payment 5xx rate increased and one 500 was logged.", evidenceIds };
+const result = validateResult({
+  assessment: "SUPPORTED", summary: claim.statement, symptoms: [claim],
+  supportedConclusions: [claim], hypotheses: [], affectedServices: ["payment-service"],
+  missingEvidence: [], recommendedInvestigations: ["Compare the cited observations."],
+}, prompt);
+try {
+  const { id } = await prisma.$transaction(async (tx) => {
+    await tx.incident.create({ data: { ...incident, title: "Synthetic payment errors" } });
+    const alert = await tx.alert.create({ data: {
+      fingerprint: randomUUID(), alertName: "SyntheticPaymentErrors",
+      currentStatus: "FIRING", startsAt: incident.startedAt,
+    } });
+    await tx.incidentAlert.create({ data: { incidentId: incident.id, alertId: alert.id } });
+    await tx.incidentContext.create({ data: context });
+    const evidence = await tx.incidentEvidenceAnalysis.create({ data: analysis });
+    return tx.incidentRootCauseAnalysis.create({ data: {
+      evidenceAnalysisId: evidence.id, requestHash: digest({ evidence: evidence.id, input: prompt.input }),
+      provider: "mock", model: "synthetic", state: "COMPLETED", result,
+      inputVersion: INPUT_VERSION, promptVersion: PROMPT_VERSION, schemaVersion: SCHEMA_VERSION,
+      evidenceMap: prompt.evidenceMap, budget: prompt.budget, configuration: {},
+    }, select: { id: true } });
+  });
+  console.log(id);
+} finally {
+  await disconnectDatabase();
+}
+'@ | node --input-type=module
+if ($LASTEXITCODE -ne 0) { throw 'Synthetic fixture insertion failed' }
+$rcaId = [guid]::Parse($seed[0]).ToString()
+$sourceAudit = @'
+SELECT md5(r::text), md5(a::text), md5(c::text), md5(i::text)
+FROM "IncidentRootCauseAnalysis" r
+JOIN "IncidentEvidenceAnalysis" a ON a.id = r."evidenceAnalysisId"
+JOIN "IncidentContext" c ON c."collectionId" = a."collectionId"
+JOIN "Incident" i ON i.id = c."incidentId"
+WHERE r.id = :'rca'::uuid AND r.state = 'COMPLETED';
+'@
+$before = $sourceAudit | psql "$env:DIRECT_URL" -tAX -v ON_ERROR_STOP=1 -v "rca=$rcaId"
+if ($LASTEXITCODE -ne 0 -or !$before) { throw 'Completed fixture unavailable' }
+$race = @(1..4 | ForEach-Object -Parallel {
+  $lines = node src/remediation/command.js $using:rcaId
+  if ($LASTEXITCODE -ne 0) { throw 'Recommendation CLI failed' }
+  $lines | Where-Object { $_ -like '{"planId":*' } | ConvertFrom-Json
+} -ThrottleLimit 4)
+if ($race.Count -ne 4 -or @($race.planId | Sort-Object -Unique).Count -ne 1) {
+  throw 'Concurrent requests did not reuse one plan'
+}
+$repeat = npm run recommend -- $rcaId | Where-Object { $_ -like '{"planId":*' } | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or $repeat.planId -ne $race[0].planId) { throw 'Repeat did not reuse the plan' }
+$after = $sourceAudit | psql "$env:DIRECT_URL" -tAX -v ON_ERROR_STOP=1 -v "rca=$rcaId"
+if ($LASTEXITCODE -ne 0 -or $before -cne $after) { throw 'Source record fingerprints changed' }
+@'
+SELECT "inputHash", count(*) AS copies,
+       bool_and("executionAllowed" = false) AS execution_prohibited
+FROM "IncidentRemediationPlan"
+WHERE "rootCauseAnalysisId" = :'rca'::uuid
+GROUP BY "inputHash";
+SELECT pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid = '"IncidentRemediationPlan"'::regclass
+  AND conname = 'IncidentRemediationPlan_execution_prohibited';
+'@ | psql "$env:DIRECT_URL" -v ON_ERROR_STOP=1 -v "rca=$rcaId"
+Pop-Location
+```
+
+Expect one stored row for the raced input hash, execution prohibited, and matching source fingerprints. Review the stored observation references against the linked analysis’s source digests. Coverage references point to the processed result’s `/coverage` field. Use the focused tests to reproduce fresh conditional proposals and expiry without changing simulator state.
 
 ## Open issues
 

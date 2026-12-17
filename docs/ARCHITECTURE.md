@@ -138,6 +138,41 @@ Gemini uses a UTF-8 byte estimate over the prompt, schema and evidence, with the
 
 Gemini uses the shared 256 KiB response cap and request deadline. Prompt and candidate blocks, incomplete or missing candidates, invalid JSON, credential errors and explicit quota exhaustion end the request. HTTP 429 responses without an explicit terminal quota reason can retry within the existing attempt and delay limits, honoring Retry-After and Google RetryInfo when supplied. Timeouts, transport failures, HTTP 408 and 5xx use the existing UNCERTAIN behavior.
 
+## On-demand remediation recommendations
+
+Run `npm run recommend -- <rcaId>` in the ingestion app for a stored completed RCA. The command writes a versioned plan and prints its ID, version metadata, limitations and recommendations. Exit codes are 0 for a persisted plan, 2 for invalid arguments and 1 for an unavailable input, incompatible contract or database failure. It uses PostgreSQL only. The engine and command contain no provider, telemetry, shell, queue, Docker or infrastructure execution integration. **Action execution is prohibited in Milestone 19.** The plan and each recommendation have `executionAllowed: false`, and a database constraint requires that value on the plan row.
+
+The [persistence service](../apps/incident-ingestion/src/remediation/persistence.js) reads the completed RCA, linked processor 1.1.0 analysis, current context, incident and latest firing alert start in a short REPEATABLE READ transaction. The [RCA contract check](../apps/incident-ingestion/src/rca/prompt.js) verifies the closed result schema and exact stored citation prefix against the linked AI context. Completed rows retain validation under their original prompt. The recommendation engine reads the assessment, cited IDs and the presence of declared gaps. Hypothesis confidence, RCA prose, telemetry text and arbitrary labels never supply targets or action parameters. The only target is the allowlisted `payment-service`, which must agree with the processed and current incident metadata.
+
+### Action catalog and ranking
+
+| Action type | Kind and risk | Applicability |
+| --- | --- | --- |
+| `INVESTIGATE_HTTP_ERRORS` | Read-only, low | Sampled aggregate 5xx rate or percentage increase, or a verified individual HTTP 5xx record |
+| `INVESTIGATE_LATENCY` | Read-only, low | A processor latency spike or a slow observed trace |
+| `CHECK_TARGET_REACHABILITY` | Read-only, low | A failed scrape. Check independent readiness and request behavior to assess service availability. |
+| `RECONCILE_TELEMETRY` | Read-only, low | A zero sampled 5xx rate overlapping a 5xx event in a comparable scope, or mixed scrape readings |
+| `VERIFY_EVIDENCE_COVERAGE` | Read-only, low | Missing, limited, stale or superseded evidence, or no actionable observation |
+| `REVIEW_NORMAL_READINGS` | Read-only, low | A normal scrape or zero sampled 5xx rate without a competing finding or coverage issue |
+| `PROPOSE_DISABLE_SIMULATED_ERROR` | Conditional, moderate | A payment-route 5xx rate increase still visible in the latest sample and a nearby observed POST 5xx |
+| `PROPOSE_DISABLE_SIMULATED_LATENCY` | Conditional, moderate | A P95 increase still visible in the latest sample and a nearby slow POST payment span |
+
+Each recommendation has a fixed action type, service, rationale, evidence references, risk, numeric priority and its components, prerequisites, expected outcome, validation criteria and approval requirements. The [catalog](../apps/incident-ingestion/src/remediation/catalog.js) fixes the base priority. Add 0, 3, 6 or 10 for LOW through CRITICAL incident severity. Engine 1.1.0 reports `ranking.evidenceSourceCount` for distinct observation source categories among the returned references, and `ranking.evidenceSourceBonus` for the points they contribute. The first category earns zero points and each additional category earns five. Multiple references from one category count once. Coverage references contribute zero. Historical engine 1.0.0 stored the same bonus as `ranking.evidenceSources`. Subtract 10 for limited or conflicting evidence and 20 for a conditional correction. Rank by descending score, then lower risk, then action type. The engine emits one recommendation per type, up to five by default and eight at most, with up to four references per recommendation. The CLI uses versioned defaults. Programmatic overrides may set a positive integer for recommendation count, evidence age or corroboration distance. The maximum age is 30 minutes and the maximum distance is 60 seconds.
+
+### Evidence and correction policy
+
+Observation references identify a linked evidence analysis, collection, source hash and snapshot JSON pointer. An optional RCA evidence ID connects the pointer to the original prompt map. Source digests are checked before reading referenced observations and a superseded source contributes no observation references. A coverage investigation can cite the linked processed result’s `/coverage` when raw observations are unavailable. References carry metadata only. Plan causality remains `UNCONFIRMED`, including when a proposal’s support is `CORROBORATED_OBSERVATIONS`.
+
+Conditional proposals require a currently firing incident, a matching onset and a known current firing-alert start. Both observations must fall within the collection window and current lifecycle, with the first evidence expiring after 15 minutes by default. The observations must be within 30 seconds of each other by default and cited together through different direct sources in one supported RCA conclusion. A later normal sample, failed scrape, recognized conflict, changed evidence revision, failed source, coverage gap, truncation or omission, insufficient RCA, or a declared RCA gap prevents a proposal. Empty unrelated sources can coexist with usable independent observations. Conflicting readings trigger comparison of sample times, route, scope and labels. These fixed checks cannot enumerate every possible discrepancy.
+
+The only proposals concern reversing an already enabled, confirmed synthetic fault on the isolated payment simulator. The owner must independently confirm the target, the live symptom, the fault’s contribution and the intended settings. The approval requirement is advisory and has no approval workflow or execution hook. An expired plan is historical. Incident state or site conditions can also change before its expiry, so review the current state before considering a proposal.
+
+### Plan identity and persistence
+
+The SHA-256 key covers the RCA ID, engine, policy and catalog versions, effective configuration, RCA and evidence fingerprints, current incident and collection state, source revision match flags and effective freshness decisions. Wall-clock time affects eligibility at threshold crossings. Calls within the same eligibility period use the same identity. The [migration](../apps/incident-ingestion/prisma/migrations/20261217120000_add_incident_remediation_plan/migration.sql) adds a unique input hash and an indexed foreign key to the RCA. Insert with duplicate skipping, then read the winning row. RCA, evidence analysis, incident and original telemetry records are preserved. Each plan describes the committed read used to generate it, even if the incident or a collector updates before insertion. Retention and live PostgreSQL verification are documented with the [manual checks](PROJECT_PROGRESS.md#milestone-19-verification).
+
+Milestone 18 implementation completed with 150 passing automated tests. Final live Gemini evaluation remains deferred after uncertain provider outcomes. Milestone 19 uses stored validated RCA output and has no dependency on additional provider calls.
+
 ## Data model and migration history
 
 | Model | Identity and relationships |
@@ -150,6 +185,7 @@ Gemini uses the shared 256 KiB response cap and request deadline. Prompt and can
 | `IncidentContext` | Many snapshots per incident, each with a unique `collectionId`, window, aggregate and per-source statuses, and per-source JSONB data/errors |
 | `IncidentEvidenceAnalysis` | Many analyses per context via collectionId. Unique collectionId, processorVersion and inputHash triple. Effective configuration, full result and AI context stored separately as JSONB. |
 | `IncidentRootCauseAnalysis` | Many requests per evidence analysis via an indexed, deletion-restricted foreign key. Unique requestHash. Tracks versions, settings, budget, map, execution ownership, attempts, validated result, usage and failure code. |
+| `IncidentRemediationPlan` | Many append-only plans per RCA via an indexed, deletion-restricted foreign key. A unique input hash identifies the engine, policy and catalog versions, effective configuration and input state. Plans store structured recommendations and an execution prohibition. |
 
 Events, Outbox rows, and snapshots restrict deletion of their referenced parents. A shared collection UUID correlates an Outbox row and snapshot without a foreign key between them. The migrations create core tables, add group-based ingestion, add the Outbox, backfill the initial marker before allowing multiple Outbox rows per incident, and add context snapshots.
 
