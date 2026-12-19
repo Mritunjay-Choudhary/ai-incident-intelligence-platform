@@ -1,0 +1,17 @@
+.ev { overflow-wrap:anywhere; font-size:14px; line-height:1.55 }
+.ev-stack { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; min-width:0 }
+.ev-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+.ev-row label { display:grid; gap:5px; color:var(--muted-foreground); min-width:0 }
+.ev-row :is(select,input) { min-width:0; color:var(--foreground); max-width:100% }
+.ev-separator { border-top:1px solid var(--border); padding-top:16px }
+.ev summary { cursor:pointer; color:var(--primary); font-weight:500; list-style:disclosure-closed inside }
+.ev details[open] > summary { list-style-type:disclosure-open }
+.ev details { padding:4px 0 }
+.ev .ev-message { min-width:200px; max-width:400px; white-space:normal }
+.ev-scroll { max-height:300px }
+.ev-track { height:9px; border-radius:3px; background:var(--muted); min-width:150px; overflow:hidden }
+.ev-track > div { height:100%; min-width:2px; border-radius:3px }
+.ev-claim { padding:8px 0 }
+.ev-note { padding:14px; background:var(--muted); border-radius:8px }
+.ev ul { list-style:disc outside; margin:6px 0; padding-left:22px }
+.ev li { padding-block:3px }

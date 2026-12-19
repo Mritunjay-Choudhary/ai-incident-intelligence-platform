@@ -1,6 +1,7 @@
 
 import express from "express";
 import alertsRouter from "./routes/alerts.js";
+import { dashboardRouter } from "./dashboard/router.js";
 
 import {
   connectDatabase,
@@ -12,6 +13,7 @@ const app = express();
 
 const port = Number.parseInt(process.env.PORT ?? "3002", 10);
 
+app.use("/api/v1/dashboard", dashboardRouter(prisma));
 app.use(express.json());
 app.use("/api/v1/alerts", alertsRouter);
 

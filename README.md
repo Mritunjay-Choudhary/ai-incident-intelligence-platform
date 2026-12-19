@@ -1,5 +1,45 @@
 # AI incident intelligence platform
 
+## Read-only incident dashboard
+
+Use Node 24+ with an existing Milestone 20 database. The ingestion service reads its normal `apps/incident-ingestion/.env` settings, including Neon URLs. The dashboard needs no database settings or migrations. Leave the dashboard token unset to disable access. Keep local ports private and use a trusted development machine.
+
+From the repository root in PowerShell, generate a fresh token and start the optional Compose profile. The existing Compose environment files must be present. This starts only ingestion and the dashboard.
+
+```powershell
+$env:DASHBOARD_TOKEN = node -p "require('node:crypto').randomBytes(32).toString('base64url')"
+docker compose --profile dashboard config --quiet
+docker compose --profile dashboard up -d --build incident-ingestion dashboard
+```
+
+Open [Signal on localhost](http://127.0.0.1:5173). The proxy attaches the token server-side. Any process with access to this loopback port can read the dashboard. Do not publish the port, tunnel it or run Vite on a public interface. The Compose network must also be trusted. This is a development boundary without user accounts.
+
+For local development without Compose, start both processes from the same shell so they inherit the same token. Use the same working directory as above. If another service uses port 3002, set both `PORT` and `DASHBOARD_API_PORT` in this shell to an unused local port.
+
+```powershell
+$env:DASHBOARD_TOKEN = node -p "require('node:crypto').randomBytes(32).toString('base64url')"
+npm --prefix apps/incident-ingestion ci
+npm --prefix apps/dashboard ci
+Start-Process npm.cmd -ArgumentList '--prefix','apps/incident-ingestion','run','dev'
+npm --prefix apps/dashboard run dev
+```
+
+Open the overview, select an incident, then choose a snapshot or historical analysis. Expand an evidence ID to inspect its source. The remediation, execution and audit views only read existing records. Creating reports or changing simulator state still requires separate operator workflows. [API, limits and data semantics](docs/ARCHITECTURE.md#read-only-dashboard)
+
+Run checks from the repository root. Use a separate shell with local placeholders for the backend suite. Dashboard fixtures always use fresh in-memory PostgreSQL.
+
+```powershell
+$env:DATABASE_URL = 'postgresql://postgres@127.0.0.1:1/dashboard_test'
+$env:DIRECT_URL = $env:DATABASE_URL
+$env:M20_TEST_DATABASE_URL = ''
+npm --prefix apps/incident-ingestion test
+npm --prefix apps/dashboard run typecheck
+npm --prefix apps/dashboard test
+npm --prefix apps/dashboard run build
+```
+
+To serve the built assets locally with the same proxy, run `npm --prefix apps/dashboard run preview` in place of the dev server with the matching dashboard token.
+
 ## Human-approved simulator remediation
 
 Run these commands from `apps/incident-ingestion`. Use Node 24 or later. The CLI reads and writes separate execution records. The plan and recommendation continue to show `executionAllowed: false`.

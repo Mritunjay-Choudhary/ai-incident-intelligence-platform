@@ -1,9 +1,40 @@
 # Architecture
 
+## Read-only dashboard
+
+The React and TypeScript client in [apps/dashboard](../apps/dashboard) uses React Router for deep links, Tailwind and shadcn/ui with Radix for controls, Lucide icons, Recharts and TanStack Query. The local Vite dev and preview servers expose a same-origin proxy on `127.0.0.1:5173`. The optional Compose profile runs the built client through Vite preview as an unprivileged user. [Setup and checks](../README.md#read-only-incident-dashboard)
+
+Only the server processes receive `DASHBOARD_TOKEN` (32–128 base64url characters). The proxy validates the host, request origin when present, fetch site, method and path. It builds a fresh GET request to loopback (default port 3002) or the fixed ingestion service in Compose. Express checks a bearer token with a constant-time comparison, disables HTTP caching and rejects non-GET methods. The router is mounted before the webhook body parser and uses the existing Prisma client. Missing or malformed configuration denies access. No dashboard handler writes, calls a collector, submits jobs or contacts a model or simulator. The local proxy assumes a trusted host and private Compose network.
+
+### Dashboard API
+
+All paths below are relative to `/api/v1/dashboard`. Lists return `{items, page, limit, total}` with page 1–10,000 and limit 1–50 (defaults 1 and 20). Unrecognized and repeated parameters are invalid. Database lists use a stable ID tie-breaker and consistent row/count reads within a request. Offset pages can shift when records arrive between requests. Resource IDs are UUIDs except execution IDs (64 lowercase hexadecimal characters), audit event IDs (decimal strings) and report-local evidence IDs. Invalid requests return 400, access failures 403, missing individual resources 404 and disallowed methods 405. Internal failures have generic messages. The proxy can return 503 for missing configuration or 502 for an unavailable upstream.
+
+| GET path | Result and filters |
+| --- | --- |
+| `/overview` | Total, active (OPEN, FIRING, ACKNOWLEDGED), critical active and RESOLVED counts, six most recently updated incidents and 14 UTC days including today. Activity counts current incident start and resolution timestamps, so it cannot reconstruct earlier reopen cycles. |
+| `/incidents` | Search `q` by literal case-insensitive title or service substring or exact UUID. Optional exact `service`, `status`, `severity`. Sort by `startedAt` (default), `updatedAt` or `severity`, with `order=asc` or `desc` (default, critical first for severity). |
+| `/incidents/:incidentId` | Display fields, lifecycle timestamps and linked alert count. |
+| `/incidents/:incidentId/alerts` | Current state and times of linked alerts. |
+| `/incidents/:incidentId/timeline` | Incident boundaries, events from linked alerts, snapshots, analyses, RCA requests, plans and execution audit events, merged in PostgreSQL before pagination. |
+| `/incidents/:incidentId/contexts` | Capture and window timestamps, collection IDs, snapshot and source statuses. |
+| `/incidents/:incidentId/contexts/:collectionId/metrics` | Known series with units, route or HTTP status where available and 256-sample segments. Undefined samples remain timestamped gaps. Up to 32 queries and 2,000 segments. |
+| `/incidents/:incidentId/contexts/:collectionId/logs` | Structured entries, up to 4,000 scanned. Optional severity `level` and `q` (up to 80 characters) filter projected fields. Only known simulator event messages are displayed. |
+| `/incidents/:incidentId/contexts/:collectionId/traces` | Up to 400 traces and 100 spans per trace, parent links, microsecond timing, safe operations and completeness. |
+| `/incidents/:incidentId/analyses`, `/incidents/:incidentId/analyses/:analysisId` | Processor versions, then selected findings and limitations. |
+| `/incidents/:incidentId/reports`, `/incidents/:incidentId/reports/:reportId` | Historical RCA states and versions, then the selected assessment, claims, hypotheses, evidence IDs, gaps and investigation suggestions. |
+| `/incidents/:incidentId/reports/:reportId/citations/:evidenceId` | Validated pointers and summaries of original observations or a stale/missing result. |
+| `/plans`, `/executions`, `/audit` | Historical recommendations and versions, recorded execution states and append-only events. Optional `incidentId` on each, plus `executionId` on audit. Application and observed symptom recovery are separate. |
+
+Source views read one stored source, flag truncation and distinguish pending/missing, failed, empty, partial and successful collection. Timestamps describe captured evidence. Analysis and report detail check stored source hashes against the current collection. A revision mismatch is stale, and unverifiable history is labeled separately. On expansion, a citation checks the stored mapping against the original analysis context and resolves each pointer through [createEvidenceResolver](../apps/incident-ingestion/src/analysis/identity.js). A change to an unrelated source need not invalidate that citation. A replaced observation cannot be reconstructed from a new value at the same index.
+
+The browser caches by request path in memory. Queries stay fresh for 20 seconds and expire after three inactive minutes. Mounted incident, overview and history queries poll every minute in the foreground. Evidence is fetched on selection and citations on expansion. Manual refresh refetches active queries. Requests use abort signals, no automatic retries and no focus refetch. A failed refresh preserves prior data with a warning. The last-update indicator reflects the oldest successful load among visible queries.
+
 ## Services and data flow
 
 | Service | Role |
 | --- | --- |
+| Dashboard (optional) | Local read-only workspace on port 5173. The ingestion API serves its projections. |
 | Payment simulator | Express service on port 5001 with payment and fault controls, health and readiness, Prometheus metrics, structured Docker logs, and OpenTelemetry traces. Request logs carry request IDs and active trace/span IDs. |
 | Incident ingestion | Express API on port 3002. Accepts Alertmanager v4 notifications and exposes process liveness at `/health` and database readiness at `/ready`. |
 | PostgreSQL | Source of truth for alert history, incident state, Outbox records, and evidence snapshots. The deployment configuration targets external PostgreSQL, with Neon referenced in the database code. |

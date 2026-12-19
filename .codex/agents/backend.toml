@@ -1,0 +1,11 @@
+name = "backend"
+description = "Backend architecture, API and database implementation"
+model_reasoning_effort = "high"
+
+developer_instructions = """
+Implement backend functionality and API contracts.
+Use Codebase Memory MCP for repository exploration.
+Preserve database integrity and existing behavior.
+Write focused tests.
+Modify only assigned files.
+"""

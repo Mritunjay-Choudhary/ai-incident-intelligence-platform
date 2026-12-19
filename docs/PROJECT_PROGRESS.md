@@ -2,6 +2,19 @@
 
 ## Current verification status
 
+Milestone 21.1–21.3 adds the [local read-only dashboard](../README.md#read-only-incident-dashboard) and its [GET API](ARCHITECTURE.md#dashboard-api). The overview, incident search, eight incident sections, remediation center, executions and audit history use the existing PostgreSQL schema. The UI has no approval, rejection or execution controls and makes no provider requests.
+
+| Milestone 21 check | Result |
+| --- | --- |
+| Node 24 backend | 197 tests passed, including the previous 185. New HTTP and database tests use disposable fixtures, including PGlite with the existing migrations. |
+| React client | 11 tests passed, including historical versions, undefined measurements, stale citations, polling and failed refreshes. TypeScript and production build passed. |
+| Local integration | The ingestion entry point served health, readiness, overview and listing against isolated PostgreSQL. Chrome exercised the built client through the proxy and Express with seeded PGlite at 390, 768 and 1440 pixels. Checks included citation expansion, empty traces and a two-span trace. |
+| Compose | Configuration validated with and without the dashboard profile. The dashboard image built and a network-disabled smoke test verified SPA routing and denied unconfigured API access as the non-root user. |
+
+Screenshots from isolated fixtures show the [desktop overview](screenshots/dashboard-overview.png), [dark mode](screenshots/dashboard-dark.png), [phone layout](screenshots/dashboard-mobile.png) and [trace waterfall](screenshots/dashboard-traces.png). These checks did not use live Neon, start the full monitoring stack or perform remote migrations. Final live Gemini evaluation remains deferred.
+
+## Milestone 20 background
+
 Milestone 20 implements a default-disabled execution CLI for the two cataloged payment simulator fault disables. Its migration is additive. The recommendation engine remains at 1.1.0. The plan execution constraint, linked evidence and RCA reports remain in use. [Architecture](ARCHITECTURE.md#human-approved-simulator-remediation)
 
 The initial implementation passed 184 regression tests on Node 24, including 12 Milestone 20 tests using disposable embedded PostgreSQL. Milestone 20.6.3–20.6.6 exercises the CLI and telemetry against a private simulator and verifies the migration and reservation behavior on native PostgreSQL. [Live verification](#milestone-20632066-live-remediation-verification)

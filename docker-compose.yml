@@ -16,7 +16,18 @@ services:
       - ./apps/incident-ingestion/.env
     environment:
       PORT: 3002
+      DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:-}
     restart: unless-stopped
+
+  dashboard:
+    profiles: ["dashboard"]
+    build: ./apps/dashboard
+    depends_on:
+      - incident-ingestion
+    ports:
+      - "127.0.0.1:5173:5173"
+    environment:
+      DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:-}
 
   redis:
     image: redis:7-alpine

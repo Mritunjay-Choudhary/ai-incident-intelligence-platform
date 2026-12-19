@@ -38,3 +38,22 @@ Use JavaScript ESM and explicit relative `.js` imports in runtime code. Follow t
 Investigate, implement, test, and fix routine failures independently within the assigned scope. From `apps/incident-ingestion/`, use Node 24+ and `npm test`. The script regenerates and compiles the Prisma client. Use local placeholder connection settings for this suite, including `DIRECT_URL` for Prisma configuration. Use `docker compose config --quiet` for Compose changes without printing resolved environment values. Run `git diff --check` and inspect the final diff, including new files.
 
 A task is done when its normal entry point works, relevant tests pass, and existing callers and stored data remain compatible within the requested scope. Verify duplicate delivery, retry, concurrency, and partial failure paths affected by the change. Update the relevant reference when behavior or status changes. Report the checks run, their results, any unverified live behavior, and outstanding issues.
+
+## Subagent Workflow
+
+For complex tasks, use specialized subagents when
+parallel execution improves development speed.
+
+Available agents:
+- backend: Backend and database implementation.
+- frontend: UI and frontend integration.
+- reviewer: Code correctness, security and reliability.
+
+The main agent must:
+- Define shared contracts and file ownership.
+- Delegate independent tasks in parallel.
+- Prevent conflicting modifications.
+- Integrate subagent results.
+- Run final verification.
+
+Avoid subagents for small or sequential tasks.

@@ -1,5 +1,14 @@
 # Architecture decisions
 
+## Milestone 21.1–21.3
+
+- Use a GET-only router inside ingestion and the existing Prisma relations. This keeps Neon as the source of truth and needs no migration, second persistence layer or credentials in the browser. Read-only behavior is enforced in application code. The shared ingestion database role still needs writes for its other duties.
+- Use a loopback development proxy with a dedicated server-side token. A public deployment would require user authentication, authorization, TLS and a deployment server. Vite preview is limited to local use.
+- Page projections before rendering. Use parameterized SQL for calendar aggregation and the cross-table timeline. Bound individual evidence views and retain the original data in storage. Checking a detail or citation still requires loading and hashing snapshot JSON on the server. Do not poll those large reads.
+- Bind evidence to its original collection, analysis and report. Show stale or unverifiable history when appropriate. Keep execution state independent of recovery and omit operator identifiers, approval material, raw payloads, free-form log lines, query text and configuration. [Endpoint contracts](ARCHITECTURE.md#dashboard-api)
+
+## Earlier decisions
+
 These decisions describe behavior visible in the repository. Rationale is inferred from the implementation unless a source comment or migration explicitly records the intent.
 
 | Decision | Rationale and trade-off | Evidence |
