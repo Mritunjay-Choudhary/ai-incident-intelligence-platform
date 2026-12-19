@@ -221,6 +221,61 @@ model IncidentRemediationPlan {
   createdAt           DateTime @default(now())
 
   rootCauseAnalysis IncidentRootCauseAnalysis @relation(fields: [rootCauseAnalysisId], references: [id], onDelete: Restrict)
+  executions IncidentRemediationExecution[]
 
   @@index([rootCauseAnalysisId])
+}
+
+enum RemediationExecutionState {
+  REQUESTED
+  APPROVED
+  REJECTED
+  EXPIRED
+  BLOCKED
+  EXECUTING
+  UNCERTAIN
+  APPLIED
+}
+
+model IncidentRemediationExecution {
+  id                String                    @id @db.Char(64)
+  planId            String                    @db.Uuid
+  planInputHash     String                    @db.Char(64)
+  action            String
+  target            String
+  profile           String
+  faultRevision     String                    @db.Uuid
+  simulatorInstance String                    @db.Uuid
+  policyVersion     String
+  policy            Json                      @db.JsonB
+  approvalDigest    String                    @db.Char(64)
+  state             RemediationExecutionState @default(REQUESTED)
+  version           Int                       @default(0)
+  requestedBy       String
+  requestedAt       DateTime
+  expiresAt         DateTime
+  approvedBy        String?
+  approvedAt        DateTime?
+  dispatchDeadline  DateTime?
+  preAction         Json?                     @db.JsonB
+  outcome           Json?                     @db.JsonB
+  updatedAt         DateTime                  @updatedAt
+
+  plan   IncidentRemediationPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  events IncidentRemediationExecutionEvent[]
+
+  @@index([planId])
+}
+
+model IncidentRemediationExecutionEvent {
+  id          BigInt   @id @default(autoincrement())
+  executionId String   @db.Char(64)
+  type        String
+  operator    String
+  at          DateTime
+  details     Json     @db.JsonB
+
+  execution IncidentRemediationExecution @relation(fields: [executionId], references: [id], onDelete: Restrict)
+
+  @@index([executionId, id])
 }

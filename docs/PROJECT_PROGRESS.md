@@ -1,16 +1,50 @@
 # Project progress
 
+## Current verification status
+
+Milestone 20 implements a default-disabled execution CLI for the two cataloged payment simulator fault disables. Its migration is additive. The recommendation engine remains at 1.1.0. The plan execution constraint, linked evidence and RCA reports remain in use. [Architecture](ARCHITECTURE.md#human-approved-simulator-remediation)
+
+The initial implementation passed 184 regression tests on Node 24, including 12 Milestone 20 tests using disposable embedded PostgreSQL. Milestone 20.6.3–20.6.6 exercises the CLI and telemetry against a private simulator and verifies the migration and reservation behavior on native PostgreSQL. [Live verification](#milestone-20632066-live-remediation-verification)
+
+Final live Gemini evaluation for Milestone 18 remains deferred. [Migration and acceptance commands](../README.md#local-migration-and-database-verification)
+
+## Milestone 20.6.3–20.6.6 live remediation verification
+
+On 2026-12-19, acceptance used an internal-only Docker network with a dedicated simulator, Prometheus, Jaeger, and PostgreSQL 17.12. The containers had no published ports. All nine existing migrations applied to three disposable databases. The native suite used a loopback proxy inside the runner. The live CLI used its fixed Compose profile to reach the isolated simulator and Prometheus. The RCA fixtures were prepared from fresh payment-route Prometheus ranges and complete Jaeger payment traces. The error trace returned HTTP 500, and the latency trace took 1.802 seconds. No remote data or provider calls were involved in this verification.
+
+The live scrape check exposed a freshness defect. Prometheus evaluated `timestamp(marker == 1)` at the query instant even when the marker's sample was older. The executor now reads `timestamp(marker)` and filters separately on the marker value. In the live comparison the corrected query reported the actual scrape, 11.948 seconds before evaluation. A regression test verifies that stale marker data blocks execution before dispatch.
+
+| Live scenario | Before dispatch, 5xx/s and p95 | After reconciliation, 5xx/s and p95 | Final state |
+| --- | --- | --- | --- |
+| Error fault | 2.333/s and 4.75 ms | 0/s and 4.75 ms | `APPLIED`, then `SYMPTOM_BELOW_THRESHOLD` with about 141 payments in the post-action window |
+| Latency fault | 0/s and 2,425 ms | 0/s and 4.75 ms | `APPLIED`, then `SYMPTOM_BELOW_THRESHOLD` with about 141 payments in the post-action window |
+
+Each approved execution sent one remediation write, confirmed the exact disabled revision and receipt, and sent zero extra writes on repeated execute. Both audits recorded `REQUESTED → APPROVED → EXECUTING → APPLIED → RECONCILED`. A latency reconciliation during the clock-skew allowance correctly recorded an additional observation of `PENDING_WINDOW` before recovery was recorded. Both faults returned to their initial disabled settings, and execution was disabled at the end.
+
+| Safety or reliability check | Result |
+| --- | --- |
+| Unapproved and default-disabled execution | Passed on both live requests. The target kept the approved revision and the CLI sent zero disable requests before approval or with execution disabled. |
+| Invalid simulator credential | Passed on both live routes. Both negative probes returned HTTP 401 and left their fault revisions unchanged. |
+| No payment traffic | Passed against live Prometheus after stopping traffic and filling an empty observation window. Both actions evaluated to `INSUFFICIENT_TRAFFIC` at zero measured requests. The error rate was zero and p95 was unavailable. The native fixture also verified persistence of this outcome. |
+| Rejected, expired, stale, conflicting, truncated, unsupported, resolved, superseded, and revision-mismatched cases | Passed with native PostgreSQL and simulator mocks. These safety paths produced no successful unauthorized disable. |
+| Concurrent reservation and atomic audit | Passed. Two independent native backends contended on the partial unique index. PostgreSQL showed the second backend waiting on the winner, then rejected it with SQLSTATE 23505. Before commit an independent reader saw neither the reserved state nor the audit insert. After commit it saw both. A failed audit insert rolled back a state change. A further contender while the winner was uncertain was rejected. This SQL test issued zero external requests. The native application test sent one mocked write across two competing plans and a duplicate invocation. |
+| Binding and audit integrity | Passed. Native database checks rejected approval binding mutation, illegal transitions, and audit updates, deletes and truncation. Both live plans retained the plan execution prohibition, matching source digests, and their firing incident states. |
+| Timeout, lost readback, result persistence loss, and ambiguous outcome | Passed on native PostgreSQL with fault responses mocked. Read-only reconciliation confirmed an exact receipt or an unchanged revision following the dispatch deadline. An overwritten receipt kept its target uncertain. Each injected case sent at most one mocked write, including duplicate and reconciliation calls. Uncertain records were retained in the disposable stores. |
+
+The focused suite passed all 12 original cases on native PostgreSQL. The new scrape freshness regression passed separately against the same native backend. The complete suite passed 185 tests on Node 24 with embedded PostgreSQL. Prisma schema validation, Compose configuration validation, and `git diff --check` passed. Ambiguous HTTP and persistence failures were injected in tests. The two live remediation writes received valid simulator receipts. [Focused tests](../apps/incident-ingestion/test/remediationExecution.test.js)
+
 ## Implemented and verified
 
 | Area | Implemented milestone | Automated coverage |
 | --- | --- | --- |
-| Simulator and telemetry | Payment faults, health and readiness, request metrics, correlated logs and traces. Compose configures Prometheus, Alertmanager, Alloy, Loki, Jaeger, and Grafana. | Compose configuration validation. No simulator or live telemetry tests in the repository. |
+| Simulator and telemetry | Payment faults, health and readiness, request metrics, correlated logs and traces. Compose configures Prometheus, Alertmanager, Alloy, Loki, Jaeger, and Grafana. | Compose configuration validation and Milestone 20 simulator fault-control tests. |
 | Incident ingestion | v4 webhook, alert event history, fingerprint lifecycle ordering, incident grouping and resolution, database health checks. | In-memory Prisma tests exercise lifecycle, truncation, shared alerts, repeated deliveries, the initial collection marker, and conflict retries. Database tests exercise pool settings and shutdown. The HTTP route has no direct automated test. |
 | Context dispatch | Transactional Outbox, token-based leasing, Redis enqueue, deterministic BullMQ jobs and worker startup. | Substitute queue/Prisma tests exercise enqueue outcomes, stable IDs, dispatcher error redaction, and job processing. Real PostgreSQL locks and Redis recovery remain unverified by this suite. |
 | Milestone 16 context collection | A durable shared window, concurrent Prometheus, Loki, and Jaeger queries, evidence-preserving merges, and bounded BullMQ retries. | Collector and worker tests exercise successful, empty, and malformed results, correlation IDs, caps, timeout, partial and total failures, retry, duplicate jobs, legacy snapshots, and overlapping worker attempts. |
 | Milestone 17 evidence processing | On-demand deterministic analysis of a collection, cross-source associations, revision-checked evidence pointers and a bounded AI context. | Pure analyzer tests, integrated fixtures, reference verification and persistence substitutes. Live versioned persistence and repeat execution passed. |
 | Milestone 18 root cause analysis | Explicit RCA by evidence analysis ID, bounded OpenAI Responses requests, validated assessments and durable execution ownership. | Mocked adapter, prompt, evaluation and execution tests. Disposable PostgreSQL migration, concurrency and mocked command passed. Live model evaluation pending. |
 | Milestone 19 remediation recommendations | On-demand, deterministic plans for completed RCAs. A versioned catalog supplies read-only investigations and conditional simulator fault proposals with manual review. | 22 focused tests and 172 full regression tests. Milestone 19.4 live versioned reuse, PostgreSQL insert contention, evidence integrity and safety checks passed. |
+| Milestone 20 human-approved remediation | Separate execution requests, version-bound approvals, scoped fault disable, audit and read-only reconciliation. | 13 focused cases verified on native PostgreSQL and 185 full regression tests. Live checks used the dedicated simulator and telemetry. |
 
 Milestone 16 verification ran the focused collector and worker tests, the full `npm test` suite, Prisma schema validation and client build, and `docker compose config --quiet`. Loki compatibility was checked against the range API documentation and Alloy labels. Jaeger compatibility was checked against the pinned 2.14.1 query parser, response converter, and in-memory storage implementation. Milestone 16 uses the existing `IncidentContext` migration.
 

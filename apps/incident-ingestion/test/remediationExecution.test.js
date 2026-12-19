@@ -1,0 +1,462 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
+import test, { after, before } from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
+import { PrismaPg } from "@prisma/adapter-pg";
+import pg from "pg";
+import { PrismaClient } from "../dist/generated/prisma/client.js";
+import { createFaultControls, registerRemediationFaultRoutes } from "../../simulator/payment-service/src/faults.js";
+import { remediationFixture } from "../fixtures/remediation.js";
+import { digest } from "../src/analysis/identity.js";
+import { EXECUTION_POLICY } from "../src/remediation/executionPolicy.js";
+import { runRemediationCommand } from "../src/remediation/executionCommand.js";
+import { remediationExecutions } from "../src/remediation/executions.js";
+import { recommendRemediation } from "../src/remediation/persistence.js";
+import { simulatorControl } from "../src/remediation/simulatorControl.js";
+
+const errorAction = "PROPOSE_DISABLE_SIMULATED_ERROR";
+const latencyAction = "PROPOSE_DISABLE_SIMULATED_LATENCY";
+const migrationRoot = new URL("../prisma/migrations/", import.meta.url);
+const token = "R".repeat(40);
+const adminToken = "A".repeat(40);
+const env = { PAYMENT_REMEDIATION_TOKEN: token, REMEDIATION_EXECUTION_ENABLED: "true" };
+let db;
+let server;
+let pool;
+let prisma;
+
+before(async () => {
+  const native = process.env.M20_TEST_DATABASE_URL;
+  let databaseUrl;
+  if (native) {
+    const url = new URL(native);
+    if (url.protocol !== "postgresql:" || url.host !== "127.0.0.1:55432" ||
+        url.pathname !== "/m20_remediation_test" || url.search || url.hash) {
+      throw new Error("Expected the disposable native PostgreSQL test database on 127.0.0.1:55432");
+    }
+    databaseUrl = native;
+  } else {
+    db = await PGlite.create();
+    const directories = await readdir(migrationRoot, { withFileTypes: true });
+    for (const entry of directories.filter((entry) => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
+      await db.exec(await readFile(new URL(entry.name + "/migration.sql", migrationRoot), "utf8"));
+    }
+    server = new PGLiteSocketServer({ db, host: "127.0.0.1", port: 0, maxConnections: 1 });
+    await server.start();
+    databaseUrl = "postgresql://postgres@" + server.getServerConn() + "/postgres";
+  }
+  pool = new pg.Pool({ connectionString: databaseUrl, max: native ? 8 : 1, connectionTimeoutMillis: 5000 });
+  prisma = new PrismaClient({ adapter: new PrismaPg(pool), transactionOptions: { maxWait: 8000, timeout: 15000 } });
+});
+
+after(async () => {
+  await prisma?.$disconnect();
+  await pool?.end();
+  await server?.stop();
+  await db?.close();
+});
+
+async function seed(name = "http-errors", overrides, processing) {
+  const { rca, snapshot, now, latestFiring } = remediationFixture(name, {
+    processing,
+    modify(snapshot) {
+      snapshot.collectionId = randomUUID();
+      snapshot.incidentId = snapshot.incident.id = randomUUID();
+    },
+  });
+  const { evidenceAnalysis, ...report } = rca;
+  const { context, ...analysis } = evidenceAnalysis;
+  const { incident, ...collection } = context;
+  await prisma.incident.create({ data: { ...incident, title: "Synthetic remediation test" } });
+  await prisma.alert.create({ data: {
+    fingerprint: randomUUID(), alertName: "SyntheticRemediation", currentStatus: "FIRING", startsAt: latestFiring,
+    incidents: { create: { incidentId: incident.id } },
+  } });
+  await prisma.incidentContext.create({ data: collection });
+  const storedAnalysis = await prisma.incidentEvidenceAnalysis.create({ data: { ...analysis, id: randomUUID() } });
+  const storedRca = await prisma.incidentRootCauseAnalysis.create({ data: {
+    ...report, id: randomUUID(), evidenceAnalysisId: storedAnalysis.id,
+    requestHash: digest({ evidenceAnalysisId: storedAnalysis.id, requestHash: report.requestHash }),
+    provider: "fixture", model: "fixture", configuration: {},
+  } });
+  const plan = await recommendRemediation(prisma, storedRca.id, overrides, () => now);
+  return { plan, now, snapshot, action: name === "latency" ? latencyAction : errorAction };
+}
+
+function simulatorMock(initial, action = errorAction, settings = env) {
+  const fixture = { now: initial, calls: [], failures: {}, traffic: 40, delay: 1.8, errors: 2, scrapeAgeSeconds: 1 };
+  const controls = createFaultControls(() => fixture.now);
+  const active = action === errorAction ? "error" : "latency";
+  fixture.now -= 65_000;
+  controls.set(active, true, 1500);
+  fixture.now = initial;
+  const client = simulatorControl(settings, async (url, options) => {
+    const parsed = new URL(url);
+    assert.equal(options.redirect, "error");
+    if (parsed.port === "9090") {
+      assert.equal(parsed.host, "127.0.0.1:9090");
+      assert.equal(parsed.pathname, "/api/v1/query");
+      assert.equal(options.headers, undefined);
+      if (fixture.failures.metrics) return Response.json({}, { status: 503 });
+      const query = parsed.searchParams.get("query");
+      const now = Number(parsed.searchParams.get("time"));
+      const enabled = controls.observe(active).enabled;
+      let value;
+      if (query.startsWith("timestamp(")) {
+        assert.ok(query.includes(controls.instanceId));
+        // Prometheus reports the evaluation time if a comparison is nested in timestamp().
+        const marker = /^timestamp\((payment_simulator_instance_info\{[^}]+\})\) and \(\1 == 1\)$/.exec(query);
+        value = marker ? now - fixture.scrapeAgeSeconds : now;
+      } else if (query.startsWith("min_over_time(")) value = 1;
+      else if (query.startsWith("count_over_time(")) value = 4;
+      else if (query.startsWith("sum(increase(")) value = fixture.traffic;
+      else if (query.startsWith("sum(rate(")) value = enabled ? fixture.errors : 0;
+      else if (query.startsWith("histogram_quantile(")) value = enabled ? fixture.delay : 0.2;
+      else assert.fail("Unexpected Prometheus expression");
+      return Response.json({ status: "success", data: { resultType: "vector", result: [{ value: [now, String(value)] }] } });
+    }
+    assert.equal(parsed.host, "127.0.0.1:5001");
+    assert.equal(parsed.pathname, "/api/remediation/faults/" + active);
+    assert.equal(options.headers.authorization, "Bearer " + token);
+    fixture.calls.push(options.method);
+    if (options.method === "GET") {
+      if (fixture.failures.readback && fixture.calls.includes("POST")) return Response.json({}, { status: 503 });
+      return Response.json(controls.observe(active));
+    }
+    const body = JSON.parse(options.body);
+    assert.deepEqual(Object.keys(body).sort(), ["enabled", "executionId", "expectedInstance", "expectedRevision", "validUntil"]);
+    assert.equal(body.enabled, false);
+    await fixture.beforePost?.();
+    if (fixture.failures.crash) throw new Error("Transport aborted");
+    if (fixture.failures.race) controls.set(active, true, 1700);
+    const result = controls.disable(active, body);
+    if (fixture.failures.timeout) {
+      return new Promise((_resolve, reject) => options.signal.addEventListener("abort", reject, { once: true }));
+    }
+    await fixture.afterPost?.();
+    return Response.json(result.observation ?? {}, { status: result.status });
+  });
+  return { ...fixture, fixture, client, controls, active, clock: () => fixture.now };
+}
+
+async function approved(input, mock, executor = remediationExecutions(prisma, mock.client, mock.clock)) {
+  const requested = await executor.request(input.plan.id, input.action, "requester");
+  const row = await executor.approve(requested.id, requested.approvalDigest, "owner");
+  assert.equal(row.state, "APPROVED");
+  return { executor, row };
+}
+
+function posts(mock) {
+  return mock.calls.filter((method) => method === "POST").length;
+}
+
+test("applies both catalog actions with exact approval and independently verifies fresh recovery", async () => {
+  for (const name of ["http-errors", "latency"]) {
+    const input = await seed(name);
+    const mock = simulatorMock(input.now, input.action);
+    const { executor, row } = await approved(input, mock);
+    const latest = await executor.execute(row.id, "executor");
+    assert.equal(latest.state, "APPLIED");
+    assert.equal(latest.outcome.application, "CONFIRMED");
+    assert.equal(latest.outcome.recovery.status, "PENDING_WINDOW");
+    assert.equal(latest.preAction.payments.status, "SYMPTOM_PRESENT");
+    assert.equal(latest.preAction.fault.revision, row.faultRevision);
+    assert.equal((await executor.request(input.plan.id, input.action, "other")).id, row.id);
+    assert.equal((await executor.execute(row.id, "executor")).state, "APPLIED");
+    mock.fixture.now += 90_000;
+    const confirmed = await executor.reconcile(row.id, "observer");
+    assert.equal(confirmed.outcome.recovery.status, "SYMPTOM_BELOW_THRESHOLD");
+    const status = await executor.status(row.id);
+    assert.deepEqual(status.events.map(({ type }) => type), ["REQUESTED", "APPROVED", "EXECUTING", "APPLIED", "RECONCILED"]);
+    assert.deepEqual(status.events.map(({ operator }) => operator), ["requester", "owner", "executor", "executor", "observer"]);
+    assert.equal(status.approvedBy, "owner");
+    assert.equal(posts(mock), 1);
+    if (name === "latency") {
+      const lines = [];
+      const exitCode = await runRemediationCommand(["status", row.id], {
+        database: async () => ({ prisma }), write: (line) => lines.push(line),
+      });
+      assert.equal(exitCode, 0);
+      const output = JSON.parse(lines[0]);
+      assert.equal(output.state, "APPLIED");
+      assert.equal(output.events.length, 5);
+      assert.equal(typeof output.events[0].id, "string");
+    }
+    const stored = await prisma.incidentRemediationPlan.findUnique({ where: { id: input.plan.id } });
+    assert.deepEqual(stored, input.plan);
+    const incident = await prisma.incident.findUnique({ where: { id: input.snapshot.incidentId } });
+    assert.equal(incident.status, "FIRING");
+  }
+});
+
+test("rejects malicious inputs and wrong digests, supports rejection and disables execution by default", async () => {
+  const input = await seed();
+  const mock = simulatorMock(input.now, errorAction, { PAYMENT_REMEDIATION_TOKEN: token });
+  const executor = remediationExecutions(prisma, mock.client, mock.clock);
+  await assert.rejects(executor.request(input.plan.id, "INVESTIGATE_HTTP_ERRORS", "owner"), /UNSUPPORTED_ACTION/);
+  await assert.rejects(executor.request(input.plan.id, "https://example.com/", "owner"), /UNSUPPORTED_ACTION/);
+  await assert.rejects(executor.request(input.plan.id, "__proto__", "owner"), /UNSUPPORTED_ACTION/);
+  await assert.rejects(executor.request(input.plan.id, input.action, "owner\nforged"), /INVALID_OPERATOR/);
+  await assert.rejects(executor.status("https://example.com/"), /INVALID_EXECUTION_ID/);
+  assert.throws(() => simulatorControl({ REMEDIATION_TARGET_PROFILE: "http://example.com" }), /INVALID_TARGET_PROFILE/);
+  assert.equal(mock.calls.length, 0);
+  const requested = await executor.request(input.plan.id, input.action, "requester");
+  await assert.rejects(executor.approve(requested.id, "a".repeat(64), "owner"), /APPROVAL_DIGEST_MISMATCH/);
+  await executor.approve(requested.id, requested.approvalDigest, "owner");
+  await assert.rejects(executor.execute(requested.id, "owner"), /EXECUTION_DISABLED/);
+  assert.equal((await executor.reject(requested.id, "owner")).state, "REJECTED");
+  assert.equal((await executor.approve(requested.id, requested.approvalDigest, "other")).state, "REJECTED");
+  assert.equal((await executor.execute(requested.id, "owner")).state, "REJECTED");
+  assert.equal(posts(mock), 0);
+});
+
+test("expires an approval without dispatch and rejects later plans, stale, revised and resolved evidence", async () => {
+  for (const scenario of ["expired approval", "stale evidence", "revised evidence", "resolved incident", "superseded plan"]) {
+    const input = await seed();
+    const mock = simulatorMock(input.now);
+    const { executor, row } = await approved(input, mock);
+    if (scenario === "expired approval") mock.fixture.now = row.expiresAt.getTime();
+    if (scenario === "stale evidence") mock.fixture.now += 16 * 60_000;
+    if (scenario === "revised evidence") {
+      await prisma.incidentContext.update({
+        where: { collectionId: input.snapshot.collectionId },
+        data: { logsData: { ...input.snapshot.logsData, testRevision: true } },
+      });
+    }
+    if (scenario === "resolved incident") {
+      await prisma.incident.update({
+        where: { id: input.snapshot.incidentId }, data: { status: "RESOLVED", resolvedAt: new Date(input.now) },
+      });
+    }
+    if (scenario === "superseded plan") {
+      await recommendRemediation(prisma, input.plan.rootCauseAnalysisId, { maxRecommendations: 6 }, mock.clock);
+    }
+    const result = await executor.execute(row.id, "owner");
+    assert.equal(result.state, scenario.includes("expired") || scenario.includes("stale") ? "EXPIRED" : "BLOCKED");
+    if (scenario === "stale evidence") {
+      const stale = await seed();
+      await assert.rejects(executor.request(stale.plan.id, errorAction, "requester"), /EVIDENCE_STALE_OR_FUTURE/);
+    }
+    assert.equal(posts(mock), 0);
+  }
+});
+
+test("fails closed for conflicting or truncated evidence and faults activated after corroboration", async () => {
+  for (const [name, processing] of [["contradictory", undefined], ["http-errors", { maxFindings: 1 }]]) {
+    const input = await seed(name, undefined, processing);
+    const mock = simulatorMock(input.now);
+    const executor = remediationExecutions(prisma, mock.client, mock.clock);
+    await assert.rejects(executor.request(input.plan.id, input.action, "requester"), /INELIGIBLE|STALE/);
+    assert.equal(mock.calls.length, 0);
+  }
+  const input = await seed();
+  const mock = simulatorMock(input.now);
+  mock.controls.set("error", true);
+  const executor = remediationExecutions(prisma, mock.client, mock.clock);
+  await assert.rejects(executor.request(input.plan.id, errorAction, "requester"), /FAULT_DOES_NOT_MATCH_EVIDENCE/);
+});
+
+test("holds an approval when fresh matching Prometheus observations are unavailable", async () => {
+  const input = await seed();
+  const mock = simulatorMock(input.now);
+  const { executor, row } = await approved(input, mock);
+  mock.failures.metrics = true;
+  await assert.rejects(executor.execute(row.id, "executor"), /LIVE_SYMPTOM_UNVERIFIED/);
+  assert.equal((await executor.status(row.id)).state, "APPROVED");
+  mock.failures.metrics = false;
+  mock.fixture.traffic = 0;
+  await assert.rejects(executor.execute(row.id, "executor"), /LIVE_SYMPTOM_UNVERIFIED/);
+  assert.equal(posts(mock), 0);
+});
+
+test("uses the simulator marker's scrape time rather than the Prometheus evaluation time", async () => {
+  const input = await seed();
+  const mock = simulatorMock(input.now);
+  const { executor, row } = await approved(input, mock);
+  mock.fixture.scrapeAgeSeconds = EXECUTION_POLICY.maximumScrapeAgeMs / 1000 + 1;
+  await assert.rejects(executor.execute(row.id, "executor"), /LIVE_SYMPTOM_UNVERIFIED/);
+  assert.equal((await executor.status(row.id)).state, "APPROVED");
+  assert.equal(posts(mock), 0);
+});
+
+test("blocks target revision changes before dispatch and at the simulator comparison", async () => {
+  for (const raceOnly of [false, true]) {
+    const input = await seed();
+    const mock = simulatorMock(input.now);
+    const { executor, row } = await approved(input, mock);
+    if (raceOnly) mock.failures.race = true;
+    else mock.controls.set("error", true);
+    const result = await executor.execute(row.id, "executor");
+    assert.equal(result.state, "BLOCKED");
+    assert.equal(result.outcome.code, "FAULT_REVISION_CONFLICT");
+    assert.equal(mock.controls.observe("error").enabled, true);
+    assert.equal(posts(mock), Number(raceOnly));
+  }
+});
+
+test("deduplicates concurrent requests and approvals and reserves one action across the target", async () => {
+  const input = await seed();
+  const competing = await seed();
+  const mock = simulatorMock(input.now);
+  const executor = remediationExecutions(prisma, mock.client, mock.clock);
+  const requests = await Promise.all(["first", "second"].map((operator) =>
+    executor.request(input.plan.id, errorAction, operator)));
+  assert.equal(requests[0].id, requests[1].id);
+  const approvals = await Promise.all(["first", "second"].map((operator) =>
+    executor.approve(requests[0].id, requests[0].approvalDigest, operator)));
+  assert.equal(approvals[0].approvedBy, approvals[1].approvedBy);
+  const other = await approved(competing, mock, executor);
+  let release;
+  let started;
+  const pending = new Promise((resolve) => { release = resolve; });
+  const entered = new Promise((resolve) => { started = resolve; });
+  mock.fixture.beforePost = async () => { started(); await pending; };
+  const first = executor.execute(requests[0].id, "executor");
+  try {
+    await Promise.race([entered, first.then(() => assert.fail("Expected dispatch"))]);
+    const duplicate = await executor.execute(requests[0].id, "executor");
+    assert.equal(duplicate.state, "EXECUTING");
+    await assert.rejects(executor.execute(other.row.id, "executor"), /TARGET_BUSY_OR_CONCURRENT_CHANGE/);
+    assert.equal(await prisma.incidentRemediationExecutionEvent.count({
+      where: { executionId: other.row.id, type: "EXECUTING" },
+    }), 0);
+  } finally {
+    release();
+    await first;
+  }
+  assert.equal(posts(mock), 1);
+});
+
+test("records timeout, readback failure and crash recovery without replaying the action", async () => {
+  for (const failure of ["timeout", "readback", "persistence"]) {
+    const input = await seed();
+    const mock = simulatorMock(input.now);
+    let failCommit = false;
+    const failingPrisma = {
+      incidentRemediationExecution: prisma.incidentRemediationExecution,
+      $transaction: (...args) => failCommit
+        ? Promise.reject(new Error("Simulated result persistence failure")) : prisma.$transaction(...args),
+    };
+    if (failure === "persistence") {
+      mock.fixture.afterPost = () => { failCommit = true; };
+    } else mock.failures[failure] = true;
+    const { executor, row } = await approved(input, mock, remediationExecutions(failingPrisma, mock.client, mock.clock));
+    if (failure === "persistence") {
+      await assert.rejects(executor.execute(row.id, "executor"), /persistence failure/);
+      failCommit = false;
+      assert.equal((await executor.status(row.id)).state, "EXECUTING");
+      await assert.rejects(executor.reconcile(row.id, "observer"), /DISPATCH_STILL_ACTIVE/);
+    } else {
+      const result = await executor.execute(row.id, "executor");
+      assert.equal(result.state, "UNCERTAIN");
+      assert.equal(result.outcome.code, failure === "timeout" ? "SIMULATOR_TIMEOUT" : "SIMULATOR_UNAVAILABLE");
+      assert.equal(result.outcome.application, failure === "timeout" ? "UNKNOWN" : "ACKNOWLEDGED");
+    }
+    mock.failures.readback = false;
+    mock.fixture.now += 90_000;
+    assert.equal((await executor.reconcile(row.id, "observer")).state, "APPLIED");
+    assert.equal(posts(mock), 1);
+  }
+});
+
+test("records no effect only after the unchanged target observes the deadline and no recovery without traffic", async () => {
+  const first = await seed();
+  const lost = simulatorMock(first.now);
+  lost.failures.crash = true;
+  const { executor, row } = await approved(first, lost);
+  assert.equal((await executor.execute(row.id, "executor")).state, "UNCERTAIN");
+  assert.equal((await executor.reconcile(row.id, "observer")).state, "UNCERTAIN");
+  lost.fixture.now += EXECUTION_POLICY.dispatchWindowMs;
+  assert.equal((await executor.reconcile(row.id, "observer")).outcome.application, "NOT_APPLIED");
+  assert.equal(posts(lost), 1);
+
+  const second = await seed();
+  const mock = simulatorMock(second.now);
+  const next = await approved(second, mock);
+  await next.executor.execute(next.row.id, "executor");
+  mock.fixture.now += 90_000;
+  mock.failures.metrics = true;
+  assert.equal((await next.executor.reconcile(next.row.id, "observer")).outcome.recovery.status, "METRICS_UNAVAILABLE");
+  mock.failures.metrics = false;
+  mock.fixture.traffic = 0;
+  const result = await next.executor.reconcile(next.row.id, "observer");
+  assert.equal(result.state, "APPLIED");
+  assert.equal(result.outcome.recovery.status, "INSUFFICIENT_TRAFFIC");
+  assert.equal(posts(mock), 1);
+});
+
+test("enforces the original plan check, execution transitions, and append-only audit history in PostgreSQL", async () => {
+  const input = await seed();
+  const mock = simulatorMock(input.now);
+  const { row } = await approved(input, mock);
+  for (const [statement, values] of [
+    ['UPDATE "IncidentRemediationPlan" SET "executionAllowed" = true WHERE "id" = $1', [input.plan.id]],
+    ['UPDATE "IncidentRemediationExecution" SET "state" = \'REQUESTED\', "version" = 2 WHERE "id" = $1', [row.id]],
+    ['UPDATE "IncidentRemediationExecution" SET "faultRevision" = $2, "version" = 2 WHERE "id" = $1', [row.id, randomUUID()]],
+    ['UPDATE "IncidentRemediationExecutionEvent" SET "operator" = \'forged\' WHERE "executionId" = $1', [row.id]],
+    ['DELETE FROM "IncidentRemediationExecutionEvent" WHERE "executionId" = $1', [row.id]],
+  ]) await assert.rejects((db ?? pool).query(statement, values), { code: "23514" });
+  assert.equal(await prisma.incidentRemediationExecutionEvent.count({ where: { executionId: row.id } }), 2);
+});
+
+test("simulator control authenticates the scoped route and invalidates revisions even for same-state manual writes", () => {
+  let now = 1_000_000;
+  const controls = createFaultControls(() => now);
+  const routes = new Map();
+  const app = {
+    get(path, ...handlers) { routes.set("GET " + path, handlers); },
+    post(path, ...handlers) { routes.set("POST " + path, handlers); },
+  };
+  const admin = registerRemediationFaultRoutes(app, (_req, _res, next) => next(), controls, {
+    PAYMENT_REMEDIATION_TOKEN: token, PAYMENT_FAULT_ADMIN_TOKEN: adminToken,
+  });
+  const invoke = (handlers, credential, body, result = {}) => {
+    const req = { body, get: () => credential && "Bearer " + credential };
+    const res = { set() {}, sendStatus(status) { result.status = status; }, json(data) { result.data = data; } };
+    let index = 0;
+    function next() {
+      if (index < handlers.length) handlers[index++](req, res, next);
+    }
+    next();
+    return result;
+  };
+  const get = routes.get("GET /api/remediation/faults/latency");
+  const post = routes.get("POST /api/remediation/faults/latency");
+  controls.set("latency", true, 2000);
+  const original = invoke(get, token).data;
+  assert.equal(invoke(get, null).status, 401);
+  assert.equal(invoke(post, adminToken).status, 401);
+  assert.equal(invoke([admin], token).status, 401);
+  const attempt = { enabled: false, expectedRevision: original.revision, expectedInstance: original.instanceId,
+    executionId: "b".repeat(64), validUntil: now + 1000 };
+  assert.equal(invoke(post, token, { ...attempt, enabled: true }).status, 400);
+  assert.equal(invoke(post, token, { ...attempt, delayMs: 500 }).status, 400);
+  controls.set("latency", true, 2000);
+  assert.equal(invoke(post, token, attempt).status, 409);
+  const replacement = { ...attempt, expectedRevision: controls.observe("latency").revision };
+  now = attempt.validUntil;
+  assert.equal(invoke(post, token, replacement).status, 410);
+  const applied = invoke(post, token, { ...replacement, validUntil: now + 1000 }).data;
+  assert.equal(applied.enabled, false);
+  assert.equal(applied.delayMs, 0);
+  assert.equal(applied.lastExecutionId, attempt.executionId);
+  assert.equal(invoke(post, token, { ...replacement, validUntil: now + 1000 }).status, 409);
+});
+
+test("never releases an uncertain target when a later write erased the receipt", async () => {
+  const input = await seed();
+  const mock = simulatorMock(input.now);
+  const { executor, row } = await approved(input, mock);
+  mock.failures.readback = true;
+  assert.equal((await executor.execute(row.id, "executor")).state, "UNCERTAIN");
+  mock.failures.readback = false;
+  mock.fixture.now += 90_000;
+  mock.controls.set("error", true);
+  const unresolved = await executor.reconcile(row.id, "observer");
+  assert.equal(unresolved.state, "UNCERTAIN");
+  assert.equal(unresolved.outcome.faultVerification, "RECEIPT_NOT_OBSERVED");
+  assert.equal((await executor.execute(row.id, "observer")).state, "UNCERTAIN");
+  assert.equal(posts(mock), 1);
+});

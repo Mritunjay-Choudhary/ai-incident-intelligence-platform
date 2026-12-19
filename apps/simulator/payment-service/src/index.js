@@ -4,7 +4,7 @@ import express from "express"
 import "dotenv/config"
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
-import { faultState } from "./faults.js";
+import { faultControls, faultState, registerRemediationFaultRoutes } from "./faults.js";
 import { metricsHandler, metricsMiddleware } from "./metrics.js";
 import { isSpanContextValid, trace } from "@opentelemetry/api";
 
@@ -189,6 +189,7 @@ app.use((req, res, next) => {
 
 app.use(metricsMiddleware);
 
+const requireFaultAdmin = registerRemediationFaultRoutes(app, express.json({ limit: "1kb" }));
 app.use(express.json());
 
 app.get("/metrics", metricsHandler);
@@ -249,19 +250,19 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 // View current fault configuration
-app.get("/api/faults", (req, res) => {
+app.get("/api/faults", requireFaultAdmin, (req, res) => {
   res.status(200).json(faultState);
 });
 
 // Enable or disable error injection
-app.post("/api/faults/error", (req, res, next) => {
+app.post("/api/faults/error", requireFaultAdmin, (req, res, next) => {
   const { enabled } = req.body || {};
 
   if (typeof enabled !== "boolean") {
     return next(createHttpError(400, "enabled must be a boolean"));
   }
 
-  faultState.errorEnabled = enabled;
+  faultControls.set("error", enabled);
 
   log("warn", "Error fault configuration changed", {
     errorEnabled: enabled,
@@ -274,7 +275,7 @@ app.post("/api/faults/error", (req, res, next) => {
 });
 
 // Enable or disable latency injection
-app.post("/api/faults/latency", (req, res, next) => {
+app.post("/api/faults/latency", requireFaultAdmin, (req, res, next) => {
   const { enabled, delayMs } = req.body || {};
 
   if (typeof enabled !== "boolean") {
@@ -288,8 +289,7 @@ app.post("/api/faults/latency", (req, res, next) => {
     return next(createHttpError(400, "delayMs must be an integer between 1 and 5000"));
   }
 
-  faultState.latencyEnabled = enabled;
-  faultState.delayMs = enabled ? delayMs : 0;
+  faultControls.set("latency", enabled, delayMs);
 
   log("warn", "Latency fault configuration changed", {
     latencyEnabled: enabled,

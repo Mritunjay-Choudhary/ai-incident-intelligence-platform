@@ -219,6 +219,7 @@ export type IncidentRemediationPlanWhereInput = {
   result?: Prisma.JsonFilter<"IncidentRemediationPlan">
   createdAt?: Prisma.DateTimeFilter<"IncidentRemediationPlan"> | Date | string
   rootCauseAnalysis?: Prisma.XOR<Prisma.IncidentRootCauseAnalysisScalarRelationFilter, Prisma.IncidentRootCauseAnalysisWhereInput>
+  executions?: Prisma.IncidentRemediationExecutionListRelationFilter
 }
 
 export type IncidentRemediationPlanOrderByWithRelationInput = {
@@ -234,6 +235,7 @@ export type IncidentRemediationPlanOrderByWithRelationInput = {
   result?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   rootCauseAnalysis?: Prisma.IncidentRootCauseAnalysisOrderByWithRelationInput
+  executions?: Prisma.IncidentRemediationExecutionOrderByRelationAggregateInput
 }
 
 export type IncidentRemediationPlanWhereUniqueInput = Prisma.AtLeast<{
@@ -252,6 +254,7 @@ export type IncidentRemediationPlanWhereUniqueInput = Prisma.AtLeast<{
   result?: Prisma.JsonFilter<"IncidentRemediationPlan">
   createdAt?: Prisma.DateTimeFilter<"IncidentRemediationPlan"> | Date | string
   rootCauseAnalysis?: Prisma.XOR<Prisma.IncidentRootCauseAnalysisScalarRelationFilter, Prisma.IncidentRootCauseAnalysisWhereInput>
+  executions?: Prisma.IncidentRemediationExecutionListRelationFilter
 }, "id" | "inputHash">
 
 export type IncidentRemediationPlanOrderByWithAggregationInput = {
@@ -300,6 +303,7 @@ export type IncidentRemediationPlanCreateInput = {
   result: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   rootCauseAnalysis: Prisma.IncidentRootCauseAnalysisCreateNestedOneWithoutRemediationPlansInput
+  executions?: Prisma.IncidentRemediationExecutionCreateNestedManyWithoutPlanInput
 }
 
 export type IncidentRemediationPlanUncheckedCreateInput = {
@@ -314,6 +318,7 @@ export type IncidentRemediationPlanUncheckedCreateInput = {
   executionAllowed?: boolean
   result: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  executions?: Prisma.IncidentRemediationExecutionUncheckedCreateNestedManyWithoutPlanInput
 }
 
 export type IncidentRemediationPlanUpdateInput = {
@@ -328,6 +333,7 @@ export type IncidentRemediationPlanUpdateInput = {
   result?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rootCauseAnalysis?: Prisma.IncidentRootCauseAnalysisUpdateOneRequiredWithoutRemediationPlansNestedInput
+  executions?: Prisma.IncidentRemediationExecutionUpdateManyWithoutPlanNestedInput
 }
 
 export type IncidentRemediationPlanUncheckedUpdateInput = {
@@ -342,6 +348,7 @@ export type IncidentRemediationPlanUncheckedUpdateInput = {
   executionAllowed?: Prisma.BoolFieldUpdateOperationsInput | boolean
   result?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  executions?: Prisma.IncidentRemediationExecutionUncheckedUpdateManyWithoutPlanNestedInput
 }
 
 export type IncidentRemediationPlanCreateManyInput = {
@@ -431,6 +438,11 @@ export type IncidentRemediationPlanMinOrderByAggregateInput = {
   createdAt?: Prisma.SortOrder
 }
 
+export type IncidentRemediationPlanScalarRelationFilter = {
+  is?: Prisma.IncidentRemediationPlanWhereInput
+  isNot?: Prisma.IncidentRemediationPlanWhereInput
+}
+
 export type IncidentRemediationPlanCreateNestedManyWithoutRootCauseAnalysisInput = {
   create?: Prisma.XOR<Prisma.IncidentRemediationPlanCreateWithoutRootCauseAnalysisInput, Prisma.IncidentRemediationPlanUncheckedCreateWithoutRootCauseAnalysisInput> | Prisma.IncidentRemediationPlanCreateWithoutRootCauseAnalysisInput[] | Prisma.IncidentRemediationPlanUncheckedCreateWithoutRootCauseAnalysisInput[]
   connectOrCreate?: Prisma.IncidentRemediationPlanCreateOrConnectWithoutRootCauseAnalysisInput | Prisma.IncidentRemediationPlanCreateOrConnectWithoutRootCauseAnalysisInput[]
@@ -477,6 +489,20 @@ export type BoolFieldUpdateOperationsInput = {
   set?: boolean
 }
 
+export type IncidentRemediationPlanCreateNestedOneWithoutExecutionsInput = {
+  create?: Prisma.XOR<Prisma.IncidentRemediationPlanCreateWithoutExecutionsInput, Prisma.IncidentRemediationPlanUncheckedCreateWithoutExecutionsInput>
+  connectOrCreate?: Prisma.IncidentRemediationPlanCreateOrConnectWithoutExecutionsInput
+  connect?: Prisma.IncidentRemediationPlanWhereUniqueInput
+}
+
+export type IncidentRemediationPlanUpdateOneRequiredWithoutExecutionsNestedInput = {
+  create?: Prisma.XOR<Prisma.IncidentRemediationPlanCreateWithoutExecutionsInput, Prisma.IncidentRemediationPlanUncheckedCreateWithoutExecutionsInput>
+  connectOrCreate?: Prisma.IncidentRemediationPlanCreateOrConnectWithoutExecutionsInput
+  upsert?: Prisma.IncidentRemediationPlanUpsertWithoutExecutionsInput
+  connect?: Prisma.IncidentRemediationPlanWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.IncidentRemediationPlanUpdateToOneWithWhereWithoutExecutionsInput, Prisma.IncidentRemediationPlanUpdateWithoutExecutionsInput>, Prisma.IncidentRemediationPlanUncheckedUpdateWithoutExecutionsInput>
+}
+
 export type IncidentRemediationPlanCreateWithoutRootCauseAnalysisInput = {
   id?: string
   engineVersion: string
@@ -488,6 +514,7 @@ export type IncidentRemediationPlanCreateWithoutRootCauseAnalysisInput = {
   executionAllowed?: boolean
   result: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  executions?: Prisma.IncidentRemediationExecutionCreateNestedManyWithoutPlanInput
 }
 
 export type IncidentRemediationPlanUncheckedCreateWithoutRootCauseAnalysisInput = {
@@ -501,6 +528,7 @@ export type IncidentRemediationPlanUncheckedCreateWithoutRootCauseAnalysisInput 
   executionAllowed?: boolean
   result: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  executions?: Prisma.IncidentRemediationExecutionUncheckedCreateNestedManyWithoutPlanInput
 }
 
 export type IncidentRemediationPlanCreateOrConnectWithoutRootCauseAnalysisInput = {
@@ -546,6 +574,78 @@ export type IncidentRemediationPlanScalarWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"IncidentRemediationPlan"> | Date | string
 }
 
+export type IncidentRemediationPlanCreateWithoutExecutionsInput = {
+  id?: string
+  engineVersion: string
+  policyVersion: string
+  catalogVersion: string
+  inputHash: string
+  inputState: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  configuration: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  executionAllowed?: boolean
+  result: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  rootCauseAnalysis: Prisma.IncidentRootCauseAnalysisCreateNestedOneWithoutRemediationPlansInput
+}
+
+export type IncidentRemediationPlanUncheckedCreateWithoutExecutionsInput = {
+  id?: string
+  rootCauseAnalysisId: string
+  engineVersion: string
+  policyVersion: string
+  catalogVersion: string
+  inputHash: string
+  inputState: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  configuration: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  executionAllowed?: boolean
+  result: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+}
+
+export type IncidentRemediationPlanCreateOrConnectWithoutExecutionsInput = {
+  where: Prisma.IncidentRemediationPlanWhereUniqueInput
+  create: Prisma.XOR<Prisma.IncidentRemediationPlanCreateWithoutExecutionsInput, Prisma.IncidentRemediationPlanUncheckedCreateWithoutExecutionsInput>
+}
+
+export type IncidentRemediationPlanUpsertWithoutExecutionsInput = {
+  update: Prisma.XOR<Prisma.IncidentRemediationPlanUpdateWithoutExecutionsInput, Prisma.IncidentRemediationPlanUncheckedUpdateWithoutExecutionsInput>
+  create: Prisma.XOR<Prisma.IncidentRemediationPlanCreateWithoutExecutionsInput, Prisma.IncidentRemediationPlanUncheckedCreateWithoutExecutionsInput>
+  where?: Prisma.IncidentRemediationPlanWhereInput
+}
+
+export type IncidentRemediationPlanUpdateToOneWithWhereWithoutExecutionsInput = {
+  where?: Prisma.IncidentRemediationPlanWhereInput
+  data: Prisma.XOR<Prisma.IncidentRemediationPlanUpdateWithoutExecutionsInput, Prisma.IncidentRemediationPlanUncheckedUpdateWithoutExecutionsInput>
+}
+
+export type IncidentRemediationPlanUpdateWithoutExecutionsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  engineVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  policyVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  catalogVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  inputHash?: Prisma.StringFieldUpdateOperationsInput | string
+  inputState?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  configuration?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  executionAllowed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  result?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rootCauseAnalysis?: Prisma.IncidentRootCauseAnalysisUpdateOneRequiredWithoutRemediationPlansNestedInput
+}
+
+export type IncidentRemediationPlanUncheckedUpdateWithoutExecutionsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  rootCauseAnalysisId?: Prisma.StringFieldUpdateOperationsInput | string
+  engineVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  policyVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  catalogVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  inputHash?: Prisma.StringFieldUpdateOperationsInput | string
+  inputState?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  configuration?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  executionAllowed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  result?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
 export type IncidentRemediationPlanCreateManyRootCauseAnalysisInput = {
   id?: string
   engineVersion: string
@@ -570,6 +670,7 @@ export type IncidentRemediationPlanUpdateWithoutRootCauseAnalysisInput = {
   executionAllowed?: Prisma.BoolFieldUpdateOperationsInput | boolean
   result?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  executions?: Prisma.IncidentRemediationExecutionUpdateManyWithoutPlanNestedInput
 }
 
 export type IncidentRemediationPlanUncheckedUpdateWithoutRootCauseAnalysisInput = {
@@ -583,6 +684,7 @@ export type IncidentRemediationPlanUncheckedUpdateWithoutRootCauseAnalysisInput 
   executionAllowed?: Prisma.BoolFieldUpdateOperationsInput | boolean
   result?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  executions?: Prisma.IncidentRemediationExecutionUncheckedUpdateManyWithoutPlanNestedInput
 }
 
 export type IncidentRemediationPlanUncheckedUpdateManyWithoutRootCauseAnalysisInput = {
@@ -599,6 +701,35 @@ export type IncidentRemediationPlanUncheckedUpdateManyWithoutRootCauseAnalysisIn
 }
 
 
+/**
+ * Count Type IncidentRemediationPlanCountOutputType
+ */
+
+export type IncidentRemediationPlanCountOutputType = {
+  executions: number
+}
+
+export type IncidentRemediationPlanCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  executions?: boolean | IncidentRemediationPlanCountOutputTypeCountExecutionsArgs
+}
+
+/**
+ * IncidentRemediationPlanCountOutputType without action
+ */
+export type IncidentRemediationPlanCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the IncidentRemediationPlanCountOutputType
+   */
+  select?: Prisma.IncidentRemediationPlanCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * IncidentRemediationPlanCountOutputType without action
+ */
+export type IncidentRemediationPlanCountOutputTypeCountExecutionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.IncidentRemediationExecutionWhereInput
+}
+
 
 export type IncidentRemediationPlanSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -613,6 +744,8 @@ export type IncidentRemediationPlanSelect<ExtArgs extends runtime.Types.Extensio
   result?: boolean
   createdAt?: boolean
   rootCauseAnalysis?: boolean | Prisma.IncidentRootCauseAnalysisDefaultArgs<ExtArgs>
+  executions?: boolean | Prisma.IncidentRemediationPlan$executionsArgs<ExtArgs>
+  _count?: boolean | Prisma.IncidentRemediationPlanCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["incidentRemediationPlan"]>
 
 export type IncidentRemediationPlanSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -662,6 +795,8 @@ export type IncidentRemediationPlanSelectScalar = {
 export type IncidentRemediationPlanOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "rootCauseAnalysisId" | "engineVersion" | "policyVersion" | "catalogVersion" | "inputHash" | "inputState" | "configuration" | "executionAllowed" | "result" | "createdAt", ExtArgs["result"]["incidentRemediationPlan"]>
 export type IncidentRemediationPlanInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   rootCauseAnalysis?: boolean | Prisma.IncidentRootCauseAnalysisDefaultArgs<ExtArgs>
+  executions?: boolean | Prisma.IncidentRemediationPlan$executionsArgs<ExtArgs>
+  _count?: boolean | Prisma.IncidentRemediationPlanCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type IncidentRemediationPlanIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   rootCauseAnalysis?: boolean | Prisma.IncidentRootCauseAnalysisDefaultArgs<ExtArgs>
@@ -674,6 +809,7 @@ export type $IncidentRemediationPlanPayload<ExtArgs extends runtime.Types.Extens
   name: "IncidentRemediationPlan"
   objects: {
     rootCauseAnalysis: Prisma.$IncidentRootCauseAnalysisPayload<ExtArgs>
+    executions: Prisma.$IncidentRemediationExecutionPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1082,6 +1218,7 @@ readonly fields: IncidentRemediationPlanFieldRefs;
 export interface Prisma__IncidentRemediationPlanClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   rootCauseAnalysis<T extends Prisma.IncidentRootCauseAnalysisDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.IncidentRootCauseAnalysisDefaultArgs<ExtArgs>>): Prisma.Prisma__IncidentRootCauseAnalysisClient<runtime.Types.Result.GetResult<Prisma.$IncidentRootCauseAnalysisPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  executions<T extends Prisma.IncidentRemediationPlan$executionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.IncidentRemediationPlan$executionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IncidentRemediationExecutionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1520,6 +1657,30 @@ export type IncidentRemediationPlanDeleteManyArgs<ExtArgs extends runtime.Types.
    * Limit how many IncidentRemediationPlans to delete.
    */
   limit?: number
+}
+
+/**
+ * IncidentRemediationPlan.executions
+ */
+export type IncidentRemediationPlan$executionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the IncidentRemediationExecution
+   */
+  select?: Prisma.IncidentRemediationExecutionSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the IncidentRemediationExecution
+   */
+  omit?: Prisma.IncidentRemediationExecutionOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.IncidentRemediationExecutionInclude<ExtArgs> | null
+  where?: Prisma.IncidentRemediationExecutionWhereInput
+  orderBy?: Prisma.IncidentRemediationExecutionOrderByWithRelationInput | Prisma.IncidentRemediationExecutionOrderByWithRelationInput[]
+  cursor?: Prisma.IncidentRemediationExecutionWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.IncidentRemediationExecutionScalarFieldEnum | Prisma.IncidentRemediationExecutionScalarFieldEnum[]
 }
 
 /**

@@ -73,3 +73,17 @@ export const RootCauseExecutionState = {
 } as const
 
 export type RootCauseExecutionState = (typeof RootCauseExecutionState)[keyof typeof RootCauseExecutionState]
+
+
+export const RemediationExecutionState = {
+  REQUESTED: 'REQUESTED',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  EXPIRED: 'EXPIRED',
+  BLOCKED: 'BLOCKED',
+  EXECUTING: 'EXECUTING',
+  UNCERTAIN: 'UNCERTAIN',
+  APPLIED: 'APPLIED'
+} as const
+
+export type RemediationExecutionState = (typeof RemediationExecutionState)[keyof typeof RemediationExecutionState]

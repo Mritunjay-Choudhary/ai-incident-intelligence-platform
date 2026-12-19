@@ -405,7 +405,9 @@ export const ModelName = {
   IncidentContext: 'IncidentContext',
   IncidentEvidenceAnalysis: 'IncidentEvidenceAnalysis',
   IncidentRootCauseAnalysis: 'IncidentRootCauseAnalysis',
-  IncidentRemediationPlan: 'IncidentRemediationPlan'
+  IncidentRemediationPlan: 'IncidentRemediationPlan',
+  IncidentRemediationExecution: 'IncidentRemediationExecution',
+  IncidentRemediationExecutionEvent: 'IncidentRemediationExecutionEvent'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -421,7 +423,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext" | "incidentEvidenceAnalysis" | "incidentRootCauseAnalysis" | "incidentRemediationPlan"
+    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext" | "incidentEvidenceAnalysis" | "incidentRootCauseAnalysis" | "incidentRemediationPlan" | "incidentRemediationExecution" | "incidentRemediationExecutionEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1091,6 +1093,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    IncidentRemediationExecution: {
+      payload: Prisma.$IncidentRemediationExecutionPayload<ExtArgs>
+      fields: Prisma.IncidentRemediationExecutionFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IncidentRemediationExecutionFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IncidentRemediationExecutionFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionPayload>
+        }
+        findFirst: {
+          args: Prisma.IncidentRemediationExecutionFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IncidentRemediationExecutionFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionPayload>
+        }
+        findMany: {
+          args: Prisma.IncidentRemediationExecutionFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionPayload>[]
+        }
+        create: {
+          args: Prisma.IncidentRemediationExecutionCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionPayload>
+        }
+        createMany: {
+          args: Prisma.IncidentRemediationExecutionCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IncidentRemediationExecutionCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionPayload>[]
+        }
+        delete: {
+          args: Prisma.IncidentRemediationExecutionDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionPayload>
+        }
+        update: {
+          args: Prisma.IncidentRemediationExecutionUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionPayload>
+        }
+        deleteMany: {
+          args: Prisma.IncidentRemediationExecutionDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IncidentRemediationExecutionUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IncidentRemediationExecutionUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionPayload>[]
+        }
+        upsert: {
+          args: Prisma.IncidentRemediationExecutionUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionPayload>
+        }
+        aggregate: {
+          args: Prisma.IncidentRemediationExecutionAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIncidentRemediationExecution>
+        }
+        groupBy: {
+          args: Prisma.IncidentRemediationExecutionGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentRemediationExecutionGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IncidentRemediationExecutionCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentRemediationExecutionCountAggregateOutputType> | number
+        }
+      }
+    }
+    IncidentRemediationExecutionEvent: {
+      payload: Prisma.$IncidentRemediationExecutionEventPayload<ExtArgs>
+      fields: Prisma.IncidentRemediationExecutionEventFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IncidentRemediationExecutionEventFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionEventPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IncidentRemediationExecutionEventFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionEventPayload>
+        }
+        findFirst: {
+          args: Prisma.IncidentRemediationExecutionEventFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionEventPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IncidentRemediationExecutionEventFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionEventPayload>
+        }
+        findMany: {
+          args: Prisma.IncidentRemediationExecutionEventFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionEventPayload>[]
+        }
+        create: {
+          args: Prisma.IncidentRemediationExecutionEventCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionEventPayload>
+        }
+        createMany: {
+          args: Prisma.IncidentRemediationExecutionEventCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IncidentRemediationExecutionEventCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionEventPayload>[]
+        }
+        delete: {
+          args: Prisma.IncidentRemediationExecutionEventDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionEventPayload>
+        }
+        update: {
+          args: Prisma.IncidentRemediationExecutionEventUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionEventPayload>
+        }
+        deleteMany: {
+          args: Prisma.IncidentRemediationExecutionEventDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IncidentRemediationExecutionEventUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IncidentRemediationExecutionEventUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionEventPayload>[]
+        }
+        upsert: {
+          args: Prisma.IncidentRemediationExecutionEventUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentRemediationExecutionEventPayload>
+        }
+        aggregate: {
+          args: Prisma.IncidentRemediationExecutionEventAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIncidentRemediationExecutionEvent>
+        }
+        groupBy: {
+          args: Prisma.IncidentRemediationExecutionEventGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentRemediationExecutionEventGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IncidentRemediationExecutionEventCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentRemediationExecutionEventCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -1279,6 +1429,46 @@ export const IncidentRemediationPlanScalarFieldEnum = {
 } as const
 
 export type IncidentRemediationPlanScalarFieldEnum = (typeof IncidentRemediationPlanScalarFieldEnum)[keyof typeof IncidentRemediationPlanScalarFieldEnum]
+
+
+export const IncidentRemediationExecutionScalarFieldEnum = {
+  id: 'id',
+  planId: 'planId',
+  planInputHash: 'planInputHash',
+  action: 'action',
+  target: 'target',
+  profile: 'profile',
+  faultRevision: 'faultRevision',
+  simulatorInstance: 'simulatorInstance',
+  policyVersion: 'policyVersion',
+  policy: 'policy',
+  approvalDigest: 'approvalDigest',
+  state: 'state',
+  version: 'version',
+  requestedBy: 'requestedBy',
+  requestedAt: 'requestedAt',
+  expiresAt: 'expiresAt',
+  approvedBy: 'approvedBy',
+  approvedAt: 'approvedAt',
+  dispatchDeadline: 'dispatchDeadline',
+  preAction: 'preAction',
+  outcome: 'outcome',
+  updatedAt: 'updatedAt'
+} as const
+
+export type IncidentRemediationExecutionScalarFieldEnum = (typeof IncidentRemediationExecutionScalarFieldEnum)[keyof typeof IncidentRemediationExecutionScalarFieldEnum]
+
+
+export const IncidentRemediationExecutionEventScalarFieldEnum = {
+  id: 'id',
+  executionId: 'executionId',
+  type: 'type',
+  operator: 'operator',
+  at: 'at',
+  details: 'details'
+} as const
+
+export type IncidentRemediationExecutionEventScalarFieldEnum = (typeof IncidentRemediationExecutionEventScalarFieldEnum)[keyof typeof IncidentRemediationExecutionEventScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1497,6 +1687,34 @@ export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
 
 
 /**
+ * Reference to a field of type 'RemediationExecutionState'
+ */
+export type EnumRemediationExecutionStateFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RemediationExecutionState'>
+
+
+
+/**
+ * Reference to a field of type 'RemediationExecutionState[]'
+ */
+export type ListEnumRemediationExecutionStateFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RemediationExecutionState[]'>
+
+
+
+/**
+ * Reference to a field of type 'BigInt'
+ */
+export type BigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BigInt'>
+
+
+
+/**
+ * Reference to a field of type 'BigInt[]'
+ */
+export type ListBigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BigInt[]'>
+
+
+
+/**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -1669,6 +1887,8 @@ export type GlobalOmitConfig = {
   incidentEvidenceAnalysis?: Prisma.IncidentEvidenceAnalysisOmit
   incidentRootCauseAnalysis?: Prisma.IncidentRootCauseAnalysisOmit
   incidentRemediationPlan?: Prisma.IncidentRemediationPlanOmit
+  incidentRemediationExecution?: Prisma.IncidentRemediationExecutionOmit
+  incidentRemediationExecutionEvent?: Prisma.IncidentRemediationExecutionEventOmit
 }
 
 /* Types for Logging */

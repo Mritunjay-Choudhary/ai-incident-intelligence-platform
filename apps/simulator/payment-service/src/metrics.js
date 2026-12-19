@@ -1,6 +1,15 @@
 import { Counter, Gauge, Histogram, Registry } from "prom-client";
+import { faultControls } from "./faults.js";
 
 const metricsRegistry = new Registry();
+
+const simulatorInstance = new Gauge({
+  name: "payment_simulator_instance_info",
+  help: "Identity of the currently running payment simulator process",
+  labelNames: ["boot_id"],
+  registers: [metricsRegistry],
+});
+simulatorInstance.set({ boot_id: faultControls.instanceId }, 1);
 
 const httpRequestsTotal = new Counter({
   name: "http_requests_total",

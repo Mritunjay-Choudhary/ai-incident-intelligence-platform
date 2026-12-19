@@ -59,7 +59,9 @@ export const ModelName = {
   IncidentContext: 'IncidentContext',
   IncidentEvidenceAnalysis: 'IncidentEvidenceAnalysis',
   IncidentRootCauseAnalysis: 'IncidentRootCauseAnalysis',
-  IncidentRemediationPlan: 'IncidentRemediationPlan'
+  IncidentRemediationPlan: 'IncidentRemediationPlan',
+  IncidentRemediationExecution: 'IncidentRemediationExecution',
+  IncidentRemediationExecutionEvent: 'IncidentRemediationExecutionEvent'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -227,6 +229,46 @@ export const IncidentRemediationPlanScalarFieldEnum = {
 } as const
 
 export type IncidentRemediationPlanScalarFieldEnum = (typeof IncidentRemediationPlanScalarFieldEnum)[keyof typeof IncidentRemediationPlanScalarFieldEnum]
+
+
+export const IncidentRemediationExecutionScalarFieldEnum = {
+  id: 'id',
+  planId: 'planId',
+  planInputHash: 'planInputHash',
+  action: 'action',
+  target: 'target',
+  profile: 'profile',
+  faultRevision: 'faultRevision',
+  simulatorInstance: 'simulatorInstance',
+  policyVersion: 'policyVersion',
+  policy: 'policy',
+  approvalDigest: 'approvalDigest',
+  state: 'state',
+  version: 'version',
+  requestedBy: 'requestedBy',
+  requestedAt: 'requestedAt',
+  expiresAt: 'expiresAt',
+  approvedBy: 'approvedBy',
+  approvedAt: 'approvedAt',
+  dispatchDeadline: 'dispatchDeadline',
+  preAction: 'preAction',
+  outcome: 'outcome',
+  updatedAt: 'updatedAt'
+} as const
+
+export type IncidentRemediationExecutionScalarFieldEnum = (typeof IncidentRemediationExecutionScalarFieldEnum)[keyof typeof IncidentRemediationExecutionScalarFieldEnum]
+
+
+export const IncidentRemediationExecutionEventScalarFieldEnum = {
+  id: 'id',
+  executionId: 'executionId',
+  type: 'type',
+  operator: 'operator',
+  at: 'at',
+  details: 'details'
+} as const
+
+export type IncidentRemediationExecutionEventScalarFieldEnum = (typeof IncidentRemediationExecutionEventScalarFieldEnum)[keyof typeof IncidentRemediationExecutionEventScalarFieldEnum]
 
 
 export const SortOrder = {
