@@ -1,0 +1,78 @@
+rule_files:
+  - alert-rules.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'http_requests_total{job="payment-service",status_code="500",route="/api/payments"}'
+        values: '0+3x8'
+      - series: 'http_requests_total{job="payment-service",status_code="500",route="/metrics"}'
+        values: '0+100x8'
+    alert_rule_test:
+      - eval_time: 1m30s
+        alertname: HighPaymentServiceErrorRate
+      - eval_time: 1m45s
+        alertname: HighPaymentServiceErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: payment-service
+            exp_annotations:
+              summary: High Payment Service error rate
+              description: Payment Service is returning 5xx responses at more than 0.1 requests per second over the last minute.
+
+  - interval: 15s
+    input_series:
+      - series: 'http_requests_total{job="payment-service",status_code="500",route="/metrics"}'
+        values: '0+100x12'
+      - series: 'http_requests_total{job="unrelated",status_code="500",route="/api/payments"}'
+        values: '0+100x12'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: HighPaymentServiceErrorRate
+
+  - interval: 15s
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{job="payment-service",route="/api/payments",le="0.5"}'
+        values: '0x12'
+      - series: 'http_request_duration_seconds_bucket{job="payment-service",route="/api/payments",le="1"}'
+        values: '0x12'
+      - series: 'http_request_duration_seconds_bucket{job="payment-service",route="/api/payments",le="2.5"}'
+        values: '0+10x12'
+      - series: 'http_request_duration_seconds_bucket{job="payment-service",route="/api/payments",le="+Inf"}'
+        values: '0+10x12'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: HighPaymentServiceP95Latency
+      - eval_time: 2m15s
+        alertname: HighPaymentServiceP95Latency
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: payment-service
+            exp_annotations:
+              summary: High Payment Service P95 latency
+              description: The Payment Service P95 HTTP request duration across all routes has exceeded 1 second.
+
+  - interval: 15s
+    input_series:
+      - series: 'up{job="payment-service",instance="payment-service:5001"}'
+        values: '1 0 0 0 1'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: PaymentServiceDown
+      - eval_time: 45s
+        alertname: PaymentServiceDown
+        exp_alerts:
+          - exp_labels:
+              job: payment-service
+              instance: payment-service:5001
+              severity: critical
+              service: payment-service
+            exp_annotations:
+              summary: Payment Service is down
+              description: Prometheus has been unable to scrape the Payment Service target for at least 30 seconds.
+      - eval_time: 1m
+        alertname: PaymentServiceDown

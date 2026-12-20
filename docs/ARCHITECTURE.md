@@ -4,7 +4,29 @@
 
 The React and TypeScript client in [apps/dashboard](../apps/dashboard) uses React Router for deep links, Tailwind and shadcn/ui with Radix for controls, Lucide icons, Recharts and TanStack Query. The local Vite dev and preview servers expose a same-origin proxy on `127.0.0.1:5173`. The optional Compose profile runs the built client through Vite preview as an unprivileged user. [Setup and checks](../README.md#read-only-incident-dashboard)
 
-Only the server processes receive `DASHBOARD_TOKEN` (32–128 base64url characters). The proxy validates the host, request origin when present, fetch site, method and path. It builds a fresh GET request to loopback (default port 3002) or the fixed ingestion service in Compose. Express checks a bearer token with a constant-time comparison, disables HTTP caching and rejects non-GET methods. The router is mounted before the webhook body parser and uses the existing Prisma client. Missing or malformed configuration denies access. No dashboard handler writes, calls a collector, submits jobs or contacts a model or simulator. The local proxy assumes a trusted host and private Compose network.
+Only the server processes receive `DASHBOARD_TOKEN` (32–128 base64url characters). The proxy validates the loopback host and port, origin, fetch site, method and path. It rebuilds requests to loopback (default port 3002) or the fixed ingestion service in Compose. Express checks the bearer with a constant-time comparison and disables HTTP caching before any dashboard body parsing. An absent or invalid token denies access. With no accounts and mutations disabled, the existing projections remain available to anyone on that loopback interface. No dashboard endpoint starts collection, submits background jobs or contacts a model.
+
+Compose interpolates the shared credential from the invoking shell or the repository-root `.env`. The [setup command](../scripts/configure-dashboard.mjs) can import the single token from an existing dashboard app file, without forwarding other environment values. The dashboard image excludes environment files. Run Compose `up` for both services after changes so the proxy and API receive the same value. The proxy returns the stable code `DASHBOARD_NOT_CONFIGURED` with HTTP 503 when its own configuration is absent or invalid. The client recognizes that code and HTTP statuses without showing upstream error bodies.
+
+### Dashboard sessions and management
+
+[Account setup](../README.md#authenticated-dashboard-management) uses a local file outside the image build contexts. Only ingestion receives `DASHBOARD_USERS`, a JSON list of up to 32 unique lowercase usernames, one role per account, 16-byte salts and 64-byte scrypt hashes (hex, N=32768, r=8, p=3). Configured accounts require login for every data route. Invalid account data or enabling mutations without accounts fails closed. Use a trusted single ingestion process on an isolated development network. The servers communicate over HTTP and cookies on a host are shared across ports. Do not run untrusted services on that host.
+
+The [session middleware](../apps/incident-ingestion/src/dashboard/session.js) bounds password verification to two concurrent checks, five attempts per username and 20 total per rolling minute per process. Successful sign-in rotates the 256-bit random session ID. A host-only `Secure`, `HttpOnly`, `SameSite=Strict` cookie scopes it to `/api/v1/dashboard`. Use a browser supporting secure cookies on loopback. The server keeps at most 128 sessions, expires them after 30 minutes without extension and revokes them on logout or restart. The browser keeps the CSRF token in memory and clears its query cache on account changes. Cross-tab notifications carry only a timestamp.
+
+The [proxy](../apps/dashboard/server/proxy.ts) requires same-origin POSTs, a custom header and JSON, forwards only its own bearer, the scoped cookie and necessary request headers, and rejects redirects. The backend rejects direct browser origins and requires the bearer even for login. Login uses `X-Dashboard-CSRF: login` with the mandatory origin check at the proxy. Other POSTs require the unpredictable session-bound value from `/session` or `/login`. Both layers limit request bodies to 2 KiB. POST query parameters and unexpected body fields are invalid. Responses exclude credentials, raw controller results and free-form error messages.
+
+| Route under `/api/v1/dashboard` | Access and payload |
+| --- | --- |
+| GET `/session` | Sign-in requirement, current user and role, expiry, CSRF value and server switches. |
+| POST `/login`, POST `/logout` | Login takes `{username,password}`. Logout takes `{}` and clears the cookie and server session. |
+| GET `/executions/:id` | Any signed-in user. Validated binding and policy, actor display fields, risk, report-scoped evidence references, limitations, observations and latest 50 projected events. Use `/audit?executionId=…` for paginated history. |
+| POST `/executions` | Operator sends `{planId,action}`. The existing service returns the deterministic request for repeat submissions. |
+| POST `/executions/:id/approve` or `/reject` | Approver sends `{approvalDigest,version}`. An approver cannot approve their own request. Rejection can revoke an approval before reservation. |
+| POST `/executions/:id/execute` | Operator sends `{approvalDigest,version,confirm:true}`. Requires the independent dispatch switch and a current approval. |
+| POST `/executions/:id/reconcile` | Operator sends `{approvalDigest,version}`. Observes uncertain, applied or abandoned executing records without issuing a simulator write. |
+
+All five management operations require `DASHBOARD_MUTATIONS_ENABLED=true` and return `{id,state}` on success. A viewer cannot mutate. The [management router](../apps/incident-ingestion/src/dashboard/management.js) derives actors from sessions and delegates to the [same execution service](#human-approved-simulator-remediation) as the CLI. The service checks the reviewed row version and approval digest against persisted data. The UI reloads authoritative state after each attempt, including ambiguous failures. It never queues or retries a mutation. A missing session returns 401, denied role or CSRF 403, a stale review or failed precondition 409, and login throttling 429.
 
 ### Dashboard API
 
@@ -22,6 +44,7 @@ All paths below are relative to `/api/v1/dashboard`. Lists return `{items, page,
 | `/incidents/:incidentId/contexts/:collectionId/logs` | Structured entries, up to 4,000 scanned. Optional severity `level` and `q` (up to 80 characters) filter projected fields. Only known simulator event messages are displayed. |
 | `/incidents/:incidentId/contexts/:collectionId/traces` | Up to 400 traces and 100 spans per trace, parent links, microsecond timing, safe operations and completeness. |
 | `/incidents/:incidentId/analyses`, `/incidents/:incidentId/analyses/:analysisId` | Processor versions, then selected findings and limitations. |
+| `/incidents/:incidentId/pipeline` | Persisted context and stage status for the same incident and collection, authorized through the existing dashboard router. |
 | `/incidents/:incidentId/reports`, `/incidents/:incidentId/reports/:reportId` | Historical RCA states and versions, then the selected assessment, claims, hypotheses, evidence IDs, gaps and investigation suggestions. |
 | `/incidents/:incidentId/reports/:reportId/citations/:evidenceId` | Validated pointers and summaries of original observations or a stale/missing result. |
 | `/plans`, `/executions`, `/audit` | Historical recommendations and versions, recorded execution states and append-only events. Optional `incidentId` on each, plus `executionId` on audit. Application and observed symptom recovery are separate. |
@@ -34,13 +57,13 @@ The browser caches by request path in memory. Queries stay fresh for 20 seconds 
 
 | Service | Role |
 | --- | --- |
-| Dashboard (optional) | Local read-only workspace on port 5173. The ingestion API serves its projections. |
+| Dashboard (optional) | Local workspace on port 5173 with read-only defaults and opt-in authenticated remediation. |
 | Payment simulator | Express service on port 5001 with payment and fault controls, health and readiness, Prometheus metrics, structured Docker logs, and OpenTelemetry traces. Request logs carry request IDs and active trace/span IDs. |
 | Incident ingestion | Express API on port 3002. Accepts Alertmanager v4 notifications and exposes process liveness at `/health` and database readiness at `/ready`. |
-| PostgreSQL | Source of truth for alert history, incident state, Outbox records, and evidence snapshots. The deployment configuration targets external PostgreSQL, with Neon referenced in the database code. |
-| Incident context worker | Uses the ingestion image with `npm run worker`. Runs both the PostgreSQL Outbox dispatcher and the BullMQ consumer. |
-| Redis | BullMQ transport and job state. Compose starts the worker after Redis passes its health check. |
-| Prometheus and Alertmanager | Prometheus scrapes itself and the simulator every 15 seconds. Rules detect sustained 5xx rate, high P95 latency, and scrape failure. Prometheus sends alerts to Alertmanager. The checked-in Alertmanager receiver has no webhook destination. |
+| PostgreSQL | Source of truth for alert history, incident state, Outbox records, evidence snapshots, downstream stages and RCA request budgets. The deployment configuration supports Neon. |
+| Incident context worker | Uses the ingestion image with `npm run worker`. Runs the PostgreSQL Outbox dispatcher, BullMQ context consumer and PostgreSQL pipeline processor. |
+| Redis | BullMQ transport and job state for context collection. Compose starts the worker after Redis passes its health check. |
+| Prometheus and Alertmanager | Prometheus scrapes itself and the simulator every 15 seconds. Alertmanager forwards firing and resolved notifications for sustained 5xx rate, high P95 latency, and scrape failure to ingestion. |
 | Alloy and Loki | Alloy reads Docker logs, labels them by container and Compose service, excludes itself, and pushes to Loki. Loki uses filesystem-backed storage with seven-day retention. |
 | Jaeger and Grafana | Jaeger receives simulator traces over OTLP HTTP and exposes a query UI. Grafana is available for dashboards. The repository has no Grafana datasource or dashboard provisioning. |
 
@@ -48,7 +71,7 @@ The browser caches by request path in memory. Queries stay fresh for 20 seconds 
 flowchart LR
     Pay[Payment simulator] -->|metrics scrape| Prom[Prometheus]
     Prom -->|rule notifications| AM[Alertmanager]
-    AM -.->|webhook requires receiver configuration| API[Ingestion API]
+    AM -->|firing and resolved webhook| API[Ingestion API]
     API -->|transaction| PG[(PostgreSQL)]
     PG -->|pending Outbox| Dispatch[Dispatcher]
     Dispatch -->|enqueue| Redis[(Redis / BullMQ)]
@@ -57,6 +80,8 @@ flowchart LR
     Worker -->|logs| Loki
     Worker -->|traces| Jaeger
     Worker -->|incident lookup and snapshot| PG
+    PG -->|claim due stage| Pipeline[Pipeline processor]
+    Pipeline -->|result and next stage| PG
     Pay -->|Docker logs| Alloy --> Loki
     Pay -->|OTLP traces| Jaeger
 ```
@@ -67,6 +92,8 @@ flowchart LR
 
 The service upserts an incident by Alertmanager `groupKey`, links alerts, and refreshes the current incident and any incidents linked to the same alert IDs. Any current firing alert makes an incident `FIRING`. With no firing alerts, a nontruncated delivery allows `RESOLVED` and sets `resolvedAt` to processing time. The incident start is recalculated from the earliest valid linked alert start. `OPEN` is the creation fallback when state is incomplete. `ACKNOWLEDGED` and `CLOSED` exist in the enum, with no incident management endpoints in the current API. Repeated firings under the same group key reuse the incident row and its initial collection marker.
 
+On the Compose network, Alertmanager posts to `http://incident-ingestion:3002/api/v1/alerts/webhook`. It groups by service and alert name, waits 10 seconds to send the initial group and permits group updates every 30 seconds. Persistent firing groups repeat every four hours. Each payload carries at most 25 alerts and marks truncation, which prevents the ingestion transaction from resolving the incident on incomplete input. [Receiver configuration](../monitoring/alertmanager/alertmanager.yml)
+
 ## Context collection
 
 1. The first observed firing state claims `Incident.initialContextCollectionId` with a conditional update and inserts the Outbox row in the same transaction. Ingestion needs only PostgreSQL. Conflict code `P2034` permits up to three total transaction attempts.
@@ -76,6 +103,16 @@ The service upserts an incident by Alertmanager `groupKey`, links alerts, and re
 5. Prometheus, Loki, and Jaeger run concurrently with independent deadlines. The processor writes all available outcomes to the existing per-source columns in one transaction, using a PostgreSQL row lock to serialize merges for the same collection. Duplicate work in flight can issue the same queries, but successful evidence survives a failed or empty concurrent attempt. Later attempts skip completed sources and reuse completed Prometheus and Loki query results. Legacy metrics-only snapshots remain readable. A retry that encounters older metrics from a different window can retain the older data as `metricsData.legacyEvidence`.
 6. Each collector receives the incident and the reserved `{ start, end }` window as dates. Results have `{ status, data, error }`. Evidence uses an ISO window and a source identifier. `SUCCESS` means usable evidence exists, `EMPTY` means the request succeeded without usable evidence, and `FAILED` means an error left no usable evidence. A failed query alongside usable evidence or a successful empty query may mark the source error `partial`. The snapshot is `COMPLETE` when every source finishes without query errors, `FAILED` when every source fails without partial results, and `PARTIAL` otherwise. Truncation and trace completeness are recorded inside source data.
 7. Network failures, timeouts, HTTP 408, 425, 429, and 5xx responses can trigger BullMQ retry after the merged snapshot is persisted. Validation failures, malformed backend data, response or sample budget violations, and other HTTP 4xx responses are recorded as permanent source errors. Invalid job identities, missing incidents, and invalid initial windows fail immediately. Database failures propagate to BullMQ. If all five attempts fail, the retained queue job is failed and the latest persisted evidence remains available. Worker attempt logs contain identifiers, statuses, and the names of sources eligible for retry.
+
+## Automated incident intelligence
+
+New incident rows created by ingestion carry an eligibility marker. Existing rows use the false default, including incidents redelivered by Alertmanager. The collector records the final outcome and schedules evidence analysis in the same PostgreSQL transaction. Retry exhaustion keeps committed partial evidence and its source limitations. The worker also reconciles eligible dispatched collections against Redis so a retained terminal job can be finalized after a database interruption and a lost job can be republished with the same BullMQ ID.
+
+`IncidentPipelineStage` is the durable downstream queue for the existing analysis, RCA and recommendation services. A stage ID binds its kind, collection, upstream revision, processing versions and relevant configuration. PostgreSQL row locks, expiring claims and guarded updates coordinate workers. Result persistence schedules the next stage in the same transaction. The stage processor retries work from its persisted claim after a worker interruption. Result tables retain their existing identity and uniqueness constraints, which preserves prior artifacts and permits the manual CLI to reuse a stored result.
+
+Automatic external RCA requires `AUTO_RCA_ENABLED=true`. Analysis still runs when RCA is disabled and the stage records a skip. When enabled, the scheduled request pins the provider and model settings. Credentials stay in the worker environment. Before dispatch, PostgreSQL checks the current stage claim and reserves the configured maximum HTTP attempts in `RcaRequestBudget`. The default limits are one in-flight automatic RCA and 12 attempts reserved per UTC admission day. Retries after midnight stay charged to the admission day. Use the same limits across replicas sharing the database. Capacity and budget deferrals carry a retry time. Terminal provider quota or rate-limit failures remain visible for operator review. Gemini retains bounded retries for explicit rate limits. An uncertain provider execution remains terminal. [Provider and execution](#provider-and-execution)
+
+The dashboard reads collection finalization and downstream stage records from PostgreSQL. It shows pending, processing, completed, failed, quota-deferred, uncertain and skipped outcomes where applicable. A partial collection remains visible. A stored completed and validated RCA is the only input for automatic recommendation, and the pipeline stops at the persisted plan. Remediation requests, approvals and dispatch continue through the existing authorized workflow.
 
 ## Prometheus collector
 
@@ -95,7 +132,7 @@ Evidence stores query names, result types, labels, and ISO timestamps with numer
 
 ## On-demand evidence analysis
 
-`npm run analyze -- <collectionId>` in the ingestion app builds the client, reads one collection and its incident, computes an analysis, stores it and prints identifiers, the input hash and context size. This path has no queue, scheduler, collector calls, remediation or AI dependency. The API and worker continue to use the original collection path.
+`npm run analyze -- <collectionId>` in the ingestion app builds the client, reads one collection and its incident, computes an analysis, stores it and prints identifiers, the input hash and context size. The manual command uses the same processor and persistence contract as the automated stage.
 
 The [processor](../apps/incident-ingestion/src/analysis/process.js) takes an IncidentContext with its incident and optional numeric overrides. [Processing configuration](../apps/incident-ingestion/src/analysis/contracts.js) supplies defaults and validates overrides. Processor `1.1.0` returns a full result and context format `1`. Pure analyzers receive the source status, data, error, incident service, window and onset in epoch milliseconds, and effective configuration. They return summaries, findings, internal observations for joins, limitations and quality counters. No input arrays are sorted or changed in place.
 
@@ -206,16 +243,16 @@ Milestone 18 implementation completed with 150 passing automated tests. Final li
 
 ## Human-approved simulator remediation
 
-The `remediate` CLI is the entry point for request, approve, reject, execute, status and reconcile. It stays outside the webhook, context workers and the recommendation command. Execution is disabled unless the CLI environment specifies `REMEDIATION_EXECUTION_ENABLED=true`. The development operator identifier is self-asserted and audited. Simulator access uses a scoped bearer token on an isolated loopback or Compose network. Production operator authentication and authorization would require a separate control plane. [CLI usage and acceptance](../README.md#human-approved-simulator-remediation)
+The `remediate` CLI and authenticated dashboard share request, approve, reject, execute, status and reconcile. These operations stay outside the webhook, context workers and recommendation command. Dispatch requires `REMEDIATION_EXECUTION_ENABLED=true` in the calling process. The service compares requester and approver names case-insensitively at approval and before execution, including for earlier approvals. CLI identifiers remain self-asserted. Restrict shell and database access separately. Simulator access uses a scoped bearer token on an isolated loopback or Compose network. [CLI usage and acceptance](../README.md#human-approved-simulator-remediation)
 
 An `IncidentRemediationExecution` links to the exact plan. Its deterministic ID covers the plan UUID, catalog action, fixed service and execution policy. The approval digest also binds the plan input hash, endpoint profile, simulator process, fault revision and expiry. Approval requires the displayed digest. Requests expire after at most five minutes and can expire earlier with their underlying evidence. A policy version or effective policy change invalidates the stored binding.
 
-Request, approval and dispatch rebuild the selected recommendation from the current incident, alert and stored evidence. The executor checks the plan and source hashes, current firing lifecycle, evidence age, corroboration, coverage and newer snapshots, analyses, reports or plans. Only the two catalog fault-disable actions are eligible. The current fault must be enabled and its last modification must predate or coincide with the oldest corroborating observation. Before reserving a dispatch the CLI reads live fault state and requires a fresh payment symptom from Prometheus.
+Request, approval and dispatch rebuild the selected recommendation from the current incident, alert and stored evidence. The executor checks the plan and source hashes, current firing lifecycle, evidence age, corroboration, coverage and newer snapshots, analyses, reports or plans. Only the two catalog fault-disable actions are eligible. The current fault must be enabled and its last modification must predate or coincide with the oldest corroborating observation. Before reserving a dispatch the execution service reads live fault state and requires a fresh payment symptom from Prometheus.
 
 | State | Transitions and meaning |
 | --- | --- |
-| `REQUESTED` | The operator can approve or reject it. The next decision can record `EXPIRED`. |
-| `APPROVED` | The operator can reject it before reservation. The next execution can record `EXPIRED`, `BLOCKED` or `EXECUTING`. Transient preflight failures can leave the approval available until expiry. |
+| `REQUESTED` | An independent approver can approve or reject it. The next decision can record `EXPIRED`. |
+| `APPROVED` | An approver can reject it before reservation. The next execution can record `EXPIRED`, `BLOCKED` or `EXECUTING`. Transient preflight failures can leave the approval available until expiry. |
 | `EXECUTING` | The durable dispatch reservation holds the target. Completion records `APPLIED`, `BLOCKED` or `UNCERTAIN`. Read-only reconciliation can inspect a crashed reservation after its deadline and clock-skew allowance. |
 | `UNCERTAIN` | The target remains reserved. Read-only reconciliation can confirm application or confirm that the approved revision stayed enabled through the dispatch deadline. |
 | `APPLIED` | A separate authenticated read confirmed the disabled revision and matching execution receipt. Reconciliation can refresh the payment recovery observation. |
@@ -223,9 +260,9 @@ Request, approval and dispatch rebuild the selected recommendation from the curr
 
 State changes and audit inserts commit together. The database guards transitions, approvals and immutable bindings. A partial unique index reserves the entire payment simulator across both fault types and endpoint profiles while an execution is `EXECUTING` or `UNCERTAIN`. External reads and writes run outside database transactions. The final database check happens before sending the request, across a separate trust boundary from the simulator's compare-and-set. [Additive migration](../apps/incident-ingestion/prisma/migrations/20261217180000_add_remediation_execution/migration.sql)
 
-The simulator exposes fixed routes at `/api/remediation/faults/error` and `/api/remediation/faults/latency`. The write accepts a typed desired state of disabled, process identity, expected revision, execution ID and short dispatch deadline. The simulator checks the deadline and revision before touching state. Every manual or automated fault write advances that fault's revision. A restart changes process identity and resets in-memory faults and receipts. The scoped credential can read these two faults and disable them. Configuring either fault token also protects the legacy simulator fault routes with the distinct admin token. The CLI refuses redirects, caps responses at 8 KiB and bounds each request to three seconds. URLs, route names and action parameters come from code and the endpoint profile. Telemetry and RCA text supply no executable input.
+The simulator exposes fixed routes at `/api/remediation/faults/error` and `/api/remediation/faults/latency`. The write accepts a typed desired state of disabled, process identity, expected revision, execution ID and short dispatch deadline. The simulator checks the deadline and revision before touching state. Every manual or automated fault write advances that fault's revision. A restart changes process identity and resets in-memory faults and receipts. The scoped credential can read these two faults and disable them. Configuring either fault token also protects the legacy simulator fault routes with the distinct admin token. The simulator client refuses redirects, caps responses at 8 KiB and bounds each request to three seconds. URLs, route names and action parameters come from code and the endpoint profile. Telemetry and RCA text supply no executable input.
 
-Once a reservation commits, the CLI sends at most one write request. A successful response supplies an acknowledgement. A separate read confirms whether the exact receipt and disabled revision are current. A timeout or persistence failure can leave application unknown. Reconciliation only reads external state and appends local audit events. A replacement or restart can erase the receipt and leave the target reserved indefinitely. Duplicate invocations can inspect that state without resending. The timeout, revision precondition and database guards limit duplicate effects across the two systems.
+Once a reservation commits, the execution service sends at most one write request. A successful response supplies an acknowledgement. A separate read confirms whether the exact receipt and disabled revision are current. A timeout or persistence failure can leave application unknown. Reconciliation only reads external state and appends local audit events. A replacement or restart can erase the receipt and leave the target reserved indefinitely. Duplicate invocations can inspect that state without resending. The timeout, revision precondition and database guards limit duplicate effects across the two systems.
 
 Prometheus queries are fixed to the Compose payment scrape instance and the `POST /api/payments` route. The simulator exports a per-process identity marker so a fresh scrape can be tied to the observed process. Policy 1.0.0 uses a 60-second window, at least three successful scrapes, and a minimum estimated volume of five requests. It checks a 5xx rate above 0.1 per second or a P95 above one second before dispatch, according to action type. Post-action observations use a window wholly after the change and a small clock-skew allowance. Until that window exists, recovery is pending. Missing telemetry, too little traffic, and a continuing symptom remain distinct from meeting the threshold. Recovery is a traffic-backed observation. Incident lifecycle and fault enablement remain under their existing controls.
 
@@ -233,14 +270,16 @@ Prometheus queries are fixed to the Compose payment scrape instance and the `POS
 
 | Model | Identity and relationships |
 | --- | --- |
-| `Incident` | UUID, nullable unique `groupKey`, severity, lifecycle timestamps, nullable unique initial collection marker |
+| `Incident` | UUID, nullable unique `groupKey`, severity, lifecycle timestamps, nullable unique initial collection marker and pipeline eligibility. |
 | `Alert` | UUID and unique fingerprint, latest lifecycle state, labels and annotations in JSONB |
 | `IncidentAlert` | Unique incident/alert pair for the many-to-many relationship. Foreign keys cascade link deletion. |
 | `AlertEvent` | Many events per alert. Stores received status, timestamp, and the original alert entry in JSONB. |
-| `Outbox` | Many runs per incident, each with a unique `collectionId`, dispatch state, and claim/retry metadata |
-| `IncidentContext` | Many snapshots per incident, each with a unique `collectionId`, window, aggregate and per-source statuses, and per-source JSONB data/errors |
+| `Outbox` | Many runs per incident, each with a unique `collectionId`, dispatch state, claim and retry metadata, and collection finalization status. |
+| `IncidentContext` | Many snapshots per incident, each with a unique `collectionId`, window, finalization time, aggregate and per-source statuses, and per-source JSONB data and errors. |
 | `IncidentEvidenceAnalysis` | Many analyses per context via collectionId. Unique collectionId, processorVersion and inputHash triple. Effective configuration, full result and AI context stored separately as JSONB. |
-| `IncidentRootCauseAnalysis` | Many requests per evidence analysis via an indexed, deletion-restricted foreign key. Unique requestHash. Tracks versions, settings, budget, map, execution ownership, attempts, validated result, usage and failure code. |
+| `IncidentPipelineStage` | Deterministic stage identity with incident and collection foreign keys, input and result IDs, version, configuration, state and expiring claim. |
+| `IncidentRootCauseAnalysis` | Many requests per evidence analysis via an indexed, deletion-restricted foreign key. Unique requestHash. Tracks versions, settings, budget, map, execution ownership, attempts, automatic dispatch, validated result, usage and failure code. |
+| `RcaRequestBudget` | UTC date and durable count of reserved automatic provider HTTP attempts. |
 | `IncidentRemediationPlan` | Many append-only plans per RCA via an indexed, deletion-restricted foreign key. A unique input hash identifies the engine, policy and catalog versions, effective configuration and input state. Plans store structured recommendations and an execution prohibition. |
 | `IncidentRemediationExecution` | Many executions per plan via an indexed, deletion-restricted foreign key. Stores the deterministic ID, exact approval binding, operator metadata, reservation and observed outcomes. |
 | `IncidentRemediationExecutionEvent` | Indexed, append-only audit history per execution. Stores operator, timestamp and structured transition details. |
@@ -251,4 +290,4 @@ Events, Outbox rows, and snapshots restrict deletion of their referenced parents
 
 Use `apps/incident-ingestion/.env.example` for variable names and defaults. `DATABASE_URL` is used by the runtime pool. `DIRECT_URL` is required by Prisma CLI configuration, even during client generation. The API and worker prefer IPv4 for the documented Docker/Neon connectivity workaround while retaining the hostname for TLS. Compose expects app-local `.env` files for ingestion/worker and the simulator. The simulator uses `PORT` and optional `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` or `OTEL_EXPORTER_OTLP_ENDPOINT`; its default exporter points to Jaeger on the Compose network.
 
-Compose supplies worker `REDIS_URL`, `PROMETHEUS_URL`, `LOKI_URL`, and `JAEGER_URL`. The `PROMETHEUS_BASELINE_MS` and `PROMETHEUS_MAX_RANGE_MS` names are retained for compatibility and now configure the shared window. Timeout and result limits are listed in the app's environment example. Root `.env` can provide `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD` for Compose interpolation. Keep real environment files local. [Environment example](../apps/incident-ingestion/.env.example), [current setup gaps](PROJECT_PROGRESS.md#open-issues)
+Compose supplies worker `REDIS_URL`, `PROMETHEUS_URL`, `LOKI_URL`, and `JAEGER_URL`. The optional root `.env.auto-rca` loads only into the worker for automatic RCA settings and credentials. The `PROMETHEUS_BASELINE_MS` and `PROMETHEUS_MAX_RANGE_MS` names are retained for compatibility and now configure the shared window. Timeout and result limits are listed in the app's environment example. Root `.env` can provide `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD` for Compose interpolation. Keep real environment files local. [Environment example](../apps/incident-ingestion/.env.example), [current setup gaps](PROJECT_PROGRESS.md#open-issues)

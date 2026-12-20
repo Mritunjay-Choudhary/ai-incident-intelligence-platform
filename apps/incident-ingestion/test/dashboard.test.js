@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { after, before, describe, test } from "node:test";
 import express from "express";
@@ -117,5 +118,53 @@ describe("dashboard HTTP with disposable embedded PostgreSQL", () => {
     assert.deepEqual(await get(path + "/citations/E2"), { id: "E2", status: "STALE", observations: [] });
     assert.equal((await get("/plans")).total, 2);
     assert.equal((await get("/audit")).total, 1);
+  });
+
+  test("pipeline status does not infer automation from historical reports or recommendations", async () => {
+    const { collectionId, reportId } = data;
+    await get(incident + "/pipeline", 403, { headers: {} });
+    await get(incident + "/pipeline?extra=x", 400);
+    await get("/incidents/" + reportId + "/pipeline", 404);
+    const pipeline = await get(incident + "/pipeline");
+    assert.equal(pipeline.collectionId, collectionId);
+    assert.equal(pipeline.context.state, "RECORDED");
+    assert.equal(pipeline.context.finalizedAt, null);
+    assert.deepEqual(pipeline.stages, {});
+  });
+
+  test("pipeline shows persisted dispatch, finalization and the current stage chain", async () => {
+    const { prisma, incidentId } = data;
+    const collectionId = randomUUID();
+    const where = { collectionId };
+    const endpoint = incident + "/pipeline";
+    const now = new Date();
+    await prisma.incident.update({ where: { id: incidentId }, data: { pipelineEligible: true } });
+    await prisma.outbox.create({ data: { incidentId, collectionId } });
+    assert.equal((await get(endpoint)).context.state, "PENDING");
+    await prisma.outbox.update({ where, data: { status: "DISPATCHED" } });
+    assert.equal((await get(endpoint)).context.state, "QUEUED");
+    const snapshot = await prisma.incidentContext.create({
+      data: {
+        incidentId, collectionId, windowStart: now, windowEnd: now, status: "PARTIAL",
+        metricsStatus: "SUCCESS", logsStatus: "FAILED", tracesStatus: "FAILED",
+      },
+    });
+    assert.equal((await get(endpoint)).context.state, "PROCESSING");
+    const retryAt = new Date(now.getTime() + 60_000);
+    const base = { incidentId, collectionId, version: "1".repeat(64) };
+    await prisma.$transaction([
+      prisma.outbox.update({ where, data: { collectionFinalizedAt: now } }),
+      prisma.incidentContext.update({ where, data: { finalizedAt: now } }),
+      prisma.incidentPipelineStage.createMany({ data: [
+        { ...base, id: "a".repeat(64), kind: "ANALYSIS", state: "COMPLETED", inputId: snapshot.id, resultId: data.analysisId },
+        { ...base, id: "b".repeat(64), kind: "RCA", state: "QUOTA_DEFERRED", inputId: data.analysisId, availableAt: retryAt },
+        { ...base, id: "c".repeat(64), kind: "RECOMMENDATION", state: "COMPLETED", inputId: data.reportId, resultId: randomUUID() },
+      ] }),
+    ]);
+    const pipeline = await get(endpoint);
+    assert.deepEqual(pipeline.context, { state: "COMPLETED", outcome: "PARTIAL", finalizedAt: now.toISOString() });
+    assert.equal(pipeline.stages.ANALYSIS.state, "COMPLETED");
+    assert.deepEqual(pipeline.stages.RCA, { state: "QUOTA_DEFERRED", resultId: null, availableAt: retryAt.toISOString() });
+    assert.equal(pipeline.stages.RECOMMENDATION, undefined);
   });
 });

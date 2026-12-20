@@ -91,8 +91,8 @@ function jsonValue(value) {
   return value ?? Prisma.DbNull;
 }
 
-export async function persistContextSnapshot(prismaClient, snapshot, incoming) {
-  if (Object.keys(incoming).length === 0) return snapshot;
+export async function persistContextSnapshot(prismaClient, snapshot, incoming, { lastAttempt, finalize } = {}) {
+  if (Object.keys(incoming).length === 0 && !finalize) return snapshot;
   const { collectionId, incidentId } = snapshot;
   const where = { collectionId };
   return prismaClient.$transaction(async (transaction) => {
@@ -101,6 +101,7 @@ export async function persistContextSnapshot(prismaClient, snapshot, incoming) {
       SELECT "id" FROM "IncidentContext" WHERE "collectionId" = ${collectionId}::uuid FOR NO KEY UPDATE
     `;
     const existing = assertIncident(await transaction.incidentContext.findUniqueOrThrow({ where }), incidentId);
+    if (existing.finalizedAt) return existing;
     const window = { start: existing.windowStart, end: existing.windowEnd };
     const updates = {};
     const results = CONTEXT_SOURCES.map((source) => {
@@ -121,11 +122,13 @@ export async function persistContextSnapshot(prismaClient, snapshot, incoming) {
       }
       return merged;
     });
-    if (Object.keys(updates).length === 0) return existing;
-
-    return transaction.incidentContext.update({
+    const persisted = Object.keys(updates).length === 0 ? existing : await transaction.incidentContext.update({
       where,
       data: { ...updates, status: overallContextStatus(results) },
     });
+    if (finalize && (lastAttempt || !results.some(({ error }) => shouldRetryCollectionError(error)))) {
+      return finalize(transaction, persisted);
+    }
+    return persisted;
   }, { isolationLevel: "ReadCommitted" });
 }

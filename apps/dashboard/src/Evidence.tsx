@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from './components/ui/button'
-import { useApi, type Page } from './api'
+import type { Page } from './api'
+import { Fetch, Reference } from './evidence/Reference'
+import { Pipeline } from './evidence/Pipeline'
 import { Measurements, LogList, TraceWaterfall, type Metric, type Log, type Trace } from './evidence/Signals'
 import './evidence.css'
 
@@ -19,17 +21,6 @@ function Pages({ data, select }: { data: Page<unknown>; select: (page: number) =
     <Button variant="outline" size="sm" disabled={limit * page >= total} aria-label="Next page"
       onClick={() => select(page + 1)}><ChevronRight /></Button>
   </div>
-}
-
-function Fetch<T>({ path, children }: { path: string; children: (data: T) => ReactNode }) {
-  const query = useApi<T>(path)
-  return <>
-    {query.isError && <div className="ev-row" role="alert">
-      {query.data ? 'Refresh failed. Showing cached evidence.' : 'Evidence unavailable.'}
-      <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => query.refetch()}>Retry</Button>
-    </div>}
-    {query.data ? children(query.data) : !query.isError && <div role="status">Loading evidence…</div>}
-  </>
 }
 
 function Versions<T>({ path, label, identity, describe, children }: {
@@ -120,8 +111,6 @@ type Assessment = Report & { stale:boolean | null; result: null | {
   assessment:string; summary:string; symptoms:Claim[]; hypotheses:Claim[]; supportedConclusions:Claim[]
   missingEvidence:string[]; recommendedInvestigations:string[]
 }}
-type Citation = { status:string; observations:{ source:string; ref:string; summary:string }[] }
-
 function Claims({ path, list, title }: { path:string; list:Claim[]; title:string }) {
   return <section>
     <h3>{title}</h3>
@@ -131,20 +120,6 @@ function Claims({ path, list, title }: { path:string; list:Claim[]; title:string
       {claim.evidenceIds.map(id => <Reference key={id} id={id} path={path} />)}
     </div>)}
   </section>
-}
-
-function Reference({ path, id }: { path: string; id: string }) {
-  const [open, setOpen] = useState(false)
-  return <details onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary>Evidence {id}</summary>
-    {open && <Fetch<Citation> path={path + '/citations/' + encodeURIComponent(id)}>{data =>
-      data.status === 'RESOLVED'
-        ? data.observations.map((item, index) => <div key={index}>
-          <code>{item.source} · {item.ref}</code><p>{item.summary}</p>
-        </div>)
-        : <p role="status">{data.status === 'STALE' ? 'Stale citation. The source has changed.' : 'Original observation missing.'}</p>
-    }</Fetch>}
-  </details>
 }
 
 function Notes({ title, notes }: { title:string; notes:string[] }) {
@@ -162,6 +137,7 @@ function Revision({ item }: { item: Analysis & { stale:boolean|null } }) {
 
 function AnalysisHistory({ base }: { base:string }) {
   return <>
+    <Pipeline path={base + '/pipeline'} />
     <section className="panel ev-stack">
       <h2>Root cause analysis</h2>
       <Versions<Report> path={base + '/reports'} label="RCA report" identity={item => item.id}

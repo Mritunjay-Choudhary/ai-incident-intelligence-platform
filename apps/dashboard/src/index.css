@@ -314,15 +314,16 @@ td .record-link {
 :is(
   [data-status='CRITICAL'],
   [data-status='FAILED'],
+  [data-status='BLOCKED'],
   [data-status='FIRING'],
   [data-status='REJECTED']
 ) {
   color: var(--destructive);
 }
-:is([data-status='HIGH'], [data-status='PARTIAL'], [data-status='UNCERTAIN']) {
+:is([data-status='HIGH'], [data-status='PARTIAL'], [data-status='UNCERTAIN'], [data-status='MODERATE risk'], [data-status='EXPIRED']) {
   color: var(--orange);
 }
-:is([data-status='OPEN'], [data-status='MEDIUM'], [data-status='REQUESTED']) {
+:is([data-status='OPEN'], [data-status='MEDIUM'], [data-status='REQUESTED'], [data-status='APPROVED'], [data-status='EXECUTING']) {
   color: var(--blue);
 }
 :is([data-status='RESOLVED'], [data-status='APPLIED'], [data-status='SUCCESS']) {

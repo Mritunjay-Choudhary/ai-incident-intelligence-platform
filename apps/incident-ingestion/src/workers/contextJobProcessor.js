@@ -25,6 +25,7 @@ export async function processContextCollectionJob(job, {
   capturedAt = new Date(),
   fetchImpl = globalThis.fetch,
   env = process.env,
+  finalize,
 } = {}) {
   const { incidentId, collectionId } = job?.data ?? {};
   if (typeof incidentId !== "string" || !UUID_PATTERN.test(incidentId) ||
@@ -62,6 +63,7 @@ export async function processContextCollectionJob(job, {
       }
     },
   });
+  if (snapshot.finalizedAt) return { incidentId, collectionId, accepted: true, status: snapshot.status };
   const window = { start: snapshot.windowStart, end: snapshot.windowEnd };
   const collectors = { metrics: collectMetrics, logs: collectLogs, traces: collectTraces };
   const pending = CONTEXT_SOURCES.filter((source) =>
@@ -89,7 +91,8 @@ export async function processContextCollectionJob(job, {
       error: collectionError("collector_failed", "Source collector failed unexpectedly", true),
     }];
   }));
-  const persisted = await persistContextSnapshot(prismaClient, snapshot, incoming);
+  const lastAttempt = (job.attemptsMade ?? 0) + 1 >= (job.opts?.attempts ?? 1);
+  const persisted = await persistContextSnapshot(prismaClient, snapshot, incoming, { lastAttempt, finalize });
   const retrySources = CONTEXT_SOURCES.filter((source) =>
     shouldRetryCollectionError(getSourceResult(persisted, source).error)
   );

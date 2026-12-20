@@ -1,5 +1,8 @@
 .ev { overflow-wrap:anywhere; font-size:14px; line-height:1.55 }
 .ev-stack { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; min-width:0 }
+.ev-pipeline { display:grid; gap:10px; margin:0 }
+.ev-pipeline > div { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 16px }
+.ev-pipeline dd { display:flex; gap:8px; flex-wrap:wrap; margin:0 }
 .ev-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
 .ev-row label { display:grid; gap:5px; color:var(--muted-foreground); min-width:0 }
 .ev-row :is(select,input) { min-width:0; color:var(--foreground); max-width:100% }

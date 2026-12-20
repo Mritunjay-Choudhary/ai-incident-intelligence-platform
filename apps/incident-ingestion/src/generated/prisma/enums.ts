@@ -75,6 +75,28 @@ export const RootCauseExecutionState = {
 export type RootCauseExecutionState = (typeof RootCauseExecutionState)[keyof typeof RootCauseExecutionState]
 
 
+export const IncidentPipelineStageKind = {
+  ANALYSIS: 'ANALYSIS',
+  RCA: 'RCA',
+  RECOMMENDATION: 'RECOMMENDATION'
+} as const
+
+export type IncidentPipelineStageKind = (typeof IncidentPipelineStageKind)[keyof typeof IncidentPipelineStageKind]
+
+
+export const IncidentPipelineStageState = {
+  PENDING: 'PENDING',
+  PROCESSING: 'PROCESSING',
+  COMPLETED: 'COMPLETED',
+  FAILED: 'FAILED',
+  QUOTA_DEFERRED: 'QUOTA_DEFERRED',
+  UNCERTAIN: 'UNCERTAIN',
+  SKIPPED: 'SKIPPED'
+} as const
+
+export type IncidentPipelineStageState = (typeof IncidentPipelineStageState)[keyof typeof IncidentPipelineStageState]
+
+
 export const RemediationExecutionState = {
   REQUESTED: 'REQUESTED',
   APPROVED: 'APPROVED',

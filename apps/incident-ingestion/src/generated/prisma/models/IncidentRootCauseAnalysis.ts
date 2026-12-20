@@ -52,6 +52,7 @@ export type IncidentRootCauseAnalysisMinAggregateOutputType = {
   leaseExpiresAt: Date | null
   reservations: number | null
   attempts: number | null
+  automatic: boolean | null
   failureCode: string | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -71,6 +72,7 @@ export type IncidentRootCauseAnalysisMaxAggregateOutputType = {
   leaseExpiresAt: Date | null
   reservations: number | null
   attempts: number | null
+  automatic: boolean | null
   failureCode: string | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -93,6 +95,7 @@ export type IncidentRootCauseAnalysisCountAggregateOutputType = {
   leaseExpiresAt: number
   reservations: number
   attempts: number
+  automatic: number
   result: number
   usage: number
   failureCode: number
@@ -128,6 +131,7 @@ export type IncidentRootCauseAnalysisMinAggregateInputType = {
   leaseExpiresAt?: true
   reservations?: true
   attempts?: true
+  automatic?: true
   failureCode?: true
   createdAt?: true
   updatedAt?: true
@@ -147,6 +151,7 @@ export type IncidentRootCauseAnalysisMaxAggregateInputType = {
   leaseExpiresAt?: true
   reservations?: true
   attempts?: true
+  automatic?: true
   failureCode?: true
   createdAt?: true
   updatedAt?: true
@@ -169,6 +174,7 @@ export type IncidentRootCauseAnalysisCountAggregateInputType = {
   leaseExpiresAt?: true
   reservations?: true
   attempts?: true
+  automatic?: true
   result?: true
   usage?: true
   failureCode?: true
@@ -280,6 +286,7 @@ export type IncidentRootCauseAnalysisGroupByOutputType = {
   leaseExpiresAt: Date | null
   reservations: number
   attempts: number
+  automatic: boolean
   result: runtime.JsonValue | null
   usage: runtime.JsonValue | null
   failureCode: string | null
@@ -327,6 +334,7 @@ export type IncidentRootCauseAnalysisWhereInput = {
   leaseExpiresAt?: Prisma.DateTimeNullableFilter<"IncidentRootCauseAnalysis"> | Date | string | null
   reservations?: Prisma.IntFilter<"IncidentRootCauseAnalysis"> | number
   attempts?: Prisma.IntFilter<"IncidentRootCauseAnalysis"> | number
+  automatic?: Prisma.BoolFilter<"IncidentRootCauseAnalysis"> | boolean
   result?: Prisma.JsonNullableFilter<"IncidentRootCauseAnalysis">
   usage?: Prisma.JsonNullableFilter<"IncidentRootCauseAnalysis">
   failureCode?: Prisma.StringNullableFilter<"IncidentRootCauseAnalysis"> | string | null
@@ -353,6 +361,7 @@ export type IncidentRootCauseAnalysisOrderByWithRelationInput = {
   leaseExpiresAt?: Prisma.SortOrderInput | Prisma.SortOrder
   reservations?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
+  automatic?: Prisma.SortOrder
   result?: Prisma.SortOrderInput | Prisma.SortOrder
   usage?: Prisma.SortOrderInput | Prisma.SortOrder
   failureCode?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -382,6 +391,7 @@ export type IncidentRootCauseAnalysisWhereUniqueInput = Prisma.AtLeast<{
   leaseExpiresAt?: Prisma.DateTimeNullableFilter<"IncidentRootCauseAnalysis"> | Date | string | null
   reservations?: Prisma.IntFilter<"IncidentRootCauseAnalysis"> | number
   attempts?: Prisma.IntFilter<"IncidentRootCauseAnalysis"> | number
+  automatic?: Prisma.BoolFilter<"IncidentRootCauseAnalysis"> | boolean
   result?: Prisma.JsonNullableFilter<"IncidentRootCauseAnalysis">
   usage?: Prisma.JsonNullableFilter<"IncidentRootCauseAnalysis">
   failureCode?: Prisma.StringNullableFilter<"IncidentRootCauseAnalysis"> | string | null
@@ -408,6 +418,7 @@ export type IncidentRootCauseAnalysisOrderByWithAggregationInput = {
   leaseExpiresAt?: Prisma.SortOrderInput | Prisma.SortOrder
   reservations?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
+  automatic?: Prisma.SortOrder
   result?: Prisma.SortOrderInput | Prisma.SortOrder
   usage?: Prisma.SortOrderInput | Prisma.SortOrder
   failureCode?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -440,6 +451,7 @@ export type IncidentRootCauseAnalysisScalarWhereWithAggregatesInput = {
   leaseExpiresAt?: Prisma.DateTimeNullableWithAggregatesFilter<"IncidentRootCauseAnalysis"> | Date | string | null
   reservations?: Prisma.IntWithAggregatesFilter<"IncidentRootCauseAnalysis"> | number
   attempts?: Prisma.IntWithAggregatesFilter<"IncidentRootCauseAnalysis"> | number
+  automatic?: Prisma.BoolWithAggregatesFilter<"IncidentRootCauseAnalysis"> | boolean
   result?: Prisma.JsonNullableWithAggregatesFilter<"IncidentRootCauseAnalysis">
   usage?: Prisma.JsonNullableWithAggregatesFilter<"IncidentRootCauseAnalysis">
   failureCode?: Prisma.StringNullableWithAggregatesFilter<"IncidentRootCauseAnalysis"> | string | null
@@ -463,6 +475,7 @@ export type IncidentRootCauseAnalysisCreateInput = {
   leaseExpiresAt?: Date | string | null
   reservations?: number
   attempts?: number
+  automatic?: boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: string | null
@@ -489,6 +502,7 @@ export type IncidentRootCauseAnalysisUncheckedCreateInput = {
   leaseExpiresAt?: Date | string | null
   reservations?: number
   attempts?: number
+  automatic?: boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: string | null
@@ -513,6 +527,7 @@ export type IncidentRootCauseAnalysisUpdateInput = {
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reservations?: Prisma.IntFieldUpdateOperationsInput | number
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  automatic?: Prisma.BoolFieldUpdateOperationsInput | boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -539,6 +554,7 @@ export type IncidentRootCauseAnalysisUncheckedUpdateInput = {
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reservations?: Prisma.IntFieldUpdateOperationsInput | number
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  automatic?: Prisma.BoolFieldUpdateOperationsInput | boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -564,6 +580,7 @@ export type IncidentRootCauseAnalysisCreateManyInput = {
   leaseExpiresAt?: Date | string | null
   reservations?: number
   attempts?: number
+  automatic?: boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: string | null
@@ -587,6 +604,7 @@ export type IncidentRootCauseAnalysisUpdateManyMutationInput = {
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reservations?: Prisma.IntFieldUpdateOperationsInput | number
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  automatic?: Prisma.BoolFieldUpdateOperationsInput | boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -611,6 +629,7 @@ export type IncidentRootCauseAnalysisUncheckedUpdateManyInput = {
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reservations?: Prisma.IntFieldUpdateOperationsInput | number
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  automatic?: Prisma.BoolFieldUpdateOperationsInput | boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -645,6 +664,7 @@ export type IncidentRootCauseAnalysisCountOrderByAggregateInput = {
   leaseExpiresAt?: Prisma.SortOrder
   reservations?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
+  automatic?: Prisma.SortOrder
   result?: Prisma.SortOrder
   usage?: Prisma.SortOrder
   failureCode?: Prisma.SortOrder
@@ -672,6 +692,7 @@ export type IncidentRootCauseAnalysisMaxOrderByAggregateInput = {
   leaseExpiresAt?: Prisma.SortOrder
   reservations?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
+  automatic?: Prisma.SortOrder
   failureCode?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -691,6 +712,7 @@ export type IncidentRootCauseAnalysisMinOrderByAggregateInput = {
   leaseExpiresAt?: Prisma.SortOrder
   reservations?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
+  automatic?: Prisma.SortOrder
   failureCode?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -783,6 +805,7 @@ export type IncidentRootCauseAnalysisCreateWithoutEvidenceAnalysisInput = {
   leaseExpiresAt?: Date | string | null
   reservations?: number
   attempts?: number
+  automatic?: boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: string | null
@@ -807,6 +830,7 @@ export type IncidentRootCauseAnalysisUncheckedCreateWithoutEvidenceAnalysisInput
   leaseExpiresAt?: Date | string | null
   reservations?: number
   attempts?: number
+  automatic?: boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: string | null
@@ -861,6 +885,7 @@ export type IncidentRootCauseAnalysisScalarWhereInput = {
   leaseExpiresAt?: Prisma.DateTimeNullableFilter<"IncidentRootCauseAnalysis"> | Date | string | null
   reservations?: Prisma.IntFilter<"IncidentRootCauseAnalysis"> | number
   attempts?: Prisma.IntFilter<"IncidentRootCauseAnalysis"> | number
+  automatic?: Prisma.BoolFilter<"IncidentRootCauseAnalysis"> | boolean
   result?: Prisma.JsonNullableFilter<"IncidentRootCauseAnalysis">
   usage?: Prisma.JsonNullableFilter<"IncidentRootCauseAnalysis">
   failureCode?: Prisma.StringNullableFilter<"IncidentRootCauseAnalysis"> | string | null
@@ -884,6 +909,7 @@ export type IncidentRootCauseAnalysisCreateWithoutRemediationPlansInput = {
   leaseExpiresAt?: Date | string | null
   reservations?: number
   attempts?: number
+  automatic?: boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: string | null
@@ -909,6 +935,7 @@ export type IncidentRootCauseAnalysisUncheckedCreateWithoutRemediationPlansInput
   leaseExpiresAt?: Date | string | null
   reservations?: number
   attempts?: number
+  automatic?: boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: string | null
@@ -948,6 +975,7 @@ export type IncidentRootCauseAnalysisUpdateWithoutRemediationPlansInput = {
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reservations?: Prisma.IntFieldUpdateOperationsInput | number
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  automatic?: Prisma.BoolFieldUpdateOperationsInput | boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -973,6 +1001,7 @@ export type IncidentRootCauseAnalysisUncheckedUpdateWithoutRemediationPlansInput
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reservations?: Prisma.IntFieldUpdateOperationsInput | number
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  automatic?: Prisma.BoolFieldUpdateOperationsInput | boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -996,6 +1025,7 @@ export type IncidentRootCauseAnalysisCreateManyEvidenceAnalysisInput = {
   leaseExpiresAt?: Date | string | null
   reservations?: number
   attempts?: number
+  automatic?: boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: string | null
@@ -1019,6 +1049,7 @@ export type IncidentRootCauseAnalysisUpdateWithoutEvidenceAnalysisInput = {
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reservations?: Prisma.IntFieldUpdateOperationsInput | number
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  automatic?: Prisma.BoolFieldUpdateOperationsInput | boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1043,6 +1074,7 @@ export type IncidentRootCauseAnalysisUncheckedUpdateWithoutEvidenceAnalysisInput
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reservations?: Prisma.IntFieldUpdateOperationsInput | number
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  automatic?: Prisma.BoolFieldUpdateOperationsInput | boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1067,6 +1099,7 @@ export type IncidentRootCauseAnalysisUncheckedUpdateManyWithoutEvidenceAnalysisI
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reservations?: Prisma.IntFieldUpdateOperationsInput | number
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  automatic?: Prisma.BoolFieldUpdateOperationsInput | boolean
   result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1122,6 +1155,7 @@ export type IncidentRootCauseAnalysisSelect<ExtArgs extends runtime.Types.Extens
   leaseExpiresAt?: boolean
   reservations?: boolean
   attempts?: boolean
+  automatic?: boolean
   result?: boolean
   usage?: boolean
   failureCode?: boolean
@@ -1149,6 +1183,7 @@ export type IncidentRootCauseAnalysisSelectCreateManyAndReturn<ExtArgs extends r
   leaseExpiresAt?: boolean
   reservations?: boolean
   attempts?: boolean
+  automatic?: boolean
   result?: boolean
   usage?: boolean
   failureCode?: boolean
@@ -1174,6 +1209,7 @@ export type IncidentRootCauseAnalysisSelectUpdateManyAndReturn<ExtArgs extends r
   leaseExpiresAt?: boolean
   reservations?: boolean
   attempts?: boolean
+  automatic?: boolean
   result?: boolean
   usage?: boolean
   failureCode?: boolean
@@ -1199,6 +1235,7 @@ export type IncidentRootCauseAnalysisSelectScalar = {
   leaseExpiresAt?: boolean
   reservations?: boolean
   attempts?: boolean
+  automatic?: boolean
   result?: boolean
   usage?: boolean
   failureCode?: boolean
@@ -1206,7 +1243,7 @@ export type IncidentRootCauseAnalysisSelectScalar = {
   updatedAt?: boolean
 }
 
-export type IncidentRootCauseAnalysisOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "evidenceAnalysisId" | "requestHash" | "provider" | "model" | "inputVersion" | "promptVersion" | "schemaVersion" | "configuration" | "budget" | "evidenceMap" | "state" | "claimToken" | "leaseExpiresAt" | "reservations" | "attempts" | "result" | "usage" | "failureCode" | "createdAt" | "updatedAt", ExtArgs["result"]["incidentRootCauseAnalysis"]>
+export type IncidentRootCauseAnalysisOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "evidenceAnalysisId" | "requestHash" | "provider" | "model" | "inputVersion" | "promptVersion" | "schemaVersion" | "configuration" | "budget" | "evidenceMap" | "state" | "claimToken" | "leaseExpiresAt" | "reservations" | "attempts" | "automatic" | "result" | "usage" | "failureCode" | "createdAt" | "updatedAt", ExtArgs["result"]["incidentRootCauseAnalysis"]>
 export type IncidentRootCauseAnalysisInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   evidenceAnalysis?: boolean | Prisma.IncidentEvidenceAnalysisDefaultArgs<ExtArgs>
   remediationPlans?: boolean | Prisma.IncidentRootCauseAnalysis$remediationPlansArgs<ExtArgs>
@@ -1242,6 +1279,7 @@ export type $IncidentRootCauseAnalysisPayload<ExtArgs extends runtime.Types.Exte
     leaseExpiresAt: Date | null
     reservations: number
     attempts: number
+    automatic: boolean
     result: runtime.JsonValue | null
     usage: runtime.JsonValue | null
     failureCode: string | null
@@ -1688,6 +1726,7 @@ export interface IncidentRootCauseAnalysisFieldRefs {
   readonly leaseExpiresAt: Prisma.FieldRef<"IncidentRootCauseAnalysis", 'DateTime'>
   readonly reservations: Prisma.FieldRef<"IncidentRootCauseAnalysis", 'Int'>
   readonly attempts: Prisma.FieldRef<"IncidentRootCauseAnalysis", 'Int'>
+  readonly automatic: Prisma.FieldRef<"IncidentRootCauseAnalysis", 'Boolean'>
   readonly result: Prisma.FieldRef<"IncidentRootCauseAnalysis", 'Json'>
   readonly usage: Prisma.FieldRef<"IncidentRootCauseAnalysis", 'Json'>
   readonly failureCode: Prisma.FieldRef<"IncidentRootCauseAnalysis", 'String'>

@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { type Page, useApi } from './api'
 import { Badge, Empty, Pages, Result, time } from './shared'
 import { Button } from './components/ui/button'
+import { useSession } from './Session'
+import { RequestExecution } from './Review'
 
 interface RecordBase {
   id: string
@@ -22,6 +24,7 @@ interface Plan extends RecordBase {
     priority: number
     support: string
     expiresAt: string | null
+    expired: boolean
   }[]
 }
 interface Execution extends RecordBase {
@@ -44,7 +47,8 @@ interface Audit extends RecordBase {
   recovery?: string | null
 }
 
-function PlanDetails({ item }: { item: Plan }) {
+function PlanDetails({ item, stale }: { item: Plan; stale: boolean }) {
+  const { user, mutationsEnabled } = useSession()
   return (
     <>
       <dl className="record-grid">
@@ -91,6 +95,10 @@ function PlanDetails({ item }: { item: Plan }) {
           </table>
         </div>
       )}
+      {mutationsEnabled && user?.role === 'operator' && !item.limitations.length &&
+        item.recommendations.filter(r => r.kind === 'CONDITIONAL_CORRECTION' && r.expiresAt && r.expired === false &&
+          ['PROPOSE_DISABLE_SIMULATED_ERROR', 'PROPOSE_DISABLE_SIMULATED_LATENCY'].includes(r.actionType)
+        ).map(r => <RequestExecution key={r.actionType} action={r.actionType} planId={item.id} stale={stale} />)}
       {item.limitations.length > 0 && (
         <div>
           <h3>Limitations</h3>
@@ -106,6 +114,7 @@ function PlanDetails({ item }: { item: Plan }) {
 }
 
 function ExecutionDetails({ item }: { item: Execution }) {
+  const { user } = useSession()
   return (
     <>
       <div className="flex gap-3 items-center flex-wrap">
@@ -142,6 +151,9 @@ function ExecutionDetails({ item }: { item: Execution }) {
           <dd>{item.recovery ?? 'No observation'}</dd>
         </div>
       </dl>
+      {user && <Link className="action-link w-fit" to={'/executions/' + item.id}>
+        Review execution
+      </Link>}
       <Link className="action-link w-fit" to={'/audit?executionId=' + item.id}>
         View execution audit
       </Link>
@@ -204,7 +216,7 @@ export function History({ view, incidentId }: { view: View; incidentId?: string 
                   </h2>
                 )}
                 {'recommendations' in item ? (
-                  <PlanDetails item={item} />
+                  <PlanDetails item={item} stale={query.isError || query.isFetching} />
                 ) : 'planId' in item ? (
                   <ExecutionDetails item={item} />
                 ) : (

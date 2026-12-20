@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, LoaderCircle } from 'lucide-react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { Button } from './components/ui/button'
-import type { Page } from './api'
+import { requestError, type Page } from './api'
 
 export function time(date: string | null) {
   return date ? (
@@ -45,7 +45,6 @@ export function Result<T>({
   query: UseQueryResult<T>
   children: (data: T) => ReactNode
 }) {
-  const status = query.error?.message
   if (query.isPending)
     return (
       <div role="status" className="placeholder">
@@ -60,11 +59,7 @@ export function Result<T>({
           <AlertTriangle size={18} />
           {query.data
             ? 'Refresh failed. Showing cached data.'
-            : status === '404'
-              ? 'Record not found.'
-              : ['401', '403'].includes(status ?? '')
-                ? 'Access denied. Check local dashboard configuration.'
-                : 'Could not load records.'}
+            : requestError(query.error, 'Could not load records.')}
           <Button
             variant="outline"
             size="sm"

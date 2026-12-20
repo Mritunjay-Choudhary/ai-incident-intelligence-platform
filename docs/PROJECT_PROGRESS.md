@@ -2,16 +2,149 @@
 
 ## Current verification status
 
-Milestone 21.1–21.3 adds the [local read-only dashboard](../README.md#read-only-incident-dashboard) and its [GET API](ARCHITECTURE.md#dashboard-api). The overview, incident search, eight incident sections, remediation center, executions and audit history use the existing PostgreSQL schema. The UI has no approval, rejection or execution controls and makes no provider requests.
+### Milestone 22.1 — automated incident intelligence
+
+The worker finalizes context collection, analyzes persisted evidence, optionally runs validated RCA and generates a recommendation. PostgreSQL stores downstream stages and their handoffs. BullMQ continues to deliver collection jobs. Automatic RCA defaults to disabled and historical incidents remain outside the automated pipeline. The Evidence view reports recorded progress, including a partial collection, quota deferral and uncertain provider outcome. [Architecture](ARCHITECTURE.md#automated-incident-intelligence)
+
+The additive migration `20261221120000_add_incident_pipeline` adds eligibility and finalization fields, a stage queue and a daily automatic RCA budget. Run migration commands only after confirming the target database. Remote migration and the final live Gemini evaluation remain deferred.
+
+Verification passed with 220 backend tests, 42 frontend tests and five configuration tests. The headless Chrome fixture suite, TypeScript, the production build, Prisma validation, both Compose profiles and the Prometheus and Alertmanager checks also passed. The backend applied the migrations to disposable PostgreSQL and substituted provider responses. Live Alertmanager delivery remains unverified.
+
+#### Local acceptance
+
+Use Node 24 or later. From the repository root, run the offline suite with placeholder database URLs. The automatic RCA tests substitute provider responses.
+
+```powershell
+$env:DATABASE_URL = 'postgresql://postgres@127.0.0.1:1/pipeline_test'
+$env:DIRECT_URL = $env:DATABASE_URL
+$env:M20_TEST_DATABASE_URL = ''
+npm --prefix apps/incident-ingestion test
+node --test --test-isolation=none scripts/configure-dashboard.test.mjs
+npm --prefix apps/dashboard test
+npm --prefix apps/dashboard run typecheck
+npm --prefix apps/dashboard run build
+Push-Location apps/incident-ingestion
+npx prisma validate
+node --test --test-isolation=none test/pipeline.test.js test/automaticRca.test.js
+Pop-Location
+docker compose config --quiet
+docker compose --profile dashboard config --quiet
+git diff --check
+```
+
+With the Compose monitoring images cached locally, validate the Alertmanager route and Prometheus alert timing in containers without network access. The rule suite verifies firing thresholds, excluded 5xx series and the scrape alert's return to normal.
+
+```powershell
+$prometheusMount = "type=bind,source=$PWD/monitoring/prometheus,target=/config,readonly"
+$alertmanagerMount = "type=bind,source=$PWD/monitoring/alertmanager,target=/config,readonly"
+docker run --pull=never --rm --network none --mount $prometheusMount --entrypoint /bin/promtool prom/prometheus:latest check config /config/prometheus.yml
+docker run --pull=never --rm --network none --mount $prometheusMount --entrypoint /bin/promtool prom/prometheus:latest test rules /config/alert-rules.test.yml
+docker run --pull=never --rm --network none --mount $alertmanagerMount --entrypoint /bin/amtool prom/alertmanager:latest check-config /config/alertmanager.yml
+docker run --pull=never --rm --network none --mount $alertmanagerMount --entrypoint /bin/amtool prom/alertmanager:latest config routes test --config.file=/config/alertmanager.yml --verify.receivers=incident-ingestion service=payment-service alertname=PaymentServiceDown
+```
+
+For a delivery smoke test, use an isolated Compose project with disposable Redis and PostgreSQL. Confirm ingestion and the worker both target that database, apply the migration there with `npm --prefix apps/incident-ingestion run prisma:migrate:deploy`, and leave `AUTO_RCA_ENABLED` and remediation execution off. With Alertmanager and ingestion running, send a fresh synthetic group to the isolated Alertmanager port. Adjust `$alertmanagerPort` to match that project's published port.
+
+```powershell
+$alertmanagerPort = 9093
+$url = "http://127.0.0.1:$alertmanagerPort/api/v2/alerts"
+$alertName = "Milestone221Smoke-" + [guid]::NewGuid().ToString('N')
+$alert = @{
+  labels = @{ alertname = $alertName; service = 'payment-service'; severity = 'warning' }
+  annotations = @{ summary = $alertName }
+  startsAt = [DateTimeOffset]::UtcNow.AddSeconds(-30).ToString('o')
+  endsAt = [DateTimeOffset]::UtcNow.AddMinutes(5).ToString('o')
+}
+1..2 | ForEach-Object {
+  Invoke-RestMethod -Method Post -Uri $url -ContentType 'application/json' -Body (ConvertTo-Json -InputObject @($alert) -Depth 5)
+}
+```
+
+Wait for the group to appear in the dashboard. Expect one incident and one collection, a final context outcome, completed evidence analysis and a skipped RCA. To send the resolved notification, update the same alert's `endsAt` and wait for the next group interval.
+
+```powershell
+$alert.endsAt = [DateTimeOffset]::UtcNow.ToString('o')
+Invoke-RestMethod -Method Post -Uri $url -ContentType 'application/json' -Body (ConvertTo-Json -InputObject @($alert) -Depth 5)
+```
+
+The same incident should resolve and retain one initial collection. The direct duplicate-delivery tests exercise ingestion independently of Alertmanager's group deduplication.
+
+### Milestone 21.6 — live dashboard acceptance
+
+The isolated Compose project `m216accept` runs a private PostgreSQL 17 database, payment simulator, Jaeger, Prometheus, ingestion and the built dashboard. The run verified the database address and empty schema before applying the nine existing migrations to `m216_dashboard`. The audit volume is `m216accept_audit`. No new migration, Neon operation or LLM call was needed.
+
+Provisioning used the existing dashboard helpers and three distinct test identities. Chrome used the loopback proxy, with a matching port inside and outside the dashboard container. Ingestion received the account verifiers and scoped simulator credential. The proxy received only the dashboard bearer.
+
+| Security check | Observed result |
+| --- | --- |
+| Anonymous dashboard access | All 18 data routes and the anonymous request POST returned 401. Direct ingestion calls with a missing or wrong bearer returned 403. |
+| Sessions | Chrome verified cookie scope, Secure, HttpOnly, Strict same-site and 30-minute lifetime. Logout removed the cookie and replay failed. Advancing Chrome's clock displayed sign-in. A separate router on the test database rejected a retained cookie after advancing only its injected session clock past 30 minutes. |
+| Roles and request integrity | Viewer writes, operator approval, missing or incorrect CSRF and self-approval after a simulated role change were denied. A supplied operator field returned 400. The separate role-change check used the real request and the same database with a temporary in-memory account configuration. |
+| Revision and rejection | Re-enabling the same fault changed its revision. The old request and a modified digest each returned 409. The [original request](screenshots/milestone-21-6/rejection-request.png) stayed pending until [reviewer rejection](screenshots/milestone-21-6/rejection-rejection.png). The audit recorded `responder` then `reviewer`, with zero dispatches. |
+| Disabled execution | After independent approval the operator saw no Execute control. A direct browser submission returned 403 `EXECUTION_DISABLED` and the record remained approved. |
+| Expired approval | A disposable database copy named `m216_expiry` retained the approved row before dispatch. After its real deadline, an authenticated API test against the copy recorded `APPROVED → EXPIRED` with zero external calls. The copy used a controller that fails on any external operation. |
+| Missing traffic | After the error disable, traffic stopped for a full observation window. Reconciliation with dispatch disabled returned [INSUFFICIENT_TRAFFIC](screenshots/milestone-21-6/error-insufficient.png) with zero requests, preserving APPLIED. |
+
+The acceptance fixture pairs a real payment-route Prometheus range with a complete payment trace collected from Jaeger. The incident, alert and locally validated RCA are test records. The log slot is empty by construction. This checks the dashboard and execution path independently of Alertmanager, Loki and model generation.
+
+#### HTTP error fault
+
+The first post-revision window still included injected errors in the baseline. It produced investigation only. After restoring a healthy baseline and raising the error fault again, Prometheus recorded the increase and Jaeger reported HTTP 500 on `POST /api/payments`. The fresh plan had no limitations.
+
+- Execution `60f7d7fc22de64e20260f9d62b57ca27259582c7dbd719d88ab6bc9f00da769a` was approved at 19:16:41 UTC and applied at 19:17:01 UTC on December 20, 2026.
+- Prometheus observed **1.527 HTTP 5xx/s before execution and 0/s after recovery**, with an estimated 91.64 payment requests in each 60-second window. Recovery was verified after traffic resumed, with dispatch disabled. The policy threshold is 0.1 errors/s.
+- The simulator receipt matched the execution and changed revision `65e95ab9-6c36-437b-a0cc-1fc6c74fd035` to `c6aa2514-49a5-470c-8a9f-9535678133b6`. The simulator logged one corrective POST. Reload sent no additional execution. An intentional duplicate returned 409 `STALE_REVIEW`.
+- [Request](screenshots/milestone-21-6/error-request.png) · [Independent review](screenshots/milestone-21-6/error-review.png) · [Approval](screenshots/milestone-21-6/error-approval.png) · [Confirmation](screenshots/milestone-21-6/error-confirmation.png) · [Outcome](screenshots/milestone-21-6/error-outcome.png) · [Recovery](screenshots/milestone-21-6/error-recovery.png) · [Audit](screenshots/milestone-21-6/error-audit.png)
+
+#### Latency fault and lost acknowledgement
+
+The simulator injected 1,800 ms of latency. A Jaeger payment span took 1,802 ms. The operator requested the disable from a fresh plan without limitations. For this scenario the acceptance harness discarded the successful simulator response at the transport boundary. It kept the application state machine, safety checks, actual simulator write and reconciliation reads intact.
+
+- Execution `9fbec7c9ff3c4cba041a869a1ea9b8b6606bc3cf8ccf964881696bd5d45ea05f` was approved at 19:22:19 UTC and reached UNCERTAIN at 19:22:27 UTC on December 20, 2026. Chrome reload did not resubmit. The explicit duplicate returned 409 `STALE_REVIEW`.
+- The simulator recorded one corrective POST and changed revision `d8c375a7-bed8-476d-9ed3-32fb29fac166` to `427703fc-8d64-4dbd-bf65-d59e2a9c6593`. With dispatch disabled, the operator reconciled the matching simulator receipt to APPLIED. Recovery remained pending until the post-change observation window was available.
+- Prometheus P95 fell from **2.425 s to 4.75 ms**. Both 60-second windows contained an estimated 91.64 payments. The recovered value was below the one-second threshold. The histogram estimate and individual trace duration measure different quantities.
+- [Request](screenshots/milestone-21-6/latency-request.png) · [Independent review](screenshots/milestone-21-6/latency-review.png) · [Approval](screenshots/milestone-21-6/latency-approval.png) · [Confirmation](screenshots/milestone-21-6/latency-confirmation.png) · [Uncertain outcome](screenshots/milestone-21-6/latency-outcome.png) · [Receipt reconciliation](screenshots/milestone-21-6/latency-receipt.png) · [Recovery](screenshots/milestone-21-6/latency-recovery.png) · [Audit](screenshots/milestone-21-6/latency-audit.png)
+
+#### Verification and retained records
+
+Each change used a separate human decision on the displayed digest, an authenticated `reviewer` approval and explicit `responder` confirmation in Chrome. Execution policy 1.0.0 and simulator instance `bcae8131-458e-4480-a3a8-6bee85e7c924` were common to both. The harness also restricted outbound writes to one per authorized execution ID and revision. It counted attempts before that restriction. Two attempts matched two successful simulator POSTs. Neither approval dispatched a change by itself.
+
+The main database contains two APPLIED executions, one REJECTED execution and 14 audit events. The authenticated event actors, approval digests, original revisions, new revisions, matching receipt IDs and full recovery windows were checked against PostgreSQL and the simulator. The raw audit stays on the private Docker volume. A local PostgreSQL archive of the main database was also saved outside version control. The expiry branch is separate from the live outcomes.
+
+Final checks passed on Node 24 with 203 backend tests, 40 frontend and proxy tests, and five provisioning and configuration tests. TypeScript, production build, fixture browser suite, live Chrome flows, Compose validation with and without the dashboard profile, isolated Compose validation and whitespace checks passed. No application defect required a patch. The private proxy used matching loopback and container ports to satisfy its host check.
+
+At shutdown both faults were off, injected delay was zero, the dispatch permit was cleared and the dashboard reported execution disabled. Traffic generation ended and the isolated project was stopped with the audit volume retained. The existing dashboard stack and historical Neon records were left alone.
+
+### Milestone 21.4–21.5
+
+[Authenticated dashboard management](../README.md#authenticated-dashboard-management) is implemented with viewer, operator and approver accounts. Sessions, login throttling, CSRF protection and authorization run in ingestion behind the existing server token. The review screen binds the displayed version and digest to the Milestone 20 service. Execution requires separate confirmation. Both write switches default to off. No new schema or migration is required.
+
+| Isolated check | Result |
+| --- | --- |
+| Backend on Node 24 | 203 tests passed. Coverage includes session rotation and expiry, login limits, role boundaries, spoofing, self-approval, replay, stale review, blocked dispatch and reconciliation against disposable PGlite with simulated external services. |
+| Client and proxy | 40 tests passed. TypeScript and production build passed. Five setup checks passed, including Compose propagation and account provisioning. Compose configuration passed with and without the dashboard profile. |
+| Chrome | The built client, Vite preview, Express and PGlite exercised legacy reads, viewer access, cross-tab logout, request, exact report citation, independent approval, confirmation, interrupted acknowledgement, reload and reconciliation. The mock recorded one dispatch. The review and audit fit a 375-pixel viewport. |
+
+Milestone 21.6 above tracks the separate live acceptance run.
+
+### Milestone 21.1–21.3
+
+The [local read-only dashboard](../README.md#read-only-incident-dashboard) and its [GET API](ARCHITECTURE.md#dashboard-api) introduced the overview, incident search, eight incident sections, remediation center, executions and audit history using the existing PostgreSQL schema.
 
 | Milestone 21 check | Result |
 | --- | --- |
 | Node 24 backend | 197 tests passed, including the previous 185. New HTTP and database tests use disposable fixtures, including PGlite with the existing migrations. |
-| React client | 11 tests passed, including historical versions, undefined measurements, stale citations, polling and failed refreshes. TypeScript and production build passed. |
+| React client and proxy | 20 tests passed, including historical versions, undefined measurements, stale citations, polling, configuration failures and search retries. TypeScript and production build passed. |
 | Local integration | The ingestion entry point served health, readiness, overview and listing against isolated PostgreSQL. Chrome exercised the built client through the proxy and Express with seeded PGlite at 390, 768 and 1440 pixels. Checks included citation expansion, empty traces and a two-span trace. |
 | Compose | Configuration validated with and without the dashboard profile. The dashboard image built and a network-disabled smoke test verified SPA routing and denied unconfigured API access as the non-root user. |
 
-Screenshots from isolated fixtures show the [desktop overview](screenshots/dashboard-overview.png), [dark mode](screenshots/dashboard-dark.png), [phone layout](screenshots/dashboard-mobile.png) and [trace waterfall](screenshots/dashboard-traces.png). These checks did not use live Neon, start the full monitoring stack or perform remote migrations. Final live Gemini evaluation remains deferred.
+Screenshots from isolated fixtures show the [desktop overview](screenshots/dashboard-overview.png), [dark mode](screenshots/dashboard-dark.png), [phone layout](screenshots/dashboard-mobile.png) and [trace waterfall](screenshots/dashboard-traces.png).
+
+### Live Compose integration
+
+The dashboard originally returned HTTP 503 when the token existed only in the dashboard app's environment file. Both containers had empty settings. The root [setup command](../scripts/configure-dashboard.mjs) configures the shared Compose value. Four setup tests cover generation, import, preservation and Compose propagation using temporary fixtures.
+
+After recreating the two services, read-only Neon verification confirmed the expected model columns. Chrome rendered every page and incident tab, a citation, paginated search and an empty search. The execution and audit tables were empty, so live verification covered their empty states. Populated history remains covered by isolated tests. No remote migrations or provider requests were performed. Final live Gemini evaluation remains deferred.
 
 ## Milestone 20 background
 
@@ -484,10 +617,10 @@ Expect one stored row for the raced input hash, execution prohibited, and matchi
 
 ## Open issues
 
-- **Webhook delivery and setup.** The checked-in Alertmanager receiver has no webhook target. Compose requires an app-local simulator `.env`, and the simulator has no tracked example. The root example is empty. A tracked setup path and a local firing-to-resolved smoke test are pending.
+- **Webhook delivery.** The checked-in receiver routes firing and resolved notifications to ingestion. Offline route and rule validation passed. The Milestone 22.1 disposable firing-to-resolved smoke test remains available for live verification.
 - **Exposure.** The webhook accepts requests without application-level authentication and Compose publishes the ingestion and observability ports. The development topology also supplies fallback Grafana admin credentials, disables Loki authentication, and grants Alloy Docker socket access. Deployment isolation, authentication, and the treatment of original `AlertEvent` payloads need review before use with sensitive data.
 - **Incident identity and reruns.** A group key reuses its incident across firings and retains its one-time collection marker. Duplicate webhook entries append duplicate events. The schema supports later collection IDs, but no production trigger creates a rerun or collects on resolution. Acknowledgement and closure remain enum values without API workflows.
-- **Dispatch recovery and retention.** Outbox polling has no terminal failure state or per-record retry schedule. Compose specifies no dedicated Redis volume. If Redis loses accepted jobs after Outbox rows are marked `DISPATCHED`, there is no reconciliation path. Retained jobs and database evidence have no application cleanup policy. Live Outbox dispatch concurrency and recovery after Redis job loss remain pending.
+- **Dispatch recovery and retention.** Outbox polling has no per-record retry schedule. The worker reconciles unfinished eligible collections against BullMQ. Compose specifies no dedicated Redis volume, and retained jobs and database evidence have no application cleanup policy.
 - **Evidence timing.** The reservation fixes the cutoff at first capture for active incidents. Telemetry that arrives late can be absent from a source already recorded as successful or empty, and a duplicate delivery skips those sources. The Jaeger UI endpoint is validated against the pinned image and should be rechecked on upgrade.
 - **Shared worker lifecycle.** The dispatcher poll adds an abort listener per wait and leaves it registered when the timer finishes normally. The worker calls `prisma.$disconnect()` on shutdown while the API also explicitly ends the shared `pg` pool through `disconnectDatabase()`.
 
@@ -527,7 +660,7 @@ $jaegerResult = Invoke-RestMethod "http://localhost:16686/api/traces?service=pay
 @($jaegerResult.data).Count
 ```
 
-Use the following commands only when the ingestion API and worker point to the same disposable local PostgreSQL database and the worker uses disposable Redis. The checked-in Alertmanager receiver has no webhook target, so this sends a synthetic v4 notification to the local ingestion API twice.
+Use the following commands only when the ingestion API and worker point to the same disposable local PostgreSQL database and the worker uses disposable Redis. This direct v4 test sends the identical notification to the local ingestion API twice.
 
 ```powershell
 $labels = @{ alertname = 'Milestone16Smoke'; service = 'payment-service'; severity = 'warning' }

@@ -12,10 +12,17 @@ const knownNoEffect = new Set(["FAULT_REVISION_CONFLICT", "DISPATCH_DEADLINE_EXP
 export function remediationExecutions(prisma, controller, clock = Date.now) {
   const table = prisma.incidentRemediationExecution;
 
-  async function load(id, tx = prisma) {
+  async function load(id, tx = prisma, review) {
     if (typeof id !== "string" || !executionIdPattern.test(id)) throw new RemediationError("INVALID_EXECUTION_ID");
     const row = await tx.incidentRemediationExecution.findUnique({ where: { id } });
     if (!row) throw new RemediationError("EXECUTION_UNAVAILABLE");
+    // Check the browser's reviewed revision on the same row used by the
+    // transition. A separate status read could race approval or revocation.
+    if (review) {
+      requireBinding(row, controller.profile);
+      if (review.approvalDigest !== row.approvalDigest) throw new RemediationError("APPROVAL_DIGEST_MISMATCH");
+      if (review.version !== undefined && review.version !== row.version) throw new RemediationError("STALE_REVIEW");
+    }
     return row;
   }
 
@@ -89,11 +96,10 @@ export function remediationExecutions(prisma, controller, clock = Date.now) {
     });
   }
 
-  async function approve(id, reviewedDigest, operator) {
+  async function approve(id, reviewedDigest, operator, version) {
     requireOperator(operator);
-    const row = await load(id);
-    requireBinding(row, controller.profile);
-    if (reviewedDigest !== row.approvalDigest) throw new RemediationError("APPROVAL_DIGEST_MISMATCH");
+    const row = await load(id, prisma, { approvalDigest: reviewedDigest, version });
+    if (operator.toLowerCase() === row.requestedBy.toLowerCase()) throw new RemediationError("SELF_APPROVAL");
     if (row.state !== "REQUESTED") return row;
     const fault = expired(row, clock()) ? null : await controller.readFault(row.action);
     return prisma.$transaction(async (tx) => {
@@ -101,6 +107,7 @@ export function remediationExecutions(prisma, controller, clock = Date.now) {
       if (current.state !== "REQUESTED") return current;
       if (expired(current, clock())) return move(tx, current, "EXPIRED", operator, clock());
       const candidate = await currentCandidate(tx, current.planId, current.action, clock());
+      if (candidate.plan.inputHash !== current.planInputHash) throw new RemediationError("PLAN_IDENTITY_CHANGED");
       const now = clock();
       if (expired(current, now)) return move(tx, current, "EXPIRED", operator, now);
       validateFault(current, candidate, fault, now);
@@ -115,10 +122,10 @@ export function remediationExecutions(prisma, controller, clock = Date.now) {
     });
   }
 
-  async function reject(id, operator) {
+  async function reject(id, operator, review) {
     requireOperator(operator);
     return prisma.$transaction(async (tx) => {
-      const row = await load(id, tx);
+      const row = await load(id, tx, review);
       if (!["REQUESTED", "APPROVED"].includes(row.state)) return row;
       const now = clock();
       return move(tx, row, expired(row, now) ? "EXPIRED" : "REJECTED", operator, now);
@@ -217,10 +224,13 @@ export function remediationExecutions(prisma, controller, clock = Date.now) {
     }, event);
   }
 
-  async function execute(id, operator) {
+  async function execute(id, operator, review) {
     requireOperator(operator);
-    const approved = await load(id);
+    const approved = await load(id, prisma, review);
     if (approved.state !== "APPROVED") return approved;
+    if (approved.approvedBy.toLowerCase() === approved.requestedBy.toLowerCase()) {
+      throw new RemediationError("SELF_APPROVAL");
+    }
     if (!controller.enabled) throw new RemediationError("EXECUTION_DISABLED");
     requireBinding(approved, controller.profile);
     if (expired(approved, clock())) {
@@ -246,9 +256,9 @@ export function remediationExecutions(prisma, controller, clock = Date.now) {
     return observeAfter(row, operator, receipt);
   }
 
-  async function reconcile(id, operator) {
+  async function reconcile(id, operator, review) {
     requireOperator(operator);
-    const row = await load(id);
+    const row = await load(id, prisma, review);
     if (!["EXECUTING", "UNCERTAIN", "APPLIED"].includes(row.state)) return row;
     if (row.state === "EXECUTING" && clock() < row.dispatchDeadline.getTime() + policy.maximumClockSkewMs) {
       throw new RemediationError("DISPATCH_STILL_ACTIVE");

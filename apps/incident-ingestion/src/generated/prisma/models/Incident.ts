@@ -35,6 +35,7 @@ export type IncidentMinAggregateOutputType = {
   updatedAt: Date | null
   resolvedAt: Date | null
   initialContextCollectionId: string | null
+  pipelineEligible: boolean | null
 }
 
 export type IncidentMaxAggregateOutputType = {
@@ -48,6 +49,7 @@ export type IncidentMaxAggregateOutputType = {
   updatedAt: Date | null
   resolvedAt: Date | null
   initialContextCollectionId: string | null
+  pipelineEligible: boolean | null
 }
 
 export type IncidentCountAggregateOutputType = {
@@ -61,6 +63,7 @@ export type IncidentCountAggregateOutputType = {
   updatedAt: number
   resolvedAt: number
   initialContextCollectionId: number
+  pipelineEligible: number
   _all: number
 }
 
@@ -76,6 +79,7 @@ export type IncidentMinAggregateInputType = {
   updatedAt?: true
   resolvedAt?: true
   initialContextCollectionId?: true
+  pipelineEligible?: true
 }
 
 export type IncidentMaxAggregateInputType = {
@@ -89,6 +93,7 @@ export type IncidentMaxAggregateInputType = {
   updatedAt?: true
   resolvedAt?: true
   initialContextCollectionId?: true
+  pipelineEligible?: true
 }
 
 export type IncidentCountAggregateInputType = {
@@ -102,6 +107,7 @@ export type IncidentCountAggregateInputType = {
   updatedAt?: true
   resolvedAt?: true
   initialContextCollectionId?: true
+  pipelineEligible?: true
   _all?: true
 }
 
@@ -188,6 +194,7 @@ export type IncidentGroupByOutputType = {
   updatedAt: Date
   resolvedAt: Date | null
   initialContextCollectionId: string | null
+  pipelineEligible: boolean
   _count: IncidentCountAggregateOutputType | null
   _min: IncidentMinAggregateOutputType | null
   _max: IncidentMaxAggregateOutputType | null
@@ -222,9 +229,11 @@ export type IncidentWhereInput = {
   updatedAt?: Prisma.DateTimeFilter<"Incident"> | Date | string
   resolvedAt?: Prisma.DateTimeNullableFilter<"Incident"> | Date | string | null
   initialContextCollectionId?: Prisma.UuidNullableFilter<"Incident"> | string | null
+  pipelineEligible?: Prisma.BoolFilter<"Incident"> | boolean
   alerts?: Prisma.IncidentAlertListRelationFilter
   outbox?: Prisma.OutboxListRelationFilter
   contexts?: Prisma.IncidentContextListRelationFilter
+  pipelineStages?: Prisma.IncidentPipelineStageListRelationFilter
 }
 
 export type IncidentOrderByWithRelationInput = {
@@ -238,9 +247,11 @@ export type IncidentOrderByWithRelationInput = {
   updatedAt?: Prisma.SortOrder
   resolvedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   initialContextCollectionId?: Prisma.SortOrderInput | Prisma.SortOrder
+  pipelineEligible?: Prisma.SortOrder
   alerts?: Prisma.IncidentAlertOrderByRelationAggregateInput
   outbox?: Prisma.OutboxOrderByRelationAggregateInput
   contexts?: Prisma.IncidentContextOrderByRelationAggregateInput
+  pipelineStages?: Prisma.IncidentPipelineStageOrderByRelationAggregateInput
 }
 
 export type IncidentWhereUniqueInput = Prisma.AtLeast<{
@@ -257,9 +268,11 @@ export type IncidentWhereUniqueInput = Prisma.AtLeast<{
   startedAt?: Prisma.DateTimeFilter<"Incident"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Incident"> | Date | string
   resolvedAt?: Prisma.DateTimeNullableFilter<"Incident"> | Date | string | null
+  pipelineEligible?: Prisma.BoolFilter<"Incident"> | boolean
   alerts?: Prisma.IncidentAlertListRelationFilter
   outbox?: Prisma.OutboxListRelationFilter
   contexts?: Prisma.IncidentContextListRelationFilter
+  pipelineStages?: Prisma.IncidentPipelineStageListRelationFilter
 }, "id" | "groupKey" | "initialContextCollectionId">
 
 export type IncidentOrderByWithAggregationInput = {
@@ -273,6 +286,7 @@ export type IncidentOrderByWithAggregationInput = {
   updatedAt?: Prisma.SortOrder
   resolvedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   initialContextCollectionId?: Prisma.SortOrderInput | Prisma.SortOrder
+  pipelineEligible?: Prisma.SortOrder
   _count?: Prisma.IncidentCountOrderByAggregateInput
   _max?: Prisma.IncidentMaxOrderByAggregateInput
   _min?: Prisma.IncidentMinOrderByAggregateInput
@@ -292,6 +306,7 @@ export type IncidentScalarWhereWithAggregatesInput = {
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Incident"> | Date | string
   resolvedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Incident"> | Date | string | null
   initialContextCollectionId?: Prisma.UuidNullableWithAggregatesFilter<"Incident"> | string | null
+  pipelineEligible?: Prisma.BoolWithAggregatesFilter<"Incident"> | boolean
 }
 
 export type IncidentCreateInput = {
@@ -305,9 +320,11 @@ export type IncidentCreateInput = {
   updatedAt?: Date | string
   resolvedAt?: Date | string | null
   initialContextCollectionId?: string | null
+  pipelineEligible?: boolean
   alerts?: Prisma.IncidentAlertCreateNestedManyWithoutIncidentInput
   outbox?: Prisma.OutboxCreateNestedManyWithoutIncidentInput
   contexts?: Prisma.IncidentContextCreateNestedManyWithoutIncidentInput
+  pipelineStages?: Prisma.IncidentPipelineStageCreateNestedManyWithoutIncidentInput
 }
 
 export type IncidentUncheckedCreateInput = {
@@ -321,9 +338,11 @@ export type IncidentUncheckedCreateInput = {
   updatedAt?: Date | string
   resolvedAt?: Date | string | null
   initialContextCollectionId?: string | null
+  pipelineEligible?: boolean
   alerts?: Prisma.IncidentAlertUncheckedCreateNestedManyWithoutIncidentInput
   outbox?: Prisma.OutboxUncheckedCreateNestedManyWithoutIncidentInput
   contexts?: Prisma.IncidentContextUncheckedCreateNestedManyWithoutIncidentInput
+  pipelineStages?: Prisma.IncidentPipelineStageUncheckedCreateNestedManyWithoutIncidentInput
 }
 
 export type IncidentUpdateInput = {
@@ -337,9 +356,11 @@ export type IncidentUpdateInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   initialContextCollectionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pipelineEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   alerts?: Prisma.IncidentAlertUpdateManyWithoutIncidentNestedInput
   outbox?: Prisma.OutboxUpdateManyWithoutIncidentNestedInput
   contexts?: Prisma.IncidentContextUpdateManyWithoutIncidentNestedInput
+  pipelineStages?: Prisma.IncidentPipelineStageUpdateManyWithoutIncidentNestedInput
 }
 
 export type IncidentUncheckedUpdateInput = {
@@ -353,9 +374,11 @@ export type IncidentUncheckedUpdateInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   initialContextCollectionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pipelineEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   alerts?: Prisma.IncidentAlertUncheckedUpdateManyWithoutIncidentNestedInput
   outbox?: Prisma.OutboxUncheckedUpdateManyWithoutIncidentNestedInput
   contexts?: Prisma.IncidentContextUncheckedUpdateManyWithoutIncidentNestedInput
+  pipelineStages?: Prisma.IncidentPipelineStageUncheckedUpdateManyWithoutIncidentNestedInput
 }
 
 export type IncidentCreateManyInput = {
@@ -369,6 +392,7 @@ export type IncidentCreateManyInput = {
   updatedAt?: Date | string
   resolvedAt?: Date | string | null
   initialContextCollectionId?: string | null
+  pipelineEligible?: boolean
 }
 
 export type IncidentUpdateManyMutationInput = {
@@ -382,6 +406,7 @@ export type IncidentUpdateManyMutationInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   initialContextCollectionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pipelineEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
 export type IncidentUncheckedUpdateManyInput = {
@@ -395,6 +420,7 @@ export type IncidentUncheckedUpdateManyInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   initialContextCollectionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pipelineEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
 export type IncidentCountOrderByAggregateInput = {
@@ -408,6 +434,7 @@ export type IncidentCountOrderByAggregateInput = {
   updatedAt?: Prisma.SortOrder
   resolvedAt?: Prisma.SortOrder
   initialContextCollectionId?: Prisma.SortOrder
+  pipelineEligible?: Prisma.SortOrder
 }
 
 export type IncidentMaxOrderByAggregateInput = {
@@ -421,6 +448,7 @@ export type IncidentMaxOrderByAggregateInput = {
   updatedAt?: Prisma.SortOrder
   resolvedAt?: Prisma.SortOrder
   initialContextCollectionId?: Prisma.SortOrder
+  pipelineEligible?: Prisma.SortOrder
 }
 
 export type IncidentMinOrderByAggregateInput = {
@@ -434,6 +462,7 @@ export type IncidentMinOrderByAggregateInput = {
   updatedAt?: Prisma.SortOrder
   resolvedAt?: Prisma.SortOrder
   initialContextCollectionId?: Prisma.SortOrder
+  pipelineEligible?: Prisma.SortOrder
 }
 
 export type IncidentScalarRelationFilter = {
@@ -463,6 +492,10 @@ export type DateTimeFieldUpdateOperationsInput = {
 
 export type NullableDateTimeFieldUpdateOperationsInput = {
   set?: Date | string | null
+}
+
+export type BoolFieldUpdateOperationsInput = {
+  set?: boolean
 }
 
 export type IncidentCreateNestedOneWithoutAlertsInput = {
@@ -507,6 +540,20 @@ export type IncidentUpdateOneRequiredWithoutContextsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.IncidentUpdateToOneWithWhereWithoutContextsInput, Prisma.IncidentUpdateWithoutContextsInput>, Prisma.IncidentUncheckedUpdateWithoutContextsInput>
 }
 
+export type IncidentCreateNestedOneWithoutPipelineStagesInput = {
+  create?: Prisma.XOR<Prisma.IncidentCreateWithoutPipelineStagesInput, Prisma.IncidentUncheckedCreateWithoutPipelineStagesInput>
+  connectOrCreate?: Prisma.IncidentCreateOrConnectWithoutPipelineStagesInput
+  connect?: Prisma.IncidentWhereUniqueInput
+}
+
+export type IncidentUpdateOneRequiredWithoutPipelineStagesNestedInput = {
+  create?: Prisma.XOR<Prisma.IncidentCreateWithoutPipelineStagesInput, Prisma.IncidentUncheckedCreateWithoutPipelineStagesInput>
+  connectOrCreate?: Prisma.IncidentCreateOrConnectWithoutPipelineStagesInput
+  upsert?: Prisma.IncidentUpsertWithoutPipelineStagesInput
+  connect?: Prisma.IncidentWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.IncidentUpdateToOneWithWhereWithoutPipelineStagesInput, Prisma.IncidentUpdateWithoutPipelineStagesInput>, Prisma.IncidentUncheckedUpdateWithoutPipelineStagesInput>
+}
+
 export type IncidentCreateWithoutAlertsInput = {
   id?: string
   groupKey?: string | null
@@ -518,8 +565,10 @@ export type IncidentCreateWithoutAlertsInput = {
   updatedAt?: Date | string
   resolvedAt?: Date | string | null
   initialContextCollectionId?: string | null
+  pipelineEligible?: boolean
   outbox?: Prisma.OutboxCreateNestedManyWithoutIncidentInput
   contexts?: Prisma.IncidentContextCreateNestedManyWithoutIncidentInput
+  pipelineStages?: Prisma.IncidentPipelineStageCreateNestedManyWithoutIncidentInput
 }
 
 export type IncidentUncheckedCreateWithoutAlertsInput = {
@@ -533,8 +582,10 @@ export type IncidentUncheckedCreateWithoutAlertsInput = {
   updatedAt?: Date | string
   resolvedAt?: Date | string | null
   initialContextCollectionId?: string | null
+  pipelineEligible?: boolean
   outbox?: Prisma.OutboxUncheckedCreateNestedManyWithoutIncidentInput
   contexts?: Prisma.IncidentContextUncheckedCreateNestedManyWithoutIncidentInput
+  pipelineStages?: Prisma.IncidentPipelineStageUncheckedCreateNestedManyWithoutIncidentInput
 }
 
 export type IncidentCreateOrConnectWithoutAlertsInput = {
@@ -564,8 +615,10 @@ export type IncidentUpdateWithoutAlertsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   initialContextCollectionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pipelineEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   outbox?: Prisma.OutboxUpdateManyWithoutIncidentNestedInput
   contexts?: Prisma.IncidentContextUpdateManyWithoutIncidentNestedInput
+  pipelineStages?: Prisma.IncidentPipelineStageUpdateManyWithoutIncidentNestedInput
 }
 
 export type IncidentUncheckedUpdateWithoutAlertsInput = {
@@ -579,8 +632,10 @@ export type IncidentUncheckedUpdateWithoutAlertsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   initialContextCollectionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pipelineEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   outbox?: Prisma.OutboxUncheckedUpdateManyWithoutIncidentNestedInput
   contexts?: Prisma.IncidentContextUncheckedUpdateManyWithoutIncidentNestedInput
+  pipelineStages?: Prisma.IncidentPipelineStageUncheckedUpdateManyWithoutIncidentNestedInput
 }
 
 export type IncidentCreateWithoutOutboxInput = {
@@ -594,8 +649,10 @@ export type IncidentCreateWithoutOutboxInput = {
   updatedAt?: Date | string
   resolvedAt?: Date | string | null
   initialContextCollectionId?: string | null
+  pipelineEligible?: boolean
   alerts?: Prisma.IncidentAlertCreateNestedManyWithoutIncidentInput
   contexts?: Prisma.IncidentContextCreateNestedManyWithoutIncidentInput
+  pipelineStages?: Prisma.IncidentPipelineStageCreateNestedManyWithoutIncidentInput
 }
 
 export type IncidentUncheckedCreateWithoutOutboxInput = {
@@ -609,8 +666,10 @@ export type IncidentUncheckedCreateWithoutOutboxInput = {
   updatedAt?: Date | string
   resolvedAt?: Date | string | null
   initialContextCollectionId?: string | null
+  pipelineEligible?: boolean
   alerts?: Prisma.IncidentAlertUncheckedCreateNestedManyWithoutIncidentInput
   contexts?: Prisma.IncidentContextUncheckedCreateNestedManyWithoutIncidentInput
+  pipelineStages?: Prisma.IncidentPipelineStageUncheckedCreateNestedManyWithoutIncidentInput
 }
 
 export type IncidentCreateOrConnectWithoutOutboxInput = {
@@ -640,8 +699,10 @@ export type IncidentUpdateWithoutOutboxInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   initialContextCollectionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pipelineEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   alerts?: Prisma.IncidentAlertUpdateManyWithoutIncidentNestedInput
   contexts?: Prisma.IncidentContextUpdateManyWithoutIncidentNestedInput
+  pipelineStages?: Prisma.IncidentPipelineStageUpdateManyWithoutIncidentNestedInput
 }
 
 export type IncidentUncheckedUpdateWithoutOutboxInput = {
@@ -655,8 +716,10 @@ export type IncidentUncheckedUpdateWithoutOutboxInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   initialContextCollectionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pipelineEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   alerts?: Prisma.IncidentAlertUncheckedUpdateManyWithoutIncidentNestedInput
   contexts?: Prisma.IncidentContextUncheckedUpdateManyWithoutIncidentNestedInput
+  pipelineStages?: Prisma.IncidentPipelineStageUncheckedUpdateManyWithoutIncidentNestedInput
 }
 
 export type IncidentCreateWithoutContextsInput = {
@@ -670,8 +733,10 @@ export type IncidentCreateWithoutContextsInput = {
   updatedAt?: Date | string
   resolvedAt?: Date | string | null
   initialContextCollectionId?: string | null
+  pipelineEligible?: boolean
   alerts?: Prisma.IncidentAlertCreateNestedManyWithoutIncidentInput
   outbox?: Prisma.OutboxCreateNestedManyWithoutIncidentInput
+  pipelineStages?: Prisma.IncidentPipelineStageCreateNestedManyWithoutIncidentInput
 }
 
 export type IncidentUncheckedCreateWithoutContextsInput = {
@@ -685,8 +750,10 @@ export type IncidentUncheckedCreateWithoutContextsInput = {
   updatedAt?: Date | string
   resolvedAt?: Date | string | null
   initialContextCollectionId?: string | null
+  pipelineEligible?: boolean
   alerts?: Prisma.IncidentAlertUncheckedCreateNestedManyWithoutIncidentInput
   outbox?: Prisma.OutboxUncheckedCreateNestedManyWithoutIncidentInput
+  pipelineStages?: Prisma.IncidentPipelineStageUncheckedCreateNestedManyWithoutIncidentInput
 }
 
 export type IncidentCreateOrConnectWithoutContextsInput = {
@@ -716,8 +783,10 @@ export type IncidentUpdateWithoutContextsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   initialContextCollectionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pipelineEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   alerts?: Prisma.IncidentAlertUpdateManyWithoutIncidentNestedInput
   outbox?: Prisma.OutboxUpdateManyWithoutIncidentNestedInput
+  pipelineStages?: Prisma.IncidentPipelineStageUpdateManyWithoutIncidentNestedInput
 }
 
 export type IncidentUncheckedUpdateWithoutContextsInput = {
@@ -731,8 +800,94 @@ export type IncidentUncheckedUpdateWithoutContextsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   initialContextCollectionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pipelineEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
   alerts?: Prisma.IncidentAlertUncheckedUpdateManyWithoutIncidentNestedInput
   outbox?: Prisma.OutboxUncheckedUpdateManyWithoutIncidentNestedInput
+  pipelineStages?: Prisma.IncidentPipelineStageUncheckedUpdateManyWithoutIncidentNestedInput
+}
+
+export type IncidentCreateWithoutPipelineStagesInput = {
+  id?: string
+  groupKey?: string | null
+  title: string
+  service: string
+  severity: $Enums.IncidentSeverity
+  status?: $Enums.IncidentStatus
+  startedAt?: Date | string
+  updatedAt?: Date | string
+  resolvedAt?: Date | string | null
+  initialContextCollectionId?: string | null
+  pipelineEligible?: boolean
+  alerts?: Prisma.IncidentAlertCreateNestedManyWithoutIncidentInput
+  outbox?: Prisma.OutboxCreateNestedManyWithoutIncidentInput
+  contexts?: Prisma.IncidentContextCreateNestedManyWithoutIncidentInput
+}
+
+export type IncidentUncheckedCreateWithoutPipelineStagesInput = {
+  id?: string
+  groupKey?: string | null
+  title: string
+  service: string
+  severity: $Enums.IncidentSeverity
+  status?: $Enums.IncidentStatus
+  startedAt?: Date | string
+  updatedAt?: Date | string
+  resolvedAt?: Date | string | null
+  initialContextCollectionId?: string | null
+  pipelineEligible?: boolean
+  alerts?: Prisma.IncidentAlertUncheckedCreateNestedManyWithoutIncidentInput
+  outbox?: Prisma.OutboxUncheckedCreateNestedManyWithoutIncidentInput
+  contexts?: Prisma.IncidentContextUncheckedCreateNestedManyWithoutIncidentInput
+}
+
+export type IncidentCreateOrConnectWithoutPipelineStagesInput = {
+  where: Prisma.IncidentWhereUniqueInput
+  create: Prisma.XOR<Prisma.IncidentCreateWithoutPipelineStagesInput, Prisma.IncidentUncheckedCreateWithoutPipelineStagesInput>
+}
+
+export type IncidentUpsertWithoutPipelineStagesInput = {
+  update: Prisma.XOR<Prisma.IncidentUpdateWithoutPipelineStagesInput, Prisma.IncidentUncheckedUpdateWithoutPipelineStagesInput>
+  create: Prisma.XOR<Prisma.IncidentCreateWithoutPipelineStagesInput, Prisma.IncidentUncheckedCreateWithoutPipelineStagesInput>
+  where?: Prisma.IncidentWhereInput
+}
+
+export type IncidentUpdateToOneWithWhereWithoutPipelineStagesInput = {
+  where?: Prisma.IncidentWhereInput
+  data: Prisma.XOR<Prisma.IncidentUpdateWithoutPipelineStagesInput, Prisma.IncidentUncheckedUpdateWithoutPipelineStagesInput>
+}
+
+export type IncidentUpdateWithoutPipelineStagesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  groupKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  service?: Prisma.StringFieldUpdateOperationsInput | string
+  severity?: Prisma.EnumIncidentSeverityFieldUpdateOperationsInput | $Enums.IncidentSeverity
+  status?: Prisma.EnumIncidentStatusFieldUpdateOperationsInput | $Enums.IncidentStatus
+  startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  resolvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  initialContextCollectionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pipelineEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  alerts?: Prisma.IncidentAlertUpdateManyWithoutIncidentNestedInput
+  outbox?: Prisma.OutboxUpdateManyWithoutIncidentNestedInput
+  contexts?: Prisma.IncidentContextUpdateManyWithoutIncidentNestedInput
+}
+
+export type IncidentUncheckedUpdateWithoutPipelineStagesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  groupKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  service?: Prisma.StringFieldUpdateOperationsInput | string
+  severity?: Prisma.EnumIncidentSeverityFieldUpdateOperationsInput | $Enums.IncidentSeverity
+  status?: Prisma.EnumIncidentStatusFieldUpdateOperationsInput | $Enums.IncidentStatus
+  startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  resolvedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  initialContextCollectionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  pipelineEligible?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  alerts?: Prisma.IncidentAlertUncheckedUpdateManyWithoutIncidentNestedInput
+  outbox?: Prisma.OutboxUncheckedUpdateManyWithoutIncidentNestedInput
+  contexts?: Prisma.IncidentContextUncheckedUpdateManyWithoutIncidentNestedInput
 }
 
 
@@ -744,12 +899,14 @@ export type IncidentCountOutputType = {
   alerts: number
   outbox: number
   contexts: number
+  pipelineStages: number
 }
 
 export type IncidentCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   alerts?: boolean | IncidentCountOutputTypeCountAlertsArgs
   outbox?: boolean | IncidentCountOutputTypeCountOutboxArgs
   contexts?: boolean | IncidentCountOutputTypeCountContextsArgs
+  pipelineStages?: boolean | IncidentCountOutputTypeCountPipelineStagesArgs
 }
 
 /**
@@ -783,6 +940,13 @@ export type IncidentCountOutputTypeCountContextsArgs<ExtArgs extends runtime.Typ
   where?: Prisma.IncidentContextWhereInput
 }
 
+/**
+ * IncidentCountOutputType without action
+ */
+export type IncidentCountOutputTypeCountPipelineStagesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.IncidentPipelineStageWhereInput
+}
+
 
 export type IncidentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -795,9 +959,11 @@ export type IncidentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   updatedAt?: boolean
   resolvedAt?: boolean
   initialContextCollectionId?: boolean
+  pipelineEligible?: boolean
   alerts?: boolean | Prisma.Incident$alertsArgs<ExtArgs>
   outbox?: boolean | Prisma.Incident$outboxArgs<ExtArgs>
   contexts?: boolean | Prisma.Incident$contextsArgs<ExtArgs>
+  pipelineStages?: boolean | Prisma.Incident$pipelineStagesArgs<ExtArgs>
   _count?: boolean | Prisma.IncidentCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["incident"]>
 
@@ -812,6 +978,7 @@ export type IncidentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   updatedAt?: boolean
   resolvedAt?: boolean
   initialContextCollectionId?: boolean
+  pipelineEligible?: boolean
 }, ExtArgs["result"]["incident"]>
 
 export type IncidentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -825,6 +992,7 @@ export type IncidentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   updatedAt?: boolean
   resolvedAt?: boolean
   initialContextCollectionId?: boolean
+  pipelineEligible?: boolean
 }, ExtArgs["result"]["incident"]>
 
 export type IncidentSelectScalar = {
@@ -838,13 +1006,15 @@ export type IncidentSelectScalar = {
   updatedAt?: boolean
   resolvedAt?: boolean
   initialContextCollectionId?: boolean
+  pipelineEligible?: boolean
 }
 
-export type IncidentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "groupKey" | "title" | "service" | "severity" | "status" | "startedAt" | "updatedAt" | "resolvedAt" | "initialContextCollectionId", ExtArgs["result"]["incident"]>
+export type IncidentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "groupKey" | "title" | "service" | "severity" | "status" | "startedAt" | "updatedAt" | "resolvedAt" | "initialContextCollectionId" | "pipelineEligible", ExtArgs["result"]["incident"]>
 export type IncidentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   alerts?: boolean | Prisma.Incident$alertsArgs<ExtArgs>
   outbox?: boolean | Prisma.Incident$outboxArgs<ExtArgs>
   contexts?: boolean | Prisma.Incident$contextsArgs<ExtArgs>
+  pipelineStages?: boolean | Prisma.Incident$pipelineStagesArgs<ExtArgs>
   _count?: boolean | Prisma.IncidentCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type IncidentIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -856,6 +1026,7 @@ export type $IncidentPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     alerts: Prisma.$IncidentAlertPayload<ExtArgs>[]
     outbox: Prisma.$OutboxPayload<ExtArgs>[]
     contexts: Prisma.$IncidentContextPayload<ExtArgs>[]
+    pipelineStages: Prisma.$IncidentPipelineStagePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -868,6 +1039,7 @@ export type $IncidentPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     updatedAt: Date
     resolvedAt: Date | null
     initialContextCollectionId: string | null
+    pipelineEligible: boolean
   }, ExtArgs["result"]["incident"]>
   composites: {}
 }
@@ -1265,6 +1437,7 @@ export interface Prisma__IncidentClient<T, Null = never, ExtArgs extends runtime
   alerts<T extends Prisma.Incident$alertsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Incident$alertsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IncidentAlertPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   outbox<T extends Prisma.Incident$outboxArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Incident$outboxArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OutboxPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   contexts<T extends Prisma.Incident$contextsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Incident$contextsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IncidentContextPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  pipelineStages<T extends Prisma.Incident$pipelineStagesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Incident$pipelineStagesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IncidentPipelineStagePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1304,6 +1477,7 @@ export interface IncidentFieldRefs {
   readonly updatedAt: Prisma.FieldRef<"Incident", 'DateTime'>
   readonly resolvedAt: Prisma.FieldRef<"Incident", 'DateTime'>
   readonly initialContextCollectionId: Prisma.FieldRef<"Incident", 'String'>
+  readonly pipelineEligible: Prisma.FieldRef<"Incident", 'Boolean'>
 }
     
 
@@ -1766,6 +1940,30 @@ export type Incident$contextsArgs<ExtArgs extends runtime.Types.Extensions.Inter
   take?: number
   skip?: number
   distinct?: Prisma.IncidentContextScalarFieldEnum | Prisma.IncidentContextScalarFieldEnum[]
+}
+
+/**
+ * Incident.pipelineStages
+ */
+export type Incident$pipelineStagesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the IncidentPipelineStage
+   */
+  select?: Prisma.IncidentPipelineStageSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the IncidentPipelineStage
+   */
+  omit?: Prisma.IncidentPipelineStageOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.IncidentPipelineStageInclude<ExtArgs> | null
+  where?: Prisma.IncidentPipelineStageWhereInput
+  orderBy?: Prisma.IncidentPipelineStageOrderByWithRelationInput | Prisma.IncidentPipelineStageOrderByWithRelationInput[]
+  cursor?: Prisma.IncidentPipelineStageWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.IncidentPipelineStageScalarFieldEnum | Prisma.IncidentPipelineStageScalarFieldEnum[]
 }
 
 /**

@@ -82,6 +82,16 @@ export type IncidentEvidenceAnalysis = Prisma.IncidentEvidenceAnalysisModel
  */
 export type IncidentRootCauseAnalysis = Prisma.IncidentRootCauseAnalysisModel
 /**
+ * Model RcaRequestBudget
+ *
+ */
+export type RcaRequestBudget = Prisma.RcaRequestBudgetModel
+/**
+ * Model IncidentPipelineStage
+ *
+ */
+export type IncidentPipelineStage = Prisma.IncidentPipelineStageModel
+/**
  * Model IncidentRemediationPlan
  *
  */

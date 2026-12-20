@@ -2,6 +2,9 @@ import { timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import { registerEvidence } from "./evidence.js";
 import { registerHistory } from "./history.js";
+import { registerManagement } from "./management.js";
+import { registerSessions } from "./session.js";
+import { simulatorControl } from "../remediation/simulatorControl.js";
 import { dashboardError, invalid, isUuid, missing, page, paged, query, safeText, uuid } from "./shared.js";
 
 const incidentFields = {
@@ -26,7 +29,9 @@ function authorize(token) {
     if (!expected || expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
       return res.status(403).json({ error: "Dashboard access denied" });
     }
-    if (req.method !== "GET") return res.set("Allow", "GET").status(405).json({ error: "Read only" });
+    // Only the Node proxy should be talking to ingestion. It strips browser
+    // origin headers and sets its own Authorization header.
+    if (req.get("origin") || req.get("sec-fetch-site")) return res.status(403).json({ error: "Dashboard access denied" });
     if (req.originalUrl.length > 2048) invalid();
     next();
   };
@@ -88,9 +93,22 @@ function filters(req) {
   return { where, orderBy: [{ [sort]: direction }, { id: order }] };
 }
 
-export function dashboardRouter(prisma, { token = process.env.DASHBOARD_TOKEN, clock = Date.now } = {}) {
-  const router = Router();
+export function dashboardRouter(prisma, {
+  token = process.env.DASHBOARD_TOKEN, clock = Date.now, sessionClock = Date.now,
+  users = process.env.DASHBOARD_USERS ?? "",
+  mutationsEnabled = process.env.DASHBOARD_MUTATIONS_ENABLED === "true", controller,
+} = {}) {
+  const router = Router({ strict: true, caseSensitive: true });
   router.use(authorize(token));
+  try {
+    controller ??= mutationsEnabled ? simulatorControl() : { enabled: false };
+  } catch {
+    router.use((_req, res) => res.status(503).json({ code: "DASHBOARD_AUTH_MISCONFIGURED" }));
+    router.use(dashboardError);
+    return router;
+  }
+  registerSessions(router, { users, mutationsEnabled, controller, sessionClock });
+  registerManagement(router, prisma, { controller, clock });
   for (const name of ["incidentId", "collectionId", "analysisId", "reportId"]) {
     router.param(name, (_req, _res, next, value) => { uuid(value); next(); });
   }
@@ -138,7 +156,7 @@ export function dashboardRouter(prisma, { token = process.env.DASHBOARD_TOKEN, c
     res.json(paged(rows, count, paging));
   });
   registerEvidence(router, prisma);
-  registerHistory(router, prisma);
+  registerHistory(router, prisma, clock);
   router.use(missing);
   router.use(dashboardError);
   return router;

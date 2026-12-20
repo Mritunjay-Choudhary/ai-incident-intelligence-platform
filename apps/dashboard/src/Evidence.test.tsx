@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Evidence } from './Evidence'
@@ -73,6 +73,7 @@ it('distinguishes unavailable API and failed collection', async () => {
 it('loads historical versions and resolves citations only when opened', async () => {
   const records = ['new','old'].map(id => ({id,createdAt:id,state:'COMPLETED',promptVersion:'v1'}))
   const get = show('analysis',path => {
+    if (path.endsWith('/pipeline')) return {context:{state:'RECORDED',outcome:'PARTIAL'}, stages:{}}
     if (path.includes('/analyses?')) return page([])
     if (path.includes('/reports?')) return page(records)
     if (path.endsWith('/citations/E1')) return {status:'STALE',observations:[]}
@@ -85,6 +86,9 @@ it('loads historical versions and resolves citations only when opened', async ()
     }}
   })
   await screen.findByText('Recent report')
+  const pipeline = within(screen.getByRole('region',{name:'Incident intelligence pipeline'}))
+  expect(pipeline.getByText('Snapshot recorded')).toBeVisible()
+  expect(pipeline.getAllByText('Not scheduled')).toHaveLength(3)
   fireEvent.change(screen.getByRole('combobox'),{target:{value:'old'}})
   await screen.findByText('Older report')
   expect(screen.getByText(/Stale evidence/)).toBeVisible()
@@ -93,6 +97,33 @@ it('loads historical versions and resolves citations only when opened', async ()
   expect(await screen.findByText(/Stale citation/)).toBeVisible()
   fireEvent.click(screen.getByText('Evidence E2'))
   expect(await screen.findByText('Payment failed')).toBeVisible()
+})
+
+it('shows pipeline states from the API alongside partial collection', async () => {
+  show('analysis', path => path.endsWith('/pipeline') ? {
+    context:{state:'COMPLETED',outcome:'PARTIAL'},
+    stages:{
+      ANALYSIS:{state:'COMPLETED'},
+      RCA:{state:'QUOTA_DEFERRED',availableAt:'2026-12-22T00:00:00.000Z'},
+    },
+  } : page([]))
+  const pipeline = within(screen.getByRole('region',{name:'Incident intelligence pipeline'}))
+  expect(await pipeline.findByText('Quota deferred')).toBeVisible()
+  expect(pipeline.getByText(/Retry eligible/).querySelector('time')).toHaveAttribute('datetime','2026-12-22T00:00:00.000Z')
+  expect(pipeline.getByText('Partial evidence')).toBeVisible()
+  expect(pipeline.getByText('Not scheduled')).toBeVisible()
+})
+
+it('shows an uncertain RCA with no recommendation', async () => {
+  show('analysis', path => path.endsWith('/pipeline') ? {
+    context:{state:'FAILED',outcome:'FAILED'},
+    stages:{ ANALYSIS:{state:'COMPLETED'}, RCA:{state:'UNCERTAIN'} },
+  } : page([]))
+  const pipeline = within(screen.getByRole('region',{name:'Incident intelligence pipeline'}))
+  expect(await pipeline.findByText('Uncertain')).toBeVisible()
+  expect(pipeline.getByText('Failed')).toBeVisible()
+  expect(pipeline.getByText('Not scheduled')).toBeVisible()
+  expect(pipeline.queryByText(/Retry eligible/)).toBeNull()
 })
 
 it('orders child spans after their parent and retains microsecond offsets', () => {

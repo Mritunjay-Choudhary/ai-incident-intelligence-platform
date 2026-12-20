@@ -14,7 +14,7 @@ function code(value) {
   return typeof value === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(value) ? safeText(value, 64) : "UNKNOWN";
 }
 
-function planView(row) {
+function planView(row, now) {
   const { limitations, recommendations } = row.result ?? {};
   return {
     ...link(row), id: row.id, rootCauseAnalysisId: row.rootCauseAnalysisId,
@@ -24,6 +24,7 @@ function planView(row) {
     recommendations: Array.isArray(recommendations) ? recommendations.slice(0, 20).map(item => ({
       actionType: code(item?.actionType), kind: code(item?.kind), support: code(item?.support),
       priority: Number.isFinite(item?.priority) ? item.priority : null,
+      expired: !(typeof item?.expiresAt === "string" && Date.parse(item.expiresAt) > now),
       expiresAt: typeof item?.expiresAt === "string" && Number.isFinite(Date.parse(item.expiresAt))
         ? new Date(item.expiresAt).toISOString() : null,
     })) : [],
@@ -45,7 +46,7 @@ function auditView(row) {
   };
 }
 
-export function registerHistory(router, prisma) {
+export function registerHistory(router, prisma, clock) {
   function register(path, model, select, timestamp, filter, project) {
     router.get(path, async (req, res) => {
       const paging = page(req, path === "/audit" ? ["incidentId", "executionId"] : ["incidentId"]);
@@ -70,7 +71,7 @@ export function registerHistory(router, prisma) {
   register("/plans", prisma.incidentRemediationPlan, {
     rootCauseAnalysis, id: true, rootCauseAnalysisId: true, engineVersion: true, catalogVersion: true,
     policyVersion: true, createdAt: true, result: true,
-  }, "createdAt", plan => plan, planView);
+  }, "createdAt", plan => plan, row => planView(row, clock()));
   register("/executions", prisma.incidentRemediationExecution, {
     plan, id: true, planId: true, policyVersion: true, state: true, requestedAt: true, approvedAt: true,
     expiresAt: true, updatedAt: true, action: true, target: true, outcome: true,

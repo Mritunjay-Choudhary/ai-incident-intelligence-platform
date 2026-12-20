@@ -106,6 +106,36 @@ it('preserves filters across pages, applies changes only on submit and resets pa
   expect(get.mock.calls[2][0]).not.toContain('page=')
 })
 
+it('explains a misconfigured proxy on submitted search and retries the same filters', async () => {
+  const records = { items: [incident], page: 1, limit: 15, total: 1 }
+  const failure = Response.json(
+    { code: 'DASHBOARD_NOT_CONFIGURED', error: 'private failure' },
+    { status: 503 },
+  )
+  const get = show('/incidents', records, failure, records)
+  await screen.findByText(incident.title)
+  fireEvent.change(screen.getByPlaceholderText('Incident title'), { target: { value: 'payment' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('recreate the dashboard and incident-ingestion services')
+  expect(alert).not.toHaveTextContent('private failure')
+  expect(get.mock.calls[1][0]).toContain('q=payment')
+  fireEvent.click(screen.getByText('Retry'))
+  await screen.findByText(incident.title)
+  expect(get.mock.calls[2][0]).toBe(get.mock.calls[1][0])
+})
+
+it.each([
+  [403, 'Access denied'],
+  [502, 'Cannot reach the incident API'],
+  [503, 'Dashboard temporarily unavailable'],
+] as const)('keeps HTTP %i diagnostics distinct and private', async (status, message) => {
+  show('/', new Response('private failure', { status }))
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent(message)
+  expect(alert).not.toHaveTextContent('private failure')
+})
+
 it('retains data with a visible error on refresh and permits manual retry', async () => {
   const records = { items: [incident], page: 1, limit: 15, total: 1 }
   const get = show('/incidents', records, new Response('private failure', { status: 500 }), records)

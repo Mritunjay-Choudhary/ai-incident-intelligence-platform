@@ -9,7 +9,7 @@ import { recommendRemediation } from "../src/remediation/persistence.js";
 import { remediationFixture } from "./remediation.js";
 
 // Always create a new in-memory database. No environment or external URLs.
-export async function dashboardFixture() {
+export async function dashboardFixture({ freshPlan = false } = {}) {
   const db = await PGlite.create();
   const migrations = new URL("../prisma/migrations/", import.meta.url);
   const dirs = await readdir(migrations, { withFileTypes: true });
@@ -27,14 +27,14 @@ export async function dashboardFixture() {
     await db.close();
   }
   try {
-    return { prisma, close, ...await seed(prisma) };
+    return { prisma, close, ...await seed(prisma, freshPlan) };
   } catch (error) {
     await close();
     throw error;
   }
 }
 
-async function seed(prisma) {
+async function seed(prisma, freshPlan) {
   const { rca, now } = remediationFixture("http-errors");
   const { evidenceAnalysis, ...report } = rca;
   const { context, ...analysis } = evidenceAnalysis;
@@ -54,6 +54,7 @@ async function seed(prisma) {
     ...report, provider: "fixture", model: marker, configuration: { credential: marker },
   } });
   const plan = await recommendRemediation(prisma, report.id, {}, () => now);
+  if (freshPlan) return { incidentId, plan, now };
   await recommendRemediation(prisma, report.id, { maxRecommendations: 6 }, () => now);
   const executionId = "a".repeat(64);
   await prisma.incidentRemediationExecution.create({ data: {

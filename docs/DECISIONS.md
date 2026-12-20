@@ -1,5 +1,21 @@
 # Architecture decisions
 
+## Milestone 22.1
+
+- Keep BullMQ for telemetry collection. Use the PostgreSQL stage table as the downstream queue so a successful artifact and its successor can commit together. The worker claims due stages with row locks and expiring ownership. Downstream progress can resume from PostgreSQL through a Redis interruption.
+- Set pipeline eligibility when ingestion inserts a new incident. Durable finalization freezes its initial collection after normal completion or retry exhaustion. The evidence processor receives the committed sources and their limitations. Existing rows keep their history and manual entry points.
+- Keep the artifact keys and add deterministic stage identities tied to their inputs and versions. Persist the RCA settings before processing so a worker restart cannot silently change the request's identity. Keep manual persistence on the same artifact contracts.
+- Require automatic RCA opt-in and enforce its global concurrency and UTC-day request budget before provider dispatch. Allocate the configured upper bound on HTTP attempts so an interrupted call cannot reclaim budget. Preserve the RCA lease and uncertain outcome if dispatch started, including across a database or worker interruption.
+- Schedule recommendations only from validated, persisted RCA results. Use the existing catalog and persistence service. The auto worker has no remediation execution path. [Pipeline architecture](ARCHITECTURE.md#automated-incident-intelligence)
+
+## Milestone 21.4–21.5
+
+- Keep the server bearer on both sides of the proxy. A separate server session identifies the person making a decision. The browser cannot select an audit name, role, target URL or fault parameters. Configured identities protect reads too. Without accounts the existing loopback read-only mode remains available.
+- Store salted scrypt verifiers in an ignored ingestion-only file. Use a bounded in-process session store and login budget. This avoids changes to the incident database. Restart revokes sessions and resets throttling. A multi-instance deployment would need shared enforcement, managed identities and TLS. [Session behavior](ARCHITECTURE.md#dashboard-sessions-and-management)
+- Keep viewer, operator and approver roles exclusive. The execution service rejects the same requester and approver even across a role change or a CLI request. The CLI still depends on trusted host access. Keep dashboard mutations and simulator dispatch separately disabled by default so reviewers can inspect history without enabling changes.
+- Pass a reviewed version alongside the immutable digest. A decision against an older state cannot silently revoke a later approval. Keep confirmation separate from review. After a failed response reload persisted state and use observation-only reconciliation when dispatch is uncertain. Reuse the existing reservation, audit and recovery behavior.
+- Keep sensitive data out of list projections. The protected detail exposes the exact policy, digest, simulator and fault IDs, bounded audit fields and linked citation references needed for review. Expand observations through the existing scoped citation endpoint.
+
 ## Milestone 21.1–21.3
 
 - Use a GET-only router inside ingestion and the existing Prisma relations. This keeps Neon as the source of truth and needs no migration, second persistence layer or credentials in the browser. Read-only behavior is enforced in application code. The shared ingestion database role still needs writes for its other duties.

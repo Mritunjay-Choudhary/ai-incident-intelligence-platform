@@ -14,9 +14,15 @@ services:
       - "3002:3002"
     env_file:
       - ./apps/incident-ingestion/.env
+      - path: ./.env.dashboard-users
+        required: false
     environment:
       PORT: 3002
       DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:-}
+      DASHBOARD_MUTATIONS_ENABLED: ${DASHBOARD_MUTATIONS_ENABLED:-false}
+      REMEDIATION_TARGET_PROFILE: compose
+      REMEDIATION_EXECUTION_ENABLED: ${REMEDIATION_EXECUTION_ENABLED:-false}
+      PAYMENT_REMEDIATION_TOKEN: ${DASHBOARD_PAYMENT_TOKEN:-}
     restart: unless-stopped
 
   dashboard:
@@ -45,6 +51,8 @@ services:
     stop_grace_period: 30s
     env_file:
       - ./apps/incident-ingestion/.env
+      - path: ./.env.auto-rca
+        required: false
     environment:
       REDIS_URL: redis://redis:6379
       PROMETHEUS_URL: http://prometheus:9090

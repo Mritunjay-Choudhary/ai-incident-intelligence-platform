@@ -2,6 +2,7 @@ import { safeRoute, validId } from "../analysis/contracts.js";
 import { createEvidenceResolver } from "../analysis/identity.js";
 import { ASSESSMENTS } from "../rca/contracts.js";
 import { validateStoredResult } from "../rca/prompt.js";
+import { readPipeline } from "./pipeline.js";
 import { invalid, missing, page, paged, query, safeText } from "./shared.js";
 
 const sources = ["metrics", "logs", "traces"];
@@ -260,6 +261,10 @@ function citation(row, id) {
 
 export function registerEvidence(router, prisma) {
   const base = "/incidents/:incidentId";
+  router.get(base + "/pipeline", async (req, res) => {
+    query(req);
+    res.json(await readPipeline(prisma, req.params.incidentId));
+  });
   for (const source of sources) {
     router.get(base + "/contexts/:collectionId/" + source, async (req, res) => {
       const pagination = page(req, source === "logs" ? ["level", "q"] : []);

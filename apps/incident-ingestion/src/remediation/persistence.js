@@ -1,9 +1,9 @@
 import { isUuid } from "../analysis/process.js";
 import { buildRemediationPlan } from "./engine.js";
 
-export async function recommendRemediation(prisma, rcaId, overrides, clock = Date.now) {
+export async function recommendRemediation(prisma, rcaId, overrides, clock = Date.now, transaction) {
   if (!isUuid(rcaId)) throw new TypeError("Expected an RCA UUID");
-  const { rca, latestFiringAlertAt } = await prisma.$transaction(async (tx) => {
+  const load = async (tx) => {
     const rca = await tx.incidentRootCauseAnalysis.findUniqueOrThrow({
       where: { id: rcaId },
       select: {
@@ -21,10 +21,12 @@ export async function recommendRemediation(prisma, rcaId, overrides, clock = Dat
       select: { startsAt: true },
     }) : null;
     return { rca, latestFiringAlertAt: firing?.startsAt ?? null };
-  }, { isolationLevel: "RepeatableRead" });
+  };
+  const { rca, latestFiringAlertAt } = transaction ? await load(transaction) :
+    await prisma.$transaction(load, { isolationLevel: "RepeatableRead" });
 
   const plan = buildRemediationPlan(rca, latestFiringAlertAt, clock(), overrides);
-  const table = prisma.incidentRemediationPlan;
+  const table = (transaction ?? prisma).incidentRemediationPlan;
   await table.createMany({ data: [plan], skipDuplicates: true });
   return table.findUniqueOrThrow({ where: { inputHash: plan.inputHash } });
 }

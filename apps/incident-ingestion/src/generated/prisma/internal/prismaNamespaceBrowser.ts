@@ -59,6 +59,8 @@ export const ModelName = {
   IncidentContext: 'IncidentContext',
   IncidentEvidenceAnalysis: 'IncidentEvidenceAnalysis',
   IncidentRootCauseAnalysis: 'IncidentRootCauseAnalysis',
+  RcaRequestBudget: 'RcaRequestBudget',
+  IncidentPipelineStage: 'IncidentPipelineStage',
   IncidentRemediationPlan: 'IncidentRemediationPlan',
   IncidentRemediationExecution: 'IncidentRemediationExecution',
   IncidentRemediationExecutionEvent: 'IncidentRemediationExecutionEvent'
@@ -90,7 +92,8 @@ export const IncidentScalarFieldEnum = {
   startedAt: 'startedAt',
   updatedAt: 'updatedAt',
   resolvedAt: 'resolvedAt',
-  initialContextCollectionId: 'initialContextCollectionId'
+  initialContextCollectionId: 'initialContextCollectionId',
+  pipelineEligible: 'pipelineEligible'
 } as const
 
 export type IncidentScalarFieldEnum = (typeof IncidentScalarFieldEnum)[keyof typeof IncidentScalarFieldEnum]
@@ -142,6 +145,8 @@ export const OutboxScalarFieldEnum = {
   createdAt: 'createdAt',
   lastAttemptAt: 'lastAttemptAt',
   dispatchedAt: 'dispatchedAt',
+  collectionFinalizedAt: 'collectionFinalizedAt',
+  collectionFailureCode: 'collectionFailureCode',
   claimToken: 'claimToken',
   leaseExpiresAt: 'leaseExpiresAt'
 } as const
@@ -167,7 +172,8 @@ export const IncidentContextScalarFieldEnum = {
   logsError: 'logsError',
   tracesError: 'tracesError',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  finalizedAt: 'finalizedAt'
 } as const
 
 export type IncidentContextScalarFieldEnum = (typeof IncidentContextScalarFieldEnum)[keyof typeof IncidentContextScalarFieldEnum]
@@ -204,6 +210,7 @@ export const IncidentRootCauseAnalysisScalarFieldEnum = {
   leaseExpiresAt: 'leaseExpiresAt',
   reservations: 'reservations',
   attempts: 'attempts',
+  automatic: 'automatic',
   result: 'result',
   usage: 'usage',
   failureCode: 'failureCode',
@@ -212,6 +219,35 @@ export const IncidentRootCauseAnalysisScalarFieldEnum = {
 } as const
 
 export type IncidentRootCauseAnalysisScalarFieldEnum = (typeof IncidentRootCauseAnalysisScalarFieldEnum)[keyof typeof IncidentRootCauseAnalysisScalarFieldEnum]
+
+
+export const RcaRequestBudgetScalarFieldEnum = {
+  day: 'day',
+  used: 'used'
+} as const
+
+export type RcaRequestBudgetScalarFieldEnum = (typeof RcaRequestBudgetScalarFieldEnum)[keyof typeof RcaRequestBudgetScalarFieldEnum]
+
+
+export const IncidentPipelineStageScalarFieldEnum = {
+  id: 'id',
+  incidentId: 'incidentId',
+  collectionId: 'collectionId',
+  kind: 'kind',
+  state: 'state',
+  inputId: 'inputId',
+  version: 'version',
+  configuration: 'configuration',
+  resultId: 'resultId',
+  failureCode: 'failureCode',
+  availableAt: 'availableAt',
+  claimToken: 'claimToken',
+  attempts: 'attempts',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type IncidentPipelineStageScalarFieldEnum = (typeof IncidentPipelineStageScalarFieldEnum)[keyof typeof IncidentPipelineStageScalarFieldEnum]
 
 
 export const IncidentRemediationPlanScalarFieldEnum = {

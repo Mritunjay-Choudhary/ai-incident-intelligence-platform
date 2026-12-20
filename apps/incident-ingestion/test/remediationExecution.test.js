@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { readFile, readdir } from "node:fs/promises";
 import test, { after, before } from "node:test";
+import express from "express";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -10,6 +12,8 @@ import { PrismaClient } from "../dist/generated/prisma/client.js";
 import { createFaultControls, registerRemediationFaultRoutes } from "../../simulator/payment-service/src/faults.js";
 import { remediationFixture } from "../fixtures/remediation.js";
 import { digest } from "../src/analysis/identity.js";
+import { createAccount } from "../src/dashboard/accounts.js";
+import { dashboardRouter } from "../src/dashboard/router.js";
 import { EXECUTION_POLICY } from "../src/remediation/executionPolicy.js";
 import { runRemediationCommand } from "../src/remediation/executionCommand.js";
 import { remediationExecutions } from "../src/remediation/executions.js";
@@ -304,7 +308,9 @@ test("deduplicates concurrent requests and approvals and reserves one action acr
   const requests = await Promise.all(["first", "second"].map((operator) =>
     executor.request(input.plan.id, errorAction, operator)));
   assert.equal(requests[0].id, requests[1].id);
-  const approvals = await Promise.all(["first", "second"].map((operator) =>
+  await assert.rejects(executor.approve(requests[0].id, requests[0].approvalDigest,
+    requests[0].requestedBy.toUpperCase()), /SELF_APPROVAL/);
+  const approvals = await Promise.all(["reviewer1", "reviewer2"].map((operator) =>
     executor.approve(requests[0].id, requests[0].approvalDigest, operator)));
   assert.equal(approvals[0].approvedBy, approvals[1].approvedBy);
   const other = await approved(competing, mock, executor);
@@ -443,6 +449,160 @@ test("simulator control authenticates the scoped route and invalidates revisions
   assert.equal(applied.delayMs, 0);
   assert.equal(applied.lastExecutionId, attempt.executionId);
   assert.equal(invoke(post, token, { ...replacement, validUntil: now + 1000 }).status, 409);
+});
+
+async function dashboard(t, mock) {
+  const password = randomUUID();
+  const roles = { alice: "operator", bob: "approver", carol: "viewer" };
+  const users = await Promise.all(Object.entries(roles).map(([name, role]) => createAccount(name, role, password)));
+  const app = express();
+  app.use("/api/v1/dashboard", dashboardRouter(prisma, {
+    token: adminToken, controller: mock.client, clock: mock.clock, users: JSON.stringify(users), mutationsEnabled: true,
+  }));
+  const listener = app.listen(0, "127.0.0.1");
+  await once(listener, "listening");
+  t.after(() => listener.close());
+  const base = "http://127.0.0.1:" + listener.address().port + "/api/v1/dashboard";
+  async function login(username) {
+    const headers = {
+      Authorization: "Bearer " + adminToken, "Content-Type": "application/json", "X-Dashboard-CSRF": "login",
+    };
+    const session = await fetch(base + "/login", {
+      method: "POST", headers, body: JSON.stringify({ username, password }),
+    });
+    assert.equal(session.status, 200);
+    headers.Cookie = session.headers.get("set-cookie").split(";")[0];
+    headers["X-Dashboard-CSRF"] = (await session.json()).csrfToken;
+    headers["X-Operator"] = "forged";
+    return async (path, body, status = 200) => {
+      const response = await fetch(base + "/executions" + path, {
+        method: body ? "POST" : "GET", headers, body: JSON.stringify(body),
+      });
+      const data = await response.json();
+      assert.equal(response.status, status, path + " " + data.code);
+      return data;
+    };
+  }
+  return { operator: await login("alice"), approver: await login("bob"), viewer: await login("carol") };
+}
+
+const review = ({ approvalDigest, version }) => ({ approvalDigest, version });
+
+test("dashboard enforces roles, exact reviews and separate dispatch, then reconciles without replay", async t => {
+  const { plan, action, now, snapshot } = await seed();
+  const mock = simulatorMock(now);
+  const { operator, approver, viewer } = await dashboard(t, mock);
+  const request = { planId: plan.id, action };
+  await viewer("", request, 403);
+  await approver("", request, 403);
+  await operator("", { ...request, operator: "forged" }, 400);
+  await operator("", { ...request, action: "INVESTIGATE_HTTP_ERRORS" }, 400);
+  await operator("", { ...request, planId: [plan.id] }, 400);
+  await viewer("/invalid", undefined, 400);
+  await viewer("/" + "a".repeat(64), undefined, 404);
+  assert.equal(mock.calls.length, 0);
+
+  const result = await operator("", request);
+  assert.deepEqual(result, { id: result.id, state: "REQUESTED" });
+  assert.deepEqual(await operator("", request), result);
+  const path = "/" + result.id;
+  const detail = await viewer(path);
+  assert.equal(detail.requestedBy, "alice");
+  assert.equal(detail.incidentId, snapshot.incidentId);
+  assert.equal(detail.rootCauseAnalysisId, plan.rootCauseAnalysisId);
+  assert.equal(detail.planInputHash, plan.inputHash);
+  assert.deepEqual(detail.policy, EXECUTION_POLICY);
+  assert.equal(detail.faultRevision, mock.controls.observe(mock.active).revision);
+  assert.equal(detail.simulatorInstance, mock.controls.instanceId);
+  assert.equal(detail.risk, "MODERATE");
+  assert.deepEqual(detail.limitations, []);
+  assert.deepEqual(new Set(detail.evidence.map(ref => ref.source)), new Set(["metrics", "logs"]));
+  assert.equal(detail.events.length, 1);
+  assert.equal(detail.events[0].operator, "alice");
+  assert.equal(detail.events[0].details, undefined);
+  const pending = review(detail);
+  await viewer(path + "/approve", pending, 403);
+  await operator(path + "/approve", pending, 403);
+  await operator(path + "/reject", pending, 403);
+  await operator(path + "/execute", { ...pending, confirm: true }, 409);
+  await approver(path + "/approve", { ...pending, action: latencyAction }, 400);
+  await approver(path + "/approve", { ...pending, version: "0" }, 400);
+  await approver(path + "/approve", { ...pending, approvalDigest: "f".repeat(64) }, 409);
+  assert.equal((await approver(path + "/approve", pending)).state, "APPROVED");
+  await approver(path + "/reject", pending, 409);
+  await approver(path + "/approve", pending, 409);
+  const approved = await viewer(path);
+  assert.equal(approved.approvedBy, "bob");
+  const confirm = { ...review(approved), confirm: true };
+  await approver(path + "/execute", confirm, 403);
+  await viewer(path + "/execute", confirm, 403);
+  await operator(path + "/execute", review(approved), 400);
+  await operator(path + "/execute", { ...confirm, confirm: false }, 400);
+  await operator(path + "/execute", { ...confirm, approvalDigest: "f".repeat(64) }, 409);
+  assert.equal(posts(mock), 0);
+
+  mock.failures.readback = true;
+  assert.equal((await operator(path + "/execute", confirm)).state, "UNCERTAIN");
+  await operator(path + "/execute", confirm, 409);
+  const uncertain = await viewer(path);
+  assert.equal(uncertain.application, "ACKNOWLEDGED");
+  assert.equal(uncertain.code, "SIMULATOR_UNAVAILABLE");
+  assert.equal(uncertain.recovery.status, "UNVERIFIED");
+  assert.doesNotMatch(JSON.stringify(uncertain), /receipt|preAction|lastExecutionId|forged|authorization/i);
+  await approver(path + "/reconcile", review(uncertain), 403);
+  mock.failures.readback = false;
+  assert.equal((await operator(path + "/reconcile", review(uncertain))).state, "APPLIED");
+  const applied = await viewer(path);
+  assert.equal(applied.recovery.status, "PENDING_WINDOW");
+  mock.fixture.now += 90_000;
+  await operator(path + "/reconcile", review(applied));
+  const recovered = await viewer(path);
+  assert.equal(recovered.recovery.status, "SYMPTOM_BELOW_THRESHOLD");
+  assert.equal(recovered.recovery.requests, mock.fixture.traffic);
+  assert.deepEqual(recovered.events.map(event => event.type),
+    ["REQUESTED", "APPROVED", "EXECUTING", "UNCERTAIN", "RECONCILED", "RECONCILED"]);
+  assert.deepEqual(recovered.events.map(event => event.operator), ["alice", "bob", "alice", "alice", "alice", "alice"]);
+  assert.equal(posts(mock), 1);
+});
+
+test("dashboard denies self approval and honors rejection, revision conflicts and expiry", async t => {
+  const { plan, action, now } = await seed("latency");
+  const mock = simulatorMock(now, action);
+  const { operator, approver } = await dashboard(t, mock);
+  // A CLI request or a role change can leave an approver as the requester.
+  const self = await remediationExecutions(prisma, mock.client, mock.clock).request(plan.id, action, "bob");
+  const path = "/" + self.id;
+  assert.equal((await approver(path + "/approve", review(self), 403)).code, "SELF_APPROVAL");
+  assert.equal((await approver(path + "/reject", review(self))).state, "REJECTED");
+  await operator(path + "/execute", { ...review(await operator(path)), confirm: true }, 409);
+  for (const failure of ["revision", "blocked", "expired"]) {
+    mock.fixture.now = now - 65_000;
+    mock.controls.set(mock.active, true, 1500);
+    mock.fixture.now = now;
+    const input = await seed("latency");
+    const created = await operator("", { planId: input.plan.id, action });
+    const route = "/" + created.id;
+    const detail = await approver(route);
+    if (failure === "blocked") {
+      await approver(route + "/approve", review(detail));
+      const confirm = { ...review(await operator(route)), confirm: true };
+      mock.client.enabled = false;
+      assert.equal((await operator(route + "/execute", confirm, 403)).code, "EXECUTION_DISABLED");
+      mock.client.enabled = true;
+      mock.controls.set(mock.active, true, 1501);
+      assert.equal((await operator(route + "/execute", confirm)).state, "BLOCKED");
+      assert.equal((await operator(route)).code, "FAULT_REVISION_CONFLICT");
+    } else if (failure === "revision") {
+      mock.controls.set(mock.active, true, 1700);
+      const stale = await approver(route + "/approve", review(detail), 409);
+      assert.equal(stale.code, "FAULT_REVISION_CONFLICT");
+    } else {
+      mock.fixture.now = Date.parse(detail.expiresAt);
+      assert.equal((await approver(route)).approvalExpired, true);
+      assert.equal((await approver(route + "/approve", review(detail))).state, "EXPIRED");
+    }
+  }
+  assert.equal(posts(mock), 0);
 });
 
 test("never releases an uncertain target when a later write erased the receipt", async () => {

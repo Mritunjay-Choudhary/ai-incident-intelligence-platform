@@ -1,18 +1,30 @@
 # AI incident intelligence platform
 
+## Automated incident intelligence
+
+In Compose, Alertmanager sends firing and resolved notifications to ingestion. For newly created incidents, the worker collects evidence and runs deterministic analysis when collection reaches its final outcome. The dashboard's Evidence tab shows the recorded collection outcome and each processing stage. Historical incidents and manual results remain accessible.
+
+External RCA is disabled by default. To authorize it for a deployment, give the worker `AUTO_RCA_ENABLED=true`, the approved `RCA_PROVIDER`, its pinned model setting and its server-side key. In Compose, put these in the ignored root `.env.auto-rca`, which only the worker loads. `AUTO_RCA_DAILY_REQUEST_LIMIT` defaults to 12 HTTP attempts reserved per UTC admission day and `AUTO_RCA_CONCURRENCY` defaults to one in-flight automatic RCA across workers. The worker reserves the configured maximum attempts before dispatch. A validated RCA can produce a recommendation. Requests, approvals and execution still require the existing human workflow. [Environment settings](apps/incident-ingestion/.env.example)
+
+The additive `20261221120000_add_incident_pipeline` migration is required before running this version. Use a disposable local database for verification and obtain explicit approval before migrating a remote target. To run the existing workflows manually from `apps/incident-ingestion`, use `npm run analyze -- <collectionId>`, `npm run rca -- <analysisId>` and `npm run recommend -- <rcaId>`. [Local acceptance checks](docs/PROJECT_PROGRESS.md#milestone-221--automated-incident-intelligence)
+
 ## Read-only incident dashboard
 
-Use Node 24+ with an existing Milestone 20 database. The ingestion service reads its normal `apps/incident-ingestion/.env` settings, including Neon URLs. The dashboard needs no database settings or migrations. Leave the dashboard token unset to disable access. Keep local ports private and use a trusted development machine.
+Use Node 24+ and an ingestion database with the current migrations. The ingestion service reads its normal `apps/incident-ingestion/.env` settings, including Neon URLs. The dashboard uses the ingestion API and needs no database credentials. Leave the dashboard token unset to disable access. Keep local ports private and use a trusted development machine.
 
-From the repository root in PowerShell, generate a fresh token and start the optional Compose profile. The existing Compose environment files must be present. This starts only ingestion and the dashboard.
+From the repository root in PowerShell, configure the shared server token once and start the optional Compose profile. The existing ingestion and simulator environment files must be present. This starts only ingestion and the dashboard.
 
 ```powershell
-$env:DASHBOARD_TOKEN = node -p "require('node:crypto').randomBytes(32).toString('base64url')"
+node scripts/configure-dashboard.mjs
 docker compose --profile dashboard config --quiet
 docker compose --profile dashboard up -d --build incident-ingestion dashboard
 ```
 
-Open [Signal on localhost](http://127.0.0.1:5173). The proxy attaches the token server-side. Any process with access to this loopback port can read the dashboard. Do not publish the port, tunnel it or run Vite on a public interface. The Compose network must also be trusted. This is a development boundary without user accounts.
+The setup command keeps a valid `DASHBOARD_TOKEN` in the ignored root `.env`. If it is missing or blank, the command copies only that setting from `apps/dashboard/.env` or generates a random token. Use a dedicated dashboard credential. Compose interpolates the shell first, then the root `.env`. It does not read the dashboard app's file directly. Clear any stale shell override before starting Compose. To disable access, clear the root setting and any shell override, then recreate both services without rerunning setup.
+
+If the dashboard reports missing configuration (503) or denied access (403), check the shared setting and run the Compose `up` command above for **both** services. Restarting existing containers keeps their old environment. A 502 indicates an upstream connectivity or response problem. Use `docker compose --profile dashboard config --quiet` to avoid printing credentials.
+
+Open [Signal on localhost](http://127.0.0.1:5173). The proxy attaches the token server-side. In the default mode without accounts, any process with access to this loopback port can read dashboard projections. Do not publish the port, tunnel it or run Vite on a public interface. Keep the Compose network and other services on the host private and trusted.
 
 For local development without Compose, start both processes from the same shell so they inherit the same token. Use the same working directory as above. If another service uses port 3002, set both `PORT` and `DASHBOARD_API_PORT` in this shell to an unused local port.
 
@@ -24,7 +36,31 @@ Start-Process npm.cmd -ArgumentList '--prefix','apps/incident-ingestion','run','
 npm --prefix apps/dashboard run dev
 ```
 
-Open the overview, select an incident, then choose a snapshot or historical analysis. Expand an evidence ID to inspect its source. The remediation, execution and audit views only read existing records. Creating reports or changing simulator state still requires separate operator workflows. [API, limits and data semantics](docs/ARCHITECTURE.md#read-only-dashboard)
+Open the overview and select an incident. Evidence shows processing status, snapshots and historical analyses. Expand an evidence ID to inspect its source. The remediation, execution and audit views read existing records by default. [API, limits and data semantics](docs/ARCHITECTURE.md#read-only-dashboard)
+
+## Authenticated dashboard management
+
+Use a trusted local machine with Node 24+, a current Docker Compose and a loopback browser such as Chrome. **Use a disposable incident database and isolated simulator for acceptance.** Enabling management can write execution and audit rows on the ingestion database.
+
+1. Configure the shared server token as above. From the repository root, run the following command in a terminal. Replace the example names with distinct local identities. Each person should use a unique password and control only their own account.
+
+   ```powershell
+   node scripts/dashboard-users.mjs observer:viewer responder:operator reviewer:approver
+   ```
+
+   The prompts hide input. Names start with a lowercase letter and contain up to 32 lowercase letters, digits, periods, underscores or hyphens. Passwords take 12–128 UTF-8 bytes. The helper writes salts and scrypt hashes to the ignored root `.env.dashboard-users` and refuses to overwrite it. Restrict file access to the local owner. To rotate accounts, move the file to secure storage, generate a replacement and recreate ingestion. Keep the existing file in place until ready to replace it. Removing it with mutations off restores anonymous loopback reads.
+
+2. Recreate ingestion and the dashboard with the Compose command above. Configured accounts require sign-in even for viewing. Sessions last 30 minutes and end on logout or ingestion restart. Test the viewer before enabling any writes.
+
+3. To allow requests, decisions and reconciliation, set `DASHBOARD_MUTATIONS_ENABLED=true` in the ignored root `.env`. Set `DASHBOARD_PAYMENT_TOKEN` there to match the isolated simulator's scoped `PAYMENT_REMEDIATION_TOKEN`. Keep the dashboard bearer, scoped token and simulator admin token distinct. Compose uses the `compose` target profile. Only enable dispatch by setting `REMEDIATION_EXECUTION_ENABLED=true` after confirming the database, simulator and Prometheus targets. Recreate ingestion after changes. Keep both switches false for read-only use.
+
+4. An **operator** opens Remediation and requests a current conditional correction. An independent **approver** opens Executions → Review execution, checks the digest, target, simulator instance, revision, policy, expiry, risk and linked evidence, then approves or rejects. Approval never dispatches. An **operator** must select Execute and confirm the exact change. A **viewer** can inspect the same details and audit without changing state.
+
+5. For an unknown outcome, refresh the execution and inspect its audit. Use Reconcile to check the original receipt and payment observations without sending the change again. An active reservation must pass its dispatch deadline and clock allowance first. Applied state and payment recovery are separate. Rejected, blocked and expired requests are terminal.
+
+For host development, load the account file **only into ingestion**. From `apps/incident-ingestion`, run `npm run prisma:build` then `node --env-file=../../.env.dashboard-users src/index.js` with the shared dashboard token and existing database settings. Use `PAYMENT_REMEDIATION_TOKEN`, `REMEDIATION_TARGET_PROFILE=local` and the two switches in that process for isolated management. Start Vite separately with the shared dashboard token. Keep credentials out of `VITE_*`, command arguments and browser storage. [Security boundaries and API](docs/ARCHITECTURE.md#dashboard-sessions-and-management)
+
+### Dashboard checks
 
 Run checks from the repository root. Use a separate shell with local placeholders for the backend suite. Dashboard fixtures always use fresh in-memory PostgreSQL.
 
@@ -33,16 +69,18 @@ $env:DATABASE_URL = 'postgresql://postgres@127.0.0.1:1/dashboard_test'
 $env:DIRECT_URL = $env:DATABASE_URL
 $env:M20_TEST_DATABASE_URL = ''
 npm --prefix apps/incident-ingestion test
+node --test --test-isolation=none scripts/configure-dashboard.test.mjs
 npm --prefix apps/dashboard run typecheck
 npm --prefix apps/dashboard test
 npm --prefix apps/dashboard run build
+npm --prefix apps/dashboard run test:browser
 ```
 
-To serve the built assets locally with the same proxy, run `npm --prefix apps/dashboard run preview` in place of the dev server with the matching dashboard token.
+The browser check uses installed Chrome (or set `DASHBOARD_BROWSER=msedge` for Edge), the built client, temporary loopback ports, in-memory PostgreSQL and a simulated controller. Run both package installs and the backend Prisma build first. To serve the built assets locally with the same proxy, run `npm --prefix apps/dashboard run preview` in place of the dev server with the matching dashboard token.
 
 ## Human-approved simulator remediation
 
-Run these commands from `apps/incident-ingestion`. Use Node 24 or later. The CLI reads and writes separate execution records. The plan and recommendation continue to show `executionAllowed: false`.
+Run these commands from `apps/incident-ingestion`. Use Node 24 or later. The CLI and dashboard share execution records. The plan and recommendation continue to show `executionAllowed: false`. Requester and approver names must differ even on the CLI. The CLI accepts self-asserted identifiers, so restrict shell and database access to trusted users.
 
 | Command | Purpose |
 | --- | --- |

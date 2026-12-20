@@ -8,7 +8,6 @@ import {
   ChevronRight,
   CirclePlay,
   ClipboardList,
-  Eye,
   LayoutGrid,
   Menu,
   Moon,
@@ -20,6 +19,8 @@ import {
 import { Button } from './components/ui/button'
 import { Overview, Explorer, Detail } from './Incidents'
 import { History } from './History'
+import { Account, useSession } from './Session'
+import { Review } from './Review'
 
 const sections = [
   { to: '/', name: 'Overview', icon: LayoutGrid },
@@ -30,6 +31,7 @@ const sections = [
 ]
 
 function Sidebar({ close }: { close?: () => void }) {
+  const { user, mutationsEnabled } = useSession()
   return (
     <div className="rail">
       <Link to="/" className="brand" onClick={close}>
@@ -45,14 +47,14 @@ function Sidebar({ close }: { close?: () => void }) {
             <NavLink end={i === 0} onClick={close} to={to}>
               <Icon size={18} />
               {name}
+              {mutationsEnabled && user?.role === 'approver' && to === '/executions' && (
+                <span className="text-xs ml-auto">Review</span>
+              )}
             </NavLink>
           </div>
         ))}
       </nav>
-      <div className="rail-foot">
-        <Eye size={17} />
-        Read-only access
-      </div>
+      <Account />
     </div>
   )
 }
@@ -115,6 +117,7 @@ function Refresh() {
 }
 
 export function App() {
+  const { user } = useSession()
   const { pathname } = useLocation()
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
   useEffect(() => {
@@ -148,6 +151,7 @@ export function App() {
             <Route path="/" element={<Overview />} />
             <Route path="/incidents" element={<Explorer />} />
             <Route path="/incidents/:id/:tab?" element={<Detail />} />
+            {user && <Route path="/executions/:id" element={<Review />} />}
             {(['plans', 'executions', 'audit'] as const).map((view) => (
               <Route key={view} path={'/' + view} element={<History view={view} />} />
             ))}

@@ -7,8 +7,11 @@ import {
 } from "../queue/contextQueue.js";
 import { runOutboxDispatcher } from "./contextDispatcher.js";
 import { processContextCollectionJob } from "./contextJobProcessor.js";
+import { finalizeCollection, runContextReconciliation } from "./contextFinalization.js";
+import { pipelineConfiguration, runPipelineWorker } from "./pipelineStages.js";
 
 async function startWorker() {
+  const policy = pipelineConfiguration(process.env);
   await prisma.$connect();
 
   const { queue: contextQueue, connection: dispatcherConnection } = createContextQueue();
@@ -16,7 +19,7 @@ async function startWorker() {
   const abortController = new AbortController();
   const worker = new Worker(
     CONTEXT_QUEUE_NAME,
-    (job) => processContextCollectionJob(job),
+    (job) => processContextCollectionJob(job, { finalize: finalizeCollection }),
     { connection: workerConnection }
   );
 
@@ -41,6 +44,9 @@ async function startWorker() {
     queue: contextQueue,
     signal: abortController.signal,
   });
+  const reconciliation = runContextReconciliation({ prisma, queue: contextQueue, signal: abortController.signal });
+  const pipeline = Array.from({ length: policy.concurrency }, () =>
+    runPipelineWorker({ prisma, policy, signal: abortController.signal }));
 
   let shuttingDown = false;
   const shutdown = async (signal) => {
@@ -48,7 +54,7 @@ async function startWorker() {
     shuttingDown = true;
     console.log(`${signal} received; closing context worker`);
     abortController.abort();
-    await Promise.allSettled([dispatcher, worker.close()]);
+    await Promise.allSettled([dispatcher, reconciliation, ...pipeline, worker.close()]);
     await contextQueue.close();
     await Promise.allSettled([dispatcherConnection.quit(), workerConnection.quit()]);
     await prisma.$disconnect();

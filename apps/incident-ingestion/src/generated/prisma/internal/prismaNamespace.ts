@@ -405,6 +405,8 @@ export const ModelName = {
   IncidentContext: 'IncidentContext',
   IncidentEvidenceAnalysis: 'IncidentEvidenceAnalysis',
   IncidentRootCauseAnalysis: 'IncidentRootCauseAnalysis',
+  RcaRequestBudget: 'RcaRequestBudget',
+  IncidentPipelineStage: 'IncidentPipelineStage',
   IncidentRemediationPlan: 'IncidentRemediationPlan',
   IncidentRemediationExecution: 'IncidentRemediationExecution',
   IncidentRemediationExecutionEvent: 'IncidentRemediationExecutionEvent'
@@ -423,7 +425,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext" | "incidentEvidenceAnalysis" | "incidentRootCauseAnalysis" | "incidentRemediationPlan" | "incidentRemediationExecution" | "incidentRemediationExecutionEvent"
+    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext" | "incidentEvidenceAnalysis" | "incidentRootCauseAnalysis" | "rcaRequestBudget" | "incidentPipelineStage" | "incidentRemediationPlan" | "incidentRemediationExecution" | "incidentRemediationExecutionEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1019,6 +1021,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    RcaRequestBudget: {
+      payload: Prisma.$RcaRequestBudgetPayload<ExtArgs>
+      fields: Prisma.RcaRequestBudgetFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.RcaRequestBudgetFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RcaRequestBudgetPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.RcaRequestBudgetFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RcaRequestBudgetPayload>
+        }
+        findFirst: {
+          args: Prisma.RcaRequestBudgetFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RcaRequestBudgetPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.RcaRequestBudgetFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RcaRequestBudgetPayload>
+        }
+        findMany: {
+          args: Prisma.RcaRequestBudgetFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RcaRequestBudgetPayload>[]
+        }
+        create: {
+          args: Prisma.RcaRequestBudgetCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RcaRequestBudgetPayload>
+        }
+        createMany: {
+          args: Prisma.RcaRequestBudgetCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.RcaRequestBudgetCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RcaRequestBudgetPayload>[]
+        }
+        delete: {
+          args: Prisma.RcaRequestBudgetDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RcaRequestBudgetPayload>
+        }
+        update: {
+          args: Prisma.RcaRequestBudgetUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RcaRequestBudgetPayload>
+        }
+        deleteMany: {
+          args: Prisma.RcaRequestBudgetDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.RcaRequestBudgetUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.RcaRequestBudgetUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RcaRequestBudgetPayload>[]
+        }
+        upsert: {
+          args: Prisma.RcaRequestBudgetUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RcaRequestBudgetPayload>
+        }
+        aggregate: {
+          args: Prisma.RcaRequestBudgetAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateRcaRequestBudget>
+        }
+        groupBy: {
+          args: Prisma.RcaRequestBudgetGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.RcaRequestBudgetGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.RcaRequestBudgetCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.RcaRequestBudgetCountAggregateOutputType> | number
+        }
+      }
+    }
+    IncidentPipelineStage: {
+      payload: Prisma.$IncidentPipelineStagePayload<ExtArgs>
+      fields: Prisma.IncidentPipelineStageFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IncidentPipelineStageFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentPipelineStagePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IncidentPipelineStageFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentPipelineStagePayload>
+        }
+        findFirst: {
+          args: Prisma.IncidentPipelineStageFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentPipelineStagePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IncidentPipelineStageFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentPipelineStagePayload>
+        }
+        findMany: {
+          args: Prisma.IncidentPipelineStageFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentPipelineStagePayload>[]
+        }
+        create: {
+          args: Prisma.IncidentPipelineStageCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentPipelineStagePayload>
+        }
+        createMany: {
+          args: Prisma.IncidentPipelineStageCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IncidentPipelineStageCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentPipelineStagePayload>[]
+        }
+        delete: {
+          args: Prisma.IncidentPipelineStageDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentPipelineStagePayload>
+        }
+        update: {
+          args: Prisma.IncidentPipelineStageUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentPipelineStagePayload>
+        }
+        deleteMany: {
+          args: Prisma.IncidentPipelineStageDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IncidentPipelineStageUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IncidentPipelineStageUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentPipelineStagePayload>[]
+        }
+        upsert: {
+          args: Prisma.IncidentPipelineStageUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentPipelineStagePayload>
+        }
+        aggregate: {
+          args: Prisma.IncidentPipelineStageAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIncidentPipelineStage>
+        }
+        groupBy: {
+          args: Prisma.IncidentPipelineStageGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentPipelineStageGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IncidentPipelineStageCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentPipelineStageCountAggregateOutputType> | number
+        }
+      }
+    }
     IncidentRemediationPlan: {
       payload: Prisma.$IncidentRemediationPlanPayload<ExtArgs>
       fields: Prisma.IncidentRemediationPlanFieldRefs
@@ -1290,7 +1440,8 @@ export const IncidentScalarFieldEnum = {
   startedAt: 'startedAt',
   updatedAt: 'updatedAt',
   resolvedAt: 'resolvedAt',
-  initialContextCollectionId: 'initialContextCollectionId'
+  initialContextCollectionId: 'initialContextCollectionId',
+  pipelineEligible: 'pipelineEligible'
 } as const
 
 export type IncidentScalarFieldEnum = (typeof IncidentScalarFieldEnum)[keyof typeof IncidentScalarFieldEnum]
@@ -1342,6 +1493,8 @@ export const OutboxScalarFieldEnum = {
   createdAt: 'createdAt',
   lastAttemptAt: 'lastAttemptAt',
   dispatchedAt: 'dispatchedAt',
+  collectionFinalizedAt: 'collectionFinalizedAt',
+  collectionFailureCode: 'collectionFailureCode',
   claimToken: 'claimToken',
   leaseExpiresAt: 'leaseExpiresAt'
 } as const
@@ -1367,7 +1520,8 @@ export const IncidentContextScalarFieldEnum = {
   logsError: 'logsError',
   tracesError: 'tracesError',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  finalizedAt: 'finalizedAt'
 } as const
 
 export type IncidentContextScalarFieldEnum = (typeof IncidentContextScalarFieldEnum)[keyof typeof IncidentContextScalarFieldEnum]
@@ -1404,6 +1558,7 @@ export const IncidentRootCauseAnalysisScalarFieldEnum = {
   leaseExpiresAt: 'leaseExpiresAt',
   reservations: 'reservations',
   attempts: 'attempts',
+  automatic: 'automatic',
   result: 'result',
   usage: 'usage',
   failureCode: 'failureCode',
@@ -1412,6 +1567,35 @@ export const IncidentRootCauseAnalysisScalarFieldEnum = {
 } as const
 
 export type IncidentRootCauseAnalysisScalarFieldEnum = (typeof IncidentRootCauseAnalysisScalarFieldEnum)[keyof typeof IncidentRootCauseAnalysisScalarFieldEnum]
+
+
+export const RcaRequestBudgetScalarFieldEnum = {
+  day: 'day',
+  used: 'used'
+} as const
+
+export type RcaRequestBudgetScalarFieldEnum = (typeof RcaRequestBudgetScalarFieldEnum)[keyof typeof RcaRequestBudgetScalarFieldEnum]
+
+
+export const IncidentPipelineStageScalarFieldEnum = {
+  id: 'id',
+  incidentId: 'incidentId',
+  collectionId: 'collectionId',
+  kind: 'kind',
+  state: 'state',
+  inputId: 'inputId',
+  version: 'version',
+  configuration: 'configuration',
+  resultId: 'resultId',
+  failureCode: 'failureCode',
+  availableAt: 'availableAt',
+  claimToken: 'claimToken',
+  attempts: 'attempts',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type IncidentPipelineStageScalarFieldEnum = (typeof IncidentPipelineStageScalarFieldEnum)[keyof typeof IncidentPipelineStageScalarFieldEnum]
 
 
 export const IncidentRemediationPlanScalarFieldEnum = {
@@ -1582,6 +1766,13 @@ export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaM
 
 
 /**
+ * Reference to a field of type 'Boolean'
+ */
+export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+
+
+
+/**
  * Reference to a field of type 'AlertStatus'
  */
 export type EnumAlertStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AlertStatus'>
@@ -1680,9 +1871,30 @@ export type ListEnumRootCauseExecutionStateFieldRefInput<$PrismaModel> = FieldRe
 
 
 /**
- * Reference to a field of type 'Boolean'
+ * Reference to a field of type 'IncidentPipelineStageKind'
  */
-export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+export type EnumIncidentPipelineStageKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'IncidentPipelineStageKind'>
+
+
+
+/**
+ * Reference to a field of type 'IncidentPipelineStageKind[]'
+ */
+export type ListEnumIncidentPipelineStageKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'IncidentPipelineStageKind[]'>
+
+
+
+/**
+ * Reference to a field of type 'IncidentPipelineStageState'
+ */
+export type EnumIncidentPipelineStageStateFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'IncidentPipelineStageState'>
+
+
+
+/**
+ * Reference to a field of type 'IncidentPipelineStageState[]'
+ */
+export type ListEnumIncidentPipelineStageStateFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'IncidentPipelineStageState[]'>
 
 
 
@@ -1886,6 +2098,8 @@ export type GlobalOmitConfig = {
   incidentContext?: Prisma.IncidentContextOmit
   incidentEvidenceAnalysis?: Prisma.IncidentEvidenceAnalysisOmit
   incidentRootCauseAnalysis?: Prisma.IncidentRootCauseAnalysisOmit
+  rcaRequestBudget?: Prisma.RcaRequestBudgetOmit
+  incidentPipelineStage?: Prisma.IncidentPipelineStageOmit
   incidentRemediationPlan?: Prisma.IncidentRemediationPlanOmit
   incidentRemediationExecution?: Prisma.IncidentRemediationExecutionOmit
   incidentRemediationExecutionEvent?: Prisma.IncidentRemediationExecutionEventOmit

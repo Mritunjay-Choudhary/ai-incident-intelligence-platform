@@ -2,7 +2,15 @@ global:
   resolve_timeout: 5m
 
 route:
-  receiver: default-receiver
+  receiver: incident-ingestion
+  group_by: [service, alertname]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 4h
 
 receivers:
-  - name: default-receiver
+  - name: incident-ingestion
+    webhook_configs:
+      - url: http://incident-ingestion:3002/api/v1/alerts/webhook
+        send_resolved: true
+        max_alerts: 25

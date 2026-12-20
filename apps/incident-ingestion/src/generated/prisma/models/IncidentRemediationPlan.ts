@@ -485,10 +485,6 @@ export type IncidentRemediationPlanUncheckedUpdateManyWithoutRootCauseAnalysisNe
   deleteMany?: Prisma.IncidentRemediationPlanScalarWhereInput | Prisma.IncidentRemediationPlanScalarWhereInput[]
 }
 
-export type BoolFieldUpdateOperationsInput = {
-  set?: boolean
-}
-
 export type IncidentRemediationPlanCreateNestedOneWithoutExecutionsInput = {
   create?: Prisma.XOR<Prisma.IncidentRemediationPlanCreateWithoutExecutionsInput, Prisma.IncidentRemediationPlanUncheckedCreateWithoutExecutionsInput>
   connectOrCreate?: Prisma.IncidentRemediationPlanCreateOrConnectWithoutExecutionsInput

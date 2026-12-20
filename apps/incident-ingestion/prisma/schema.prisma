@@ -56,10 +56,12 @@ model Incident {
   updatedAt  DateTime         @updatedAt
   resolvedAt DateTime?
   initialContextCollectionId String? @unique @db.Uuid
+  pipelineEligible Boolean @default(false)
 
   alerts IncidentAlert[]
   outbox Outbox[]
   contexts IncidentContext[]
+  pipelineStages IncidentPipelineStage[]
 
   @@index([status])
   @@index([service])
@@ -119,6 +121,8 @@ model Outbox {
   createdAt      DateTime     @default(now())
   lastAttemptAt  DateTime?
   dispatchedAt   DateTime?
+  collectionFinalizedAt DateTime?
+  collectionFailureCode String?
   claimToken     String?      @db.Uuid
   leaseExpiresAt DateTime?
 
@@ -126,6 +130,7 @@ model Outbox {
 
   @@index([status, leaseExpiresAt, createdAt])
   @@index([incidentId])
+  @@index([status, collectionFinalizedAt, id], map: "outbox_unfinalized_collection_idx")
 }
 
 model IncidentContext {
@@ -147,9 +152,11 @@ model IncidentContext {
   tracesError    Json?                 @db.JsonB
   createdAt      DateTime              @default(now())
   updatedAt      DateTime              @updatedAt
+  finalizedAt    DateTime?
 
   incident Incident @relation(fields: [incidentId], references: [id], onDelete: Restrict)
   analyses IncidentEvidenceAnalysis[]
+  pipelineStages IncidentPipelineStage[]
 
   @@index([incidentId, capturedAt])
 }
@@ -195,6 +202,7 @@ model IncidentRootCauseAnalysis {
   leaseExpiresAt     DateTime?
   reservations       Int                     @default(1)
   attempts           Int                     @default(0)
+  automatic          Boolean                 @default(false)
   result             Json?                   @db.JsonB
   usage              Json?                   @db.JsonB
   failureCode        String?
@@ -205,6 +213,52 @@ model IncidentRootCauseAnalysis {
   remediationPlans IncidentRemediationPlan[]
 
   @@index([evidenceAnalysisId])
+  @@index([automatic, state, leaseExpiresAt], map: "rca_automatic_in_flight_idx")
+}
+
+model RcaRequestBudget {
+  day  DateTime @id @db.Date
+  used Int
+}
+
+enum IncidentPipelineStageKind {
+  ANALYSIS
+  RCA
+  RECOMMENDATION
+}
+
+enum IncidentPipelineStageState {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  QUOTA_DEFERRED
+  UNCERTAIN
+  SKIPPED
+}
+
+model IncidentPipelineStage {
+  id            String                     @id @db.Char(64)
+  incidentId    String                     @db.Uuid
+  collectionId  String                     @db.Uuid
+  kind          IncidentPipelineStageKind
+  state         IncidentPipelineStageState @default(PENDING)
+  inputId       String                     @db.Uuid
+  version       String                     @db.Char(64)
+  configuration Json                       @default("{}")
+  resultId      String?                    @db.Uuid
+  failureCode   String?
+  availableAt   DateTime?                  @default(now())
+  claimToken    String?                    @db.Uuid
+  attempts      Int                        @default(0)
+  createdAt     DateTime                   @default(now())
+  updatedAt     DateTime                   @updatedAt
+
+  incident Incident        @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+  context  IncidentContext @relation(fields: [collectionId], references: [collectionId], onDelete: Restrict)
+
+  @@index([state, availableAt, id], map: "pipeline_stage_poll_idx")
+  @@index([incidentId, collectionId])
 }
 
 model IncidentRemediationPlan {

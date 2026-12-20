@@ -104,6 +104,11 @@ export type UuidNullableFilter<$PrismaModel = never> = {
   not?: Prisma.NestedUuidNullableFilter<$PrismaModel> | string | null
 }
 
+export type BoolFilter<$PrismaModel = never> = {
+  equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBoolFilter<$PrismaModel> | boolean
+}
+
 export type SortOrderInput = {
   sort: Prisma.SortOrder
   nulls?: Prisma.NullsOrder
@@ -221,6 +226,14 @@ export type UuidNullableWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
   _min?: Prisma.NestedStringNullableFilter<$PrismaModel>
   _max?: Prisma.NestedStringNullableFilter<$PrismaModel>
+}
+
+export type BoolWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedBoolFilter<$PrismaModel>
+  _max?: Prisma.NestedBoolFilter<$PrismaModel>
 }
 
 export type EnumAlertStatusFilter<$PrismaModel = never> = {
@@ -437,17 +450,38 @@ export type EnumRootCauseExecutionStateWithAggregatesFilter<$PrismaModel = never
   _max?: Prisma.NestedEnumRootCauseExecutionStateFilter<$PrismaModel>
 }
 
-export type BoolFilter<$PrismaModel = never> = {
-  equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
-  not?: Prisma.NestedBoolFilter<$PrismaModel> | boolean
+export type EnumIncidentPipelineStageKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.IncidentPipelineStageKind | Prisma.EnumIncidentPipelineStageKindFieldRefInput<$PrismaModel>
+  in?: $Enums.IncidentPipelineStageKind[] | Prisma.ListEnumIncidentPipelineStageKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.IncidentPipelineStageKind[] | Prisma.ListEnumIncidentPipelineStageKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumIncidentPipelineStageKindFilter<$PrismaModel> | $Enums.IncidentPipelineStageKind
 }
 
-export type BoolWithAggregatesFilter<$PrismaModel = never> = {
-  equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
-  not?: Prisma.NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
+export type EnumIncidentPipelineStageStateFilter<$PrismaModel = never> = {
+  equals?: $Enums.IncidentPipelineStageState | Prisma.EnumIncidentPipelineStageStateFieldRefInput<$PrismaModel>
+  in?: $Enums.IncidentPipelineStageState[] | Prisma.ListEnumIncidentPipelineStageStateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.IncidentPipelineStageState[] | Prisma.ListEnumIncidentPipelineStageStateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumIncidentPipelineStageStateFilter<$PrismaModel> | $Enums.IncidentPipelineStageState
+}
+
+export type EnumIncidentPipelineStageKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.IncidentPipelineStageKind | Prisma.EnumIncidentPipelineStageKindFieldRefInput<$PrismaModel>
+  in?: $Enums.IncidentPipelineStageKind[] | Prisma.ListEnumIncidentPipelineStageKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.IncidentPipelineStageKind[] | Prisma.ListEnumIncidentPipelineStageKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumIncidentPipelineStageKindWithAggregatesFilter<$PrismaModel> | $Enums.IncidentPipelineStageKind
   _count?: Prisma.NestedIntFilter<$PrismaModel>
-  _min?: Prisma.NestedBoolFilter<$PrismaModel>
-  _max?: Prisma.NestedBoolFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumIncidentPipelineStageKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumIncidentPipelineStageKindFilter<$PrismaModel>
+}
+
+export type EnumIncidentPipelineStageStateWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.IncidentPipelineStageState | Prisma.EnumIncidentPipelineStageStateFieldRefInput<$PrismaModel>
+  in?: $Enums.IncidentPipelineStageState[] | Prisma.ListEnumIncidentPipelineStageStateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.IncidentPipelineStageState[] | Prisma.ListEnumIncidentPipelineStageStateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumIncidentPipelineStageStateWithAggregatesFilter<$PrismaModel> | $Enums.IncidentPipelineStageState
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumIncidentPipelineStageStateFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumIncidentPipelineStageStateFilter<$PrismaModel>
 }
 
 export type EnumRemediationExecutionStateFilter<$PrismaModel = never> = {
@@ -580,6 +614,11 @@ export type NestedUuidNullableFilter<$PrismaModel = never> = {
   not?: Prisma.NestedUuidNullableFilter<$PrismaModel> | string | null
 }
 
+export type NestedBoolFilter<$PrismaModel = never> = {
+  equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBoolFilter<$PrismaModel> | boolean
+}
+
 export type NestedUuidWithAggregatesFilter<$PrismaModel = never> = {
   equals?: string | Prisma.StringFieldRefInput<$PrismaModel>
   in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
@@ -710,6 +749,14 @@ export type NestedUuidNullableWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
   _min?: Prisma.NestedStringNullableFilter<$PrismaModel>
   _max?: Prisma.NestedStringNullableFilter<$PrismaModel>
+}
+
+export type NestedBoolWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedBoolFilter<$PrismaModel>
+  _max?: Prisma.NestedBoolFilter<$PrismaModel>
 }
 
 export type NestedEnumAlertStatusFilter<$PrismaModel = never> = {
@@ -872,17 +919,38 @@ export type NestedEnumRootCauseExecutionStateWithAggregatesFilter<$PrismaModel =
   _max?: Prisma.NestedEnumRootCauseExecutionStateFilter<$PrismaModel>
 }
 
-export type NestedBoolFilter<$PrismaModel = never> = {
-  equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
-  not?: Prisma.NestedBoolFilter<$PrismaModel> | boolean
+export type NestedEnumIncidentPipelineStageKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.IncidentPipelineStageKind | Prisma.EnumIncidentPipelineStageKindFieldRefInput<$PrismaModel>
+  in?: $Enums.IncidentPipelineStageKind[] | Prisma.ListEnumIncidentPipelineStageKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.IncidentPipelineStageKind[] | Prisma.ListEnumIncidentPipelineStageKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumIncidentPipelineStageKindFilter<$PrismaModel> | $Enums.IncidentPipelineStageKind
 }
 
-export type NestedBoolWithAggregatesFilter<$PrismaModel = never> = {
-  equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
-  not?: Prisma.NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
+export type NestedEnumIncidentPipelineStageStateFilter<$PrismaModel = never> = {
+  equals?: $Enums.IncidentPipelineStageState | Prisma.EnumIncidentPipelineStageStateFieldRefInput<$PrismaModel>
+  in?: $Enums.IncidentPipelineStageState[] | Prisma.ListEnumIncidentPipelineStageStateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.IncidentPipelineStageState[] | Prisma.ListEnumIncidentPipelineStageStateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumIncidentPipelineStageStateFilter<$PrismaModel> | $Enums.IncidentPipelineStageState
+}
+
+export type NestedEnumIncidentPipelineStageKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.IncidentPipelineStageKind | Prisma.EnumIncidentPipelineStageKindFieldRefInput<$PrismaModel>
+  in?: $Enums.IncidentPipelineStageKind[] | Prisma.ListEnumIncidentPipelineStageKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.IncidentPipelineStageKind[] | Prisma.ListEnumIncidentPipelineStageKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumIncidentPipelineStageKindWithAggregatesFilter<$PrismaModel> | $Enums.IncidentPipelineStageKind
   _count?: Prisma.NestedIntFilter<$PrismaModel>
-  _min?: Prisma.NestedBoolFilter<$PrismaModel>
-  _max?: Prisma.NestedBoolFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumIncidentPipelineStageKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumIncidentPipelineStageKindFilter<$PrismaModel>
+}
+
+export type NestedEnumIncidentPipelineStageStateWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.IncidentPipelineStageState | Prisma.EnumIncidentPipelineStageStateFieldRefInput<$PrismaModel>
+  in?: $Enums.IncidentPipelineStageState[] | Prisma.ListEnumIncidentPipelineStageStateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.IncidentPipelineStageState[] | Prisma.ListEnumIncidentPipelineStageStateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumIncidentPipelineStageStateWithAggregatesFilter<$PrismaModel> | $Enums.IncidentPipelineStageState
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumIncidentPipelineStageStateFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumIncidentPipelineStageStateFilter<$PrismaModel>
 }
 
 export type NestedEnumRemediationExecutionStateFilter<$PrismaModel = never> = {

@@ -300,6 +300,7 @@ async function persistPayloadInTransaction(transaction, payload) {
       // OPEN avoids claiming resolution for an incomplete first notification.
       status: "OPEN",
       resolvedAt: null,
+      pipelineEligible: true,
     },
     update: {
       title: incidentFields.title,
