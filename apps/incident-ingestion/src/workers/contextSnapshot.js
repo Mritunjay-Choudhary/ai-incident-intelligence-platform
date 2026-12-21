@@ -91,44 +91,50 @@ function jsonValue(value) {
   return value ?? Prisma.DbNull;
 }
 
-export async function persistContextSnapshot(prismaClient, snapshot, incoming, { lastAttempt, finalize } = {}) {
+export async function persistContextSnapshot(prismaClient, snapshot, incoming, options = {}) {
+  return prismaClient.$transaction((tx) => writeContextSnapshot(tx, snapshot, incoming, options), {
+    isolationLevel: "ReadCommitted",
+  });
+}
+
+export async function writeContextSnapshot(transaction, snapshot, incoming, {
+  lastAttempt, finalize,
+} = {}) {
   if (Object.keys(incoming).length === 0 && !finalize) return snapshot;
   const { collectionId, incidentId } = snapshot;
   const where = { collectionId };
-  return prismaClient.$transaction(async (transaction) => {
-    // Serialize merges for this collection. Backend requests have already finished.
-    await transaction.$queryRaw`
-      SELECT "id" FROM "IncidentContext" WHERE "collectionId" = ${collectionId}::uuid FOR NO KEY UPDATE
-    `;
-    const existing = assertIncident(await transaction.incidentContext.findUniqueOrThrow({ where }), incidentId);
-    if (existing.finalizedAt) return existing;
-    const window = { start: existing.windowStart, end: existing.windowEnd };
-    const updates = {};
-    const results = CONTEXT_SOURCES.map((source) => {
-      const current = getSourceResult(existing, source);
-      if (!incoming[source]) return current;
-      // Old metrics retries sometimes stored data from a different window. Retain
-      // that evidence with its original timestamps when starting a fresh merge.
-      const sameWindow = resultUsesWindow(current, window);
-      const legacyEvidence = sameWindow ? current.data?.legacyEvidence : current.data;
-      let merged = sameWindow ? mergeSourceResult(source, current, incoming[source]) : incoming[source];
-      if (legacyEvidence && merged !== current) {
-        merged = { ...merged, data: { ...merged.data, legacyEvidence } };
-      }
-      if (!isDeepStrictEqual(merged, current)) {
-        updates[`${source}Status`] = merged.status;
-        updates[`${source}Data`] = jsonValue(merged.data);
-        updates[`${source}Error`] = jsonValue(merged.error);
-      }
-      return merged;
-    });
-    const persisted = Object.keys(updates).length === 0 ? existing : await transaction.incidentContext.update({
-      where,
-      data: { ...updates, status: overallContextStatus(results) },
-    });
-    if (finalize && (lastAttempt || !results.some(({ error }) => shouldRetryCollectionError(error)))) {
-      return finalize(transaction, persisted);
+  // Serialize merges for this collection. Backend requests have already finished.
+  await transaction.$queryRaw`
+    SELECT "id" FROM "IncidentContext" WHERE "collectionId" = ${collectionId}::uuid FOR NO KEY UPDATE
+  `;
+  const existing = assertIncident(await transaction.incidentContext.findUniqueOrThrow({ where }), incidentId);
+  if (existing.finalizedAt) return existing;
+  const window = { start: existing.windowStart, end: existing.windowEnd };
+  const updates = {};
+  const results = CONTEXT_SOURCES.map((source) => {
+    const current = getSourceResult(existing, source);
+    if (!incoming[source]) return current;
+    // Old metrics retries sometimes stored data from a different window. Retain
+    // that evidence with its original timestamps when starting a fresh merge.
+    const sameWindow = resultUsesWindow(current, window);
+    const legacyEvidence = sameWindow ? current.data?.legacyEvidence : current.data;
+    let merged = sameWindow ? mergeSourceResult(source, current, incoming[source]) : incoming[source];
+    if (legacyEvidence && merged !== current) {
+      merged = { ...merged, data: { ...merged.data, legacyEvidence } };
     }
-    return persisted;
-  }, { isolationLevel: "ReadCommitted" });
+    if (!isDeepStrictEqual(merged, current)) {
+      updates[`${source}Status`] = merged.status;
+      updates[`${source}Data`] = jsonValue(merged.data);
+      updates[`${source}Error`] = jsonValue(merged.error);
+    }
+    return merged;
+  });
+  const persisted = Object.keys(updates).length === 0 ? existing : await transaction.incidentContext.update({
+    where,
+    data: { ...updates, status: overallContextStatus(results) },
+  });
+  if (finalize && (lastAttempt || !results.some(({ error }) => shouldRetryCollectionError(error)))) {
+    return finalize(transaction, persisted);
+  }
+  return persisted;
 }

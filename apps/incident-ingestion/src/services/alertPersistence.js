@@ -6,14 +6,14 @@ const ALERT_STATUS_MAP = {
   resolved: "RESOLVED",
 };
 
-const INCIDENT_SEVERITY_MAP = {
+const INCIDENT_SEVERITY_MAP = Object.assign(Object.create(null), {
   critical: "CRITICAL",
   high: "HIGH",
   medium: "MEDIUM",
   warning: "MEDIUM",
   low: "LOW",
   info: "LOW",
-};
+});
 
 const INCIDENT_SEVERITY_RANK = {
   LOW: 1,

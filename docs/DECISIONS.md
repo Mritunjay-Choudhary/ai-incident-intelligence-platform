@@ -1,5 +1,12 @@
 # Architecture decisions
 
+## Milestone 22.2
+
+- Keep the collection ID and window immutable and the Redis job ID deterministic. Record publication, repair and processing allowances in PostgreSQL so a Redis restart or retention cleanup cannot reset the retry budget. A successful Redis lookup must confirm absence before repair. Terminal jobs settle the durable state.
+- Fence collection and downstream writes with expiring PostgreSQL tokens. Store stage results and successor work together. Keep the separate RCA reservation authoritative for provider execution so a replacement stage can observe or publish the stored result without repeating the call.
+- Keep guarded operator recovery on the trusted shell. A confirmed missing job can get one extra initial publication. Exhausted deterministic stages can get one additional allowance. Uncertain provider and remediation effects need observation or review. A remediation reconciliation race returns the stored audit outcome.
+- Use bounded polling, a shared worker pool and cached aggregate health metrics. Redis append-only persistence reduces queue loss, and bounded terminal retention limits Redis growth. PostgreSQL supplies deduplication and preserves inspection history after Redis records expire. [Recovery architecture](ARCHITECTURE.md#worker-operation-and-recovery)
+
 ## Milestone 22.1
 
 - Keep BullMQ for telemetry collection. Use the PostgreSQL stage table as the downstream queue so a successful artifact and its successor can commit together. The worker claims due stages with row locks and expiring ownership. Downstream progress can resume from PostgreSQL through a Redis interruption.

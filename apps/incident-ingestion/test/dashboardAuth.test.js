@@ -125,4 +125,7 @@ test("no account fallback on invalid configuration and no mutations by default",
   assert.equal((await legacy.call("/session", 200)).data.authenticationRequired, false);
   await legacy.call("/executions/" + "a".repeat(64), 401);
   await legacy.call("/login", 405, login, challenge);
+  const production = await start(t, { users: "", mutationsEnabled: false, requireAccounts: true });
+  await production.call("/session", 503);
+  await production.call("/incidents", 503, undefined, { "x-user": "tester", "x-role": "approver" });
 });

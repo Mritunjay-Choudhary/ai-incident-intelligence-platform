@@ -367,6 +367,40 @@ test("records timeout, readback failure and crash recovery without replaying the
   }
 });
 
+test("concurrent remediation reconciliation and a lost commit acknowledgement reuse the single audit outcome", async () => {
+  const input = await seed();
+  const mock = simulatorMock(input.now);
+  const { executor, row } = await approved(input, mock);
+  await executor.execute(row.id, "executor");
+  mock.fixture.now += 90_000;
+
+  const bothReading = Promise.withResolvers();
+  let readers = 0;
+  const client = {
+    ...mock.client,
+    async observePayments(...args) {
+      if (++readers === 2) bothReading.resolve();
+      await bothReading.promise;
+      return mock.client.observePayments(...args);
+    },
+  };
+  const interrupted = {
+    incidentRemediationExecution: prisma.incidentRemediationExecution,
+    async $transaction(...args) {
+      await prisma.$transaction(...args);
+      throw new Error("Lost acknowledgement after reconciliation commit");
+    },
+  };
+  const [first, second] = await Promise.all([
+    remediationExecutions(interrupted, client, mock.clock).reconcile(row.id, "observer"),
+    remediationExecutions(prisma, client, mock.clock).reconcile(row.id, "observer"),
+  ]);
+  assert.equal(first.version, second.version);
+  assert.equal(first.outcome.recovery.status, "SYMPTOM_BELOW_THRESHOLD");
+  assert.equal((await executor.status(row.id)).events.filter(({ type }) => type === "RECONCILED").length, 1);
+  assert.equal(posts(mock), 1);
+});
+
 test("records no effect only after the unchanged target observes the deadline and no recovery without traffic", async () => {
   const first = await seed();
   const lost = simulatorMock(first.now);

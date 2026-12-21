@@ -9,7 +9,9 @@ import { metricsHandler, metricsMiddleware } from "./metrics.js";
 import { isSpanContextValid, trace } from "@opentelemetry/api";
 
 const app = express();
+app.disable("x-powered-by");
 const PORT = process.env.PORT || 5001;
+const HOST = process.env.SIMULATOR_HOST ?? "127.0.0.1";
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 let isReady = true;
 let shutdownStarted = false;
@@ -119,16 +121,10 @@ function logRequestError(error, req, statusCode) {
 
   const rawName = typeof error?.name === "string" ? error.name : "Error";
   const rawCode = typeof error?.code === "string" ? error.code : undefined;
-  const rawMessage = typeof error?.message === "string"
-    ? error.message
-    : "Non-Error value passed to error handler";
-
   log("error", "Request failed", {
     statusCode,
     errorName: /^[A-Za-z][A-Za-z0-9_.]{0,63}$/.test(rawName) ? rawName : "Error",
     ...(rawCode && /^[A-Za-z0-9_.-]{1,64}$/.test(rawCode) ? { errorCode: rawCode } : {}),
-    errorMessage: redactSensitiveText(rawMessage),
-    ...(typeof error?.stack === "string" ? { stack: redactSensitiveText(error.stack) } : {}),
   }, req);
 }
 
@@ -189,8 +185,8 @@ app.use((req, res, next) => {
 
 app.use(metricsMiddleware);
 
-const requireFaultAdmin = registerRemediationFaultRoutes(app, express.json({ limit: "1kb" }));
-app.use(express.json());
+const requireFaultAdmin = registerRemediationFaultRoutes(app, express.json({ limit: "1kb", inflate: false }));
+const parseJson = express.json({ limit: "2kb", inflate: false });
 
 app.get("/metrics", metricsHandler);
 
@@ -225,7 +221,7 @@ app.get("/ready", (req, res) => {
 
 // Development-only endpoint for manually exercising readiness checks.
 if (process.env.NODE_ENV !== "production") {
-  app.post("/api/dev/readiness", (req, res, next) => {
+  app.post("/api/dev/readiness", requireFaultAdmin, parseJson, (req, res, next) => {
     const { ready } = req.body || {};
 
     if (typeof ready !== "boolean") {
@@ -255,7 +251,7 @@ app.get("/api/faults", requireFaultAdmin, (req, res) => {
 });
 
 // Enable or disable error injection
-app.post("/api/faults/error", requireFaultAdmin, (req, res, next) => {
+app.post("/api/faults/error", requireFaultAdmin, parseJson, (req, res, next) => {
   const { enabled } = req.body || {};
 
   if (typeof enabled !== "boolean") {
@@ -275,7 +271,7 @@ app.post("/api/faults/error", requireFaultAdmin, (req, res, next) => {
 });
 
 // Enable or disable latency injection
-app.post("/api/faults/latency", requireFaultAdmin, (req, res, next) => {
+app.post("/api/faults/latency", requireFaultAdmin, parseJson, (req, res, next) => {
   const { enabled, delayMs } = req.body || {};
 
   if (typeof enabled !== "boolean") {
@@ -318,11 +314,11 @@ app.use("/api/payments", (req, res, next) => {
 });
 
 // Payment endpoint
-app.post("/api/payments", (req, res, next) => {
+app.post("/api/payments", parseJson, (req, res, next) => {
   const { orderId, amount } = req.body || {};
 
-  if (typeof orderId !== "string" || orderId.trim().length === 0) {
-    return next(createHttpError(400, "orderId must be a non-empty string"));
+  if (typeof orderId !== "string" || orderId.trim().length === 0 || orderId.length > 128) {
+    return next(createHttpError(400, "orderId must be a non-empty string of at most 128 characters"));
   }
 
   if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
@@ -349,7 +345,7 @@ app.post("/api/payments", (req, res, next) => {
 });
 
 // Manual error endpoint kept for direct testing
-app.get("/api/payments/test-error", (req, res, next) => {
+app.get("/api/payments/test-error", requireFaultAdmin, (req, res, next) => {
   return next(createHttpError(
     500,
     "Payment processing failed",
@@ -366,9 +362,9 @@ app.use((err, req, res, next) => {
 
   const statusCode = Number.isInteger(err.statusCode)
     ? err.statusCode
-    : (err.status === 400 ? 400 : 500);
+    : ([400, 413, 415].includes(err.status) ? err.status : 500);
   const publicMessage = err.publicMessage
-    || (statusCode === 400 ? "Invalid request body" : "Internal server error");
+    || (statusCode < 500 ? "Invalid request body" : "Internal server error");
 
   logRequestError(err, req, statusCode);
 
@@ -379,7 +375,7 @@ app.use((err, req, res, next) => {
   });
 });
 
-const server = createServer(app);
+const server = createServer({ headersTimeout: 10_000, requestTimeout: 15_000 }, app);
 
 function shutdown(signal) {
   if (shutdownStarted) {
@@ -428,6 +424,6 @@ function shutdown(signal) {
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   log("info", `Payment service running on port ${PORT}`);
 });

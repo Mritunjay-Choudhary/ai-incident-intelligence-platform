@@ -14,3 +14,7 @@ receivers:
       - url: http://incident-ingestion:3002/api/v1/alerts/webhook
         send_resolved: true
         max_alerts: 25
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /run/secrets/alertmanager_webhook_token

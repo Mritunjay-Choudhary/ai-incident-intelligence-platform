@@ -1,5 +1,5 @@
-
-node_modules
-npm-debug.log
-.env
-.git
+*
+!package.json
+!package-lock.json
+!src/
+!src/**

@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: m222-disposable
+      POSTGRES_DB: m222_reliability
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${M222_PG_PORT:?}:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "m222_reliability"]
+      interval: 1s
+      timeout: 1s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    tmpfs:
+      - /data
+    ports:
+      - "127.0.0.1:${M222_REDIS_PORT:?}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 1s
+      retries: 20
+  worker:
+    profiles: ["worker-signal"]
+    image: ai-incident-intelligence-platform-incident-ingestion:latest
+    pull_policy: never
+    command: ["node", "src/workers/contextWorker.js"]
+    stop_grace_period: 65s
+    environment:
+      DATABASE_URL: postgresql://postgres:m222-disposable@postgres:5432/m222_reliability
+      REDIS_URL: redis://redis:6379
+      AUTO_RCA_ENABLED: "false"
+      REMEDIATION_EXECUTION_ENABLED: "false"
+    volumes:
+      - ../../apps/incident-ingestion/src:/app/src:ro
+      - ../../apps/incident-ingestion/dist:/app/dist:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health').then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+volumes:
+  postgres-data:

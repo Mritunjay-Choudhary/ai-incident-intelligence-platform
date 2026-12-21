@@ -15,9 +15,14 @@ const { Pool } = pg;
 dns.setDefaultResultOrder("ipv4first");
 net.setDefaultAutoSelectFamily(false);
 
+const poolMax = Number(process.env.DATABASE_POOL_MAX ?? 10);
+if (!Number.isSafeInteger(poolMax) || poolMax < 1 || poolMax > 20) {
+  throw new RangeError("Invalid DATABASE_POOL_MAX");
+}
+
 export const databasePool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  max: 10,
+  max: poolMax,
   connectionTimeoutMillis: 10_000,
   idleTimeoutMillis: 10_000,
   keepAlive: true,

@@ -26,6 +26,11 @@ export const useSession = () => useContext(SessionContext)
 const changeKey = 'dashboard-session-change'
 
 export function SessionGate({ children }: { children: ReactNode }) {
+  if (import.meta.env.MODE === 'demo') return children
+  return <PrivateSessionGate>{children}</PrivateSessionGate>
+}
+
+function PrivateSessionGate({ children }: { children: ReactNode }) {
   const client = useQueryClient()
   const [generation, setGeneration] = useState(0)
   useEffect(() => {
@@ -128,10 +133,19 @@ function SessionBoundary({ children }: { children: ReactNode }) {
 }
 
 export function Account() {
+  if (import.meta.env.MODE === 'demo') return <ReadOnlyAccount />
+  return <PrivateAccount />
+}
+
+function ReadOnlyAccount() {
+  return <div className="rail-foot"><Eye size={17} /> Read-only access</div>
+}
+
+function PrivateAccount() {
   const { user, csrfToken, mutationsEnabled } = useSession()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-  if (!user || !csrfToken) return <div className="rail-foot"><Eye size={17} /> Read-only access</div>
+  if (!user || !csrfToken) return <ReadOnlyAccount />
   return (
     <div className="rail-foot">
       <div className="grid gap-1 min-w-0 wrap-anywhere">

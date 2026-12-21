@@ -2,11 +2,46 @@
 
 ## Current verification status
 
+### Milestone 22.3 — deployment security hardening
+
+The portfolio dashboard builds for Vercel and uses a distinct Render API with six allowlisted data reads. A SQL-created reader accesses the synthetic demo schema in a separate Neon project. The private Compose stack uses authenticated webhook delivery, loopback-only publication, a private queue network, and Alloy logging without host Docker Engine access. [Deployment setup](DEPLOYMENT.md)
+
+### Milestone 22.2.6 — final reliability acceptance
+
+The pending recovery migration now wraps both table changes in one transaction. A disposable PostgreSQL 17 test forced the second table lock to time out, verified that both changes rolled back, and reapplied after recording the failed attempt as rolled back. The upgrade preserved seven representative pre-recovery records and existing attempts, leases and results. Four new integer counters default to zero or use the schema's existing lifetime attempt counters as appropriate. The nullable lease, claim and recovery fields remain unset on older rows. Prisma reported zero schema drift. Stop old writers and workers before applying the migration and start the updated binaries after it commits. [Native reproduction](../scripts/m222/README.md)
+
+An authenticated local alert reached two persisted recommendations in **22.862 seconds** from Outbox creation. The smoke used the simulator, Prometheus, Alertmanager, socket-free Alloy, Loki, Jaeger, PostgreSQL, Redis, two hardened workers and an offline RCA fixture. One dispatch and one collection attempt completed with no repairs. The run recorded 321 payment error logs, 100 error spans across 50 traces and supported RCA citations. Restoring baseline resolved the incident. The unauthenticated replay added no event, two authenticated duplicates added two resolved events, and repeated BullMQ processing preserved the artifacts. No remediation execution was created. [Live and native verification](../scripts/m222/README.md#live-alert-to-recommendation-smoke-test)
+
+### Milestone 22.2 — production reliability and failure recovery
+
+PostgreSQL now fences collection and stage writes and holds retry budgets that survive queue loss. The worker republish path requires a successful Redis lookup confirming the job is missing. Terminal queue and stage outcomes retain evidence and sanitized failure information. An expired provider dispatch lease remains uncertain. The current stage can reconcile a stored RCA result without another provider call. The dashboard displays durable progress and recovery uses guarded shell commands. [Recovery architecture](ARCHITECTURE.md#worker-operation-and-recovery)
+
+The additive `20261221180000_harden_pipeline_recovery` migration adds six nullable or defaulted fields. It uses the existing dispatch, reconciliation, stage and RCA indexes. Migration deployment and schema comparison passed on disposable PostgreSQL 17. The Neon database and historical Neon records were outside the verification run.
+
+| Scenario | Verification |
+| --- | --- |
+| Redis unavailable before publish | Stopped the Redis 7 container. The Outbox remained pending and published after Redis returned. |
+| Lost publish acknowledgement | Redis accepted the real job and the runner injected an error before PostgreSQL acknowledgement. Retrying used the same job ID. |
+| Queue loss after dispatch | Restarted disposable Redis without persistence. Six concurrent reconcilers reserved one repair. Confirmed absent jobs were republished and finalized collections stayed closed. Unit tests also covered waiting, delayed, active, prioritized, waiting-children, inconclusive and terminal states. |
+| Worker killed before and after commit | Killed subprocesses while a real PostgreSQL transaction was parked before commit and after commit before the BullMQ acknowledgement. Verified rollback, restart, immutable windows and a single successor. |
+| PostgreSQL interruption and abandoned claims | Stopped PostgreSQL with an open collection transaction. Verified rollback and pool recovery after restart. Killed a stage claimant and advanced the lease deadline in the fixture. Concurrent claims selected one owner and a stale token produced no result. |
+| Retry exhaustion and permanent failure | Combined native Redis loss with synthetic transient collector responses. The collection stopped at five durable attempts and kept successful evidence. A permanent source result did not retry. Guarded dispatch recovery succeeded once. Backend regressions exercised bounded stage retries and permanent input rejection. |
+| RCA capacity and uncertainty | Verified native quota deferral, killed the process after entering a local mock provider, and advanced its persisted lease deadline. The stage became uncertain with no provider replay or recommendation. Backend regressions covered durable RCA concurrency and reconciliation races. |
+| Graceful shutdown and preserved history | Drained an active collection on shutdown, restarted the worker and completed the pending downstream result. Verified native Linux SIGTERM in the application container. Historical snapshot and analysis matched the originals and the database had zero remediation execution records. |
+
+Verification passed on Node 24 with 229 backend, 43 frontend and seven configuration and fixture tests, plus eight native scenarios. The Chrome fixture suite, dashboard TypeScript and production build, ingestion image build, Prisma validation, Compose configurations, Prometheus rules and Alertmanager route checks passed. Worker health exposes aggregate counts on the private network. Compose defaults to a six-connection worker pool, bounded polling and Redis append-only storage with bounded terminal job retention. [Native verification runner](../scripts/m222/README.md)
+
+The earlier native run used local provider and telemetry fixtures. Final acceptance above adds a live telemetry run of the hardened version. Hosted Vercel, Render and demonstration Neon connectivity await provisioning.
+
+### Milestone 22.1.1 — live automated pipeline acceptance
+
+The isolated stack processed a real payment error alert through Prometheus, Alertmanager, the Outbox and BullMQ. Native PostgreSQL recorded all three downstream stages, matching transaction identifiers at each handoff, and zero remediation executions. The recommendation committed 20.289 seconds after Outbox creation. The simulator returned to baseline, Alertmanager delivered resolution, and payment test traffic stopped. [Acceptance report and screenshots](acceptance/milestone-22-1-1.md)
+
 ### Milestone 22.1 — automated incident intelligence
 
 The worker finalizes context collection, analyzes persisted evidence, optionally runs validated RCA and generates a recommendation. PostgreSQL stores downstream stages and their handoffs. BullMQ continues to deliver collection jobs. Automatic RCA defaults to disabled and historical incidents remain outside the automated pipeline. The Evidence view reports recorded progress, including a partial collection, quota deferral and uncertain provider outcome. [Architecture](ARCHITECTURE.md#automated-incident-intelligence)
 
-The additive migration `20261221120000_add_incident_pipeline` adds eligibility and finalization fields, a stage queue and a daily automatic RCA budget. Run migration commands only after confirming the target database. Remote migration and the final live Gemini evaluation remain deferred.
+The additive migration `20261221120000_add_incident_pipeline` adds eligibility and finalization fields, a stage queue and a daily automatic RCA budget. The Neon deployment was already complete when Milestone 22.1.1 began. Acceptance applied the migrations to disposable PostgreSQL. The final live Gemini evaluation remains deferred.
 
 Verification passed with 220 backend tests, 42 frontend tests and five configuration tests. The headless Chrome fixture suite, TypeScript, the production build, Prisma validation, both Compose profiles and the Prometheus and Alertmanager checks also passed. The backend applied the migrations to disposable PostgreSQL and substituted provider responses. Live Alertmanager delivery remains unverified.
 
@@ -620,7 +655,7 @@ Expect one stored row for the raced input hash, execution prohibited, and matchi
 - **Webhook delivery.** The checked-in receiver routes firing and resolved notifications to ingestion. Offline route and rule validation passed. The Milestone 22.1 disposable firing-to-resolved smoke test remains available for live verification.
 - **Exposure.** The webhook accepts requests without application-level authentication and Compose publishes the ingestion and observability ports. The development topology also supplies fallback Grafana admin credentials, disables Loki authentication, and grants Alloy Docker socket access. Deployment isolation, authentication, and the treatment of original `AlertEvent` payloads need review before use with sensitive data.
 - **Incident identity and reruns.** A group key reuses its incident across firings and retains its one-time collection marker. Duplicate webhook entries append duplicate events. The schema supports later collection IDs, but no production trigger creates a rerun or collects on resolution. Acknowledgement and closure remain enum values without API workflows.
-- **Dispatch recovery and retention.** Outbox polling has no per-record retry schedule. The worker reconciles unfinished eligible collections against BullMQ. Compose specifies no dedicated Redis volume, and retained jobs and database evidence have no application cleanup policy.
+- **Database evidence retention.** Queue retention and dispatch recovery are bounded. PostgreSQL retains historical evidence, failures and audit records. An archival and deletion policy for database records remains open.
 - **Evidence timing.** The reservation fixes the cutoff at first capture for active incidents. Telemetry that arrives late can be absent from a source already recorded as successful or empty, and a duplicate delivery skips those sources. The Jaeger UI endpoint is validated against the pinned image and should be rechecked on upgrade.
 - **Shared worker lifecycle.** The dispatcher poll adds an abort listener per wait and leaves it registered when the timer finishes normally. The worker calls `prisma.$disconnect()` on shutdown while the API also explicitly ends the shared `pg` pool through `disconnectDatabase()`.
 

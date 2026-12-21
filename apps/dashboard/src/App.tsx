@@ -21,13 +21,16 @@ import { Overview, Explorer, Detail } from './Incidents'
 import { History } from './History'
 import { Account, useSession } from './Session'
 import { Review } from './Review'
+import { demoMode } from './api'
 
 const sections = [
   { to: '/', name: 'Overview', icon: LayoutGrid },
   { to: '/incidents', name: 'Incidents', icon: RadioTower },
-  { to: '/plans', name: 'Remediation', icon: ClipboardList },
-  { to: '/executions', name: 'Executions', icon: CirclePlay },
-  { to: '/audit', name: 'Audit history', icon: BookOpenCheck },
+  ...(!demoMode ? [
+    { to: '/plans', name: 'Remediation', icon: ClipboardList },
+    { to: '/executions', name: 'Executions', icon: CirclePlay },
+    { to: '/audit', name: 'Audit history', icon: BookOpenCheck },
+  ] : []),
 ]
 
 function Sidebar({ close }: { close?: () => void }) {
@@ -133,7 +136,8 @@ export function App() {
       <div className="lg:ml-56">
         <header className="topbar">
           <MobileMenu />
-          <span className="hidden md:block muted">Workspace</span>
+          {demoMode ? <span className="muted">Demo · Synthetic data</span>
+            : <span className="hidden md:block muted">Workspace</span>}
           <ChevronRight size={14} className="hidden md:block muted" />
           <span className="font-medium mr-auto">{section?.name}</span>
           <Refresh />
@@ -151,8 +155,8 @@ export function App() {
             <Route path="/" element={<Overview />} />
             <Route path="/incidents" element={<Explorer />} />
             <Route path="/incidents/:id/:tab?" element={<Detail />} />
-            {user && <Route path="/executions/:id" element={<Review />} />}
-            {(['plans', 'executions', 'audit'] as const).map((view) => (
+            {import.meta.env.MODE !== 'demo' && user && <Route path="/executions/:id" element={<Review />} />}
+            {import.meta.env.MODE !== 'demo' && (['plans', 'executions', 'audit'] as const).map((view) => (
               <Route key={view} path={'/' + view} element={<History view={view} />} />
             ))}
             <Route path="*" element={<Link to="/">Page unavailable · Return to overview</Link>} />

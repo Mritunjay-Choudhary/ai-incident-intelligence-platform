@@ -147,6 +147,10 @@ export const OutboxScalarFieldEnum = {
   dispatchedAt: 'dispatchedAt',
   collectionFinalizedAt: 'collectionFinalizedAt',
   collectionFailureCode: 'collectionFailureCode',
+  collectionAttempts: 'collectionAttempts',
+  collectionRepairAttempts: 'collectionRepairAttempts',
+  collectionClaimToken: 'collectionClaimToken',
+  collectionLeaseExpiresAt: 'collectionLeaseExpiresAt',
   claimToken: 'claimToken',
   leaseExpiresAt: 'leaseExpiresAt'
 } as const
@@ -243,6 +247,8 @@ export const IncidentPipelineStageScalarFieldEnum = {
   availableAt: 'availableAt',
   claimToken: 'claimToken',
   attempts: 'attempts',
+  failureCount: 'failureCount',
+  recoveredAt: 'recoveredAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

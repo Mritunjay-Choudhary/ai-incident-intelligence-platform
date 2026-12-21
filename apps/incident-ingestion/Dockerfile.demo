@@ -1,0 +1,21 @@
+FROM node:24-alpine AS dependencies
+
+WORKDIR /app
+
+COPY src/demo/package.json src/demo/package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts
+
+FROM alpine:3.25
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates libstdc++ \
+    && addgroup -g 1000 node && adduser -D -u 1000 -G node node
+WORKDIR /app
+COPY --from=dependencies /usr/local/bin/node /usr/local/bin/node
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY src/demo/package.json ./
+COPY src/demo/*.js ./src/demo/
+
+ENV NODE_ENV=production
+USER node
+EXPOSE 3002
+
+CMD ["node", "src/demo/index.js"]

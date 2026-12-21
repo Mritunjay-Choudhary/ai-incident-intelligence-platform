@@ -1,9 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
+import { demoApiOrigin } from './demoConfig'
 
 const configurationCode = 'DASHBOARD_NOT_CONFIGURED'
 const base = '/api/v1/dashboard'
+export const demoMode = import.meta.env.MODE === 'demo'
+const demoOrigin = demoMode ? demoApiOrigin(import.meta.env.VITE_DEMO_API_ORIGIN) : null
+const demoRead = /^\/(?:overview|incidents(?:\?[^#]*|\/[a-f0-9-]{36}(?:\/(?:demo-evidence|(?:alerts|timeline)(?:\?[^#]*)?))?)?)$/
 
 export async function post<T>(path: string, body: object, csrf: string): Promise<T> {
+  if (demoMode) throw new Error('403')
   const response = await fetch(base + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Dashboard-CSRF': csrf },
@@ -25,6 +30,11 @@ export async function post<T>(path: string, body: object, csrf: string): Promise
 }
 
 export function requestError(error: Error | null, fallback: string) {
+  if (demoMode) {
+    if (error?.message === '404') return 'Record not found.'
+    if (error?.message === '429') return 'Too many requests. Try again in a moment.'
+    return fallback
+  }
   switch (error?.message) {
     case configurationCode:
       return 'Dashboard configuration is missing or invalid. Check the server settings and recreate the dashboard and incident-ingestion services.'
@@ -50,18 +60,20 @@ export function useApi<T>(path: string, enabled = true, poll = false) {
     gcTime: 180_000,
     retry: false,
     refetchOnWindowFocus: false,
-    refetchInterval: poll ? 60_000 : false,
+    refetchInterval: poll && !demoMode ? 60_000 : false,
     queryFn: async ({ signal }) => {
-      const response = await fetch(base + path, {
+      if (demoMode && (!demoOrigin || path.length > 1900 || !demoRead.test(path))) throw new Error('403')
+      const response = await fetch((demoOrigin ?? '') + base + path, {
+        ...(demoMode ? { credentials: 'omit', mode: 'cors' } as const : {}),
         signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
         redirect: 'error',
       })
       // Only accept the proxy's known configuration code. Never display server error text.
-      if (response.status === 503) {
+      if (!demoMode && response.status === 503) {
         const body = await response.json().catch(() => null)
         if (body?.code === configurationCode) throw new Error(configurationCode)
       }
-      if (response.status === 401) window.dispatchEvent(new Event('session-ended'))
+      if (!demoMode && response.status === 401) window.dispatchEvent(new Event('session-ended'))
       if (!response.ok) throw new Error(String(response.status))
       return response.json()
     },

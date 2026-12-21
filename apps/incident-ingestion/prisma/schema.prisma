@@ -123,6 +123,10 @@ model Outbox {
   dispatchedAt   DateTime?
   collectionFinalizedAt DateTime?
   collectionFailureCode String?
+  collectionAttempts Int @default(0)
+  collectionRepairAttempts Int @default(0)
+  collectionClaimToken String? @db.Uuid
+  collectionLeaseExpiresAt DateTime?
   claimToken     String?      @db.Uuid
   leaseExpiresAt DateTime?
 
@@ -251,6 +255,8 @@ model IncidentPipelineStage {
   availableAt   DateTime?                  @default(now())
   claimToken    String?                    @db.Uuid
   attempts      Int                        @default(0)
+  failureCount  Int                        @default(0)
+  recoveredAt   DateTime?
   createdAt     DateTime                   @default(now())
   updatedAt     DateTime                   @updatedAt
 

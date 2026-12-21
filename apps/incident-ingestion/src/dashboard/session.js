@@ -25,10 +25,10 @@ function denied(res, status, code) {
 
 // Single-process, local development only. No forwarded IP or identity headers
 // participate in the login budget, session lookup or audit identity.
-export function registerSessions(router, { users, mutationsEnabled, controller, sessionClock: now }) {
+export function registerSessions(router, { users, mutationsEnabled, controller, sessionClock: now, requireAccounts }) {
   let accounts;
   try {
-    accounts = users === "" && !mutationsEnabled ? new Map() : parseAccounts(users);
+    accounts = users === "" && !mutationsEnabled && !requireAccounts ? new Map() : parseAccounts(users);
   } catch {
     router.use((_req, res) => denied(res, 503, "DASHBOARD_AUTH_MISCONFIGURED"));
     return;

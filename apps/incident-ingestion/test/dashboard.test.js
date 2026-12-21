@@ -141,7 +141,12 @@ describe("dashboard HTTP with disposable embedded PostgreSQL", () => {
     await prisma.incident.update({ where: { id: incidentId }, data: { pipelineEligible: true } });
     await prisma.outbox.create({ data: { incidentId, collectionId } });
     assert.equal((await get(endpoint)).context.state, "PENDING");
-    await prisma.outbox.update({ where, data: { status: "DISPATCHED" } });
+    await prisma.outbox.update({ where, data: { collectionFailureCode: "context_dispatch_exhausted" } });
+    const failedDispatch = (await get(endpoint)).context;
+    assert.equal(failedDispatch.state, "FAILED");
+    assert.equal(failedDispatch.failureCode, "context_dispatch_exhausted");
+    assert.equal(failedDispatch.finalizedAt, null);
+    await prisma.outbox.update({ where, data: { status: "DISPATCHED", collectionFailureCode: null } });
     assert.equal((await get(endpoint)).context.state, "QUEUED");
     const snapshot = await prisma.incidentContext.create({
       data: {
@@ -149,8 +154,17 @@ describe("dashboard HTTP with disposable embedded PostgreSQL", () => {
         metricsStatus: "SUCCESS", logsStatus: "FAILED", tracesStatus: "FAILED",
       },
     });
-    assert.equal((await get(endpoint)).context.state, "PROCESSING");
     const retryAt = new Date(now.getTime() + 60_000);
+    assert.equal((await get(endpoint)).context.state, "QUEUED");
+    await prisma.outbox.update({
+      where, data: { collectionAttempts: 1, collectionClaimToken: randomUUID(), collectionLeaseExpiresAt: retryAt },
+    });
+    assert.equal((await get(endpoint)).context.state, "PROCESSING");
+    await prisma.outbox.update({ where, data: { collectionLeaseExpiresAt: new Date(0), lastError: "canary" } });
+    const pendingRecovery = (await get(endpoint)).context;
+    assert.equal(pendingRecovery.state, "RETRYING");
+    assert.equal(pendingRecovery.attempts, 1);
+    assert.doesNotMatch(JSON.stringify(pendingRecovery), /canary|claimToken/i);
     const base = { incidentId, collectionId, version: "1".repeat(64) };
     await prisma.$transaction([
       prisma.outbox.update({ where, data: { collectionFinalizedAt: now } }),
@@ -162,9 +176,32 @@ describe("dashboard HTTP with disposable embedded PostgreSQL", () => {
       ] }),
     ]);
     const pipeline = await get(endpoint);
-    assert.deepEqual(pipeline.context, { state: "COMPLETED", outcome: "PARTIAL", finalizedAt: now.toISOString() });
+    assert.deepEqual(pipeline.context, { state: "COMPLETED", outcome: "PARTIAL", finalizedAt: now.toISOString(), attempts: 1 });
     assert.equal(pipeline.stages.ANALYSIS.state, "COMPLETED");
     assert.deepEqual(pipeline.stages.RCA, { state: "QUOTA_DEFERRED", resultId: null, availableAt: retryAt.toISOString() });
     assert.equal(pipeline.stages.RECOMMENDATION, undefined);
+    await prisma.incidentPipelineStage.update({
+      where: { id: "b".repeat(64) }, data: { state: "PENDING", attempts: 2, failureCode: "stage_retryable_failure" },
+    });
+    const retrying = (await get(endpoint)).stages.RCA;
+    assert.equal(retrying.state, "RETRYING");
+    assert.equal(retrying.failureCode, "stage_retryable_failure");
+    assert.equal(retrying.attempts, 2);
+    assert.equal(retrying.availableAt, retryAt.toISOString());
+    await prisma.incidentPipelineStage.update({
+      where: { id: "b".repeat(64) },
+      data: { state: "PROCESSING", claimToken: randomUUID(), availableAt: now, failureCode: null },
+    });
+    const abandoned = (await get(endpoint)).stages.RCA;
+    assert.equal(abandoned.state, "RETRYING");
+    assert.equal(abandoned.failureCode, "stage_claim_abandoned");
+    assert.equal(abandoned.claimToken, undefined);
+    await prisma.incidentPipelineStage.update({
+      where: { id: "b".repeat(64) },
+      data: { state: "UNCERTAIN", claimToken: null, availableAt: null, failureCode: "canary_secret" },
+    });
+    const uncertain = (await get(endpoint)).stages.RCA;
+    assert.equal(uncertain.state, "UNCERTAIN");
+    assert.doesNotMatch(JSON.stringify(uncertain), /canary|failureMessage/);
   });
 });

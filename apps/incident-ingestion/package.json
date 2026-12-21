@@ -10,6 +10,7 @@
   "scripts": {
     "prestart": "npm run prisma:build",
     "start": "node --dns-result-order=ipv4first --no-network-family-autoselection src/index.js",
+    "start:demo": "node src/demo/index.js",
     "worker": "npm run prisma:build && node --dns-result-order=ipv4first --no-network-family-autoselection src/workers/contextWorker.js",
     "predev": "npm run prisma:build",
     "dev": "node --dns-result-order=ipv4first --no-network-family-autoselection --watch src/index.js",
@@ -22,6 +23,8 @@
     "recommend": "node src/remediation/command.js",
     "preremediate": "npm run prisma:build",
     "remediate": "node src/remediation/executionCommand.js",
+    "prerecover": "npm run prisma:build",
+    "recover": "node src/workers/recover.js",
     "prisma:generate": "prisma generate",
     "prisma:build": "npm run prisma:generate && tsc --project tsconfig.prisma.json",
     "prisma:migrate": "prisma migrate dev --name init",
@@ -43,5 +46,8 @@
     "@prisma/prisma7": "^7.10.1",
     "prisma": "7.10.1",
     "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "effect": "3.22.6"
   }
 }

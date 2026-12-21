@@ -1,0 +1,156 @@
+name: m221accept2
+
+x-ingestion: &ingestion
+  image: ai-incident-intelligence-platform-incident-ingestion:latest
+  pull_policy: never
+  environment: &database
+    DATABASE_URL: postgresql://postgres:m221-disposable@postgres:5432/m221_pipeline
+    DIRECT_URL: postgresql://postgres:m221-disposable@postgres:5432/m221_pipeline
+  volumes:
+    - ../../apps/incident-ingestion/src:/app/src:ro
+    - ../../apps/incident-ingestion/prisma:/app/prisma:ro
+    - ../../apps/incident-ingestion/dist:/app/dist:ro
+    - .:/app/acceptance:ro
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    pull_policy: never
+    command: ["postgres", "-c", "track_commit_timestamp=on"]
+    environment:
+      POSTGRES_PASSWORD: m221-disposable # gitleaks:allow Disposable Compose database fixture.
+      POSTGRES_DB: m221_pipeline
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "m221_pipeline"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+  redis:
+    image: redis:7-alpine
+    pull_policy: never
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+  incident-ingestion:
+    <<: *ingestion
+    command: ["node", "src/index.js"]
+    environment:
+      <<: *database
+      NODE_ENV: production
+      INGESTION_HOST: 0.0.0.0
+      ALERTMANAGER_WEBHOOK_TOKEN: m222_local_acceptance_webhook_fixture
+      DASHBOARD_TOKEN: m221_read_only_disposable_dashboard_token
+      DASHBOARD_ALLOW_ANONYMOUS_READS: "true"
+      DASHBOARD_MUTATIONS_ENABLED: "false"
+      REMEDIATION_EXECUTION_ENABLED: "false"
+    ports:
+      - 127.0.0.1:13002:3002
+    networks: [default, loopback]
+  incident-context-worker:
+    <<: *ingestion
+    command: ["node", "/app/acceptance/mock-worker.mjs"]
+    environment:
+      <<: *database
+      M221_MODE: ${M221_MODE:-mock}
+      AUTO_RCA_ENABLED: "false"
+      REDIS_URL: redis://redis:6379
+      PROMETHEUS_URL: http://prometheus:9090
+      LOKI_URL: http://loki:3100
+      JAEGER_URL: http://jaeger:16686
+      LOKI_ERROR_LIMIT: "1000"
+      LOKI_RECENT_LIMIT: "1000"
+  payment-service:
+    image: ai-incident-intelligence-platform-payment-service:latest
+    pull_policy: never
+    environment:
+      NODE_ENV: production
+      SIMULATOR_HOST: 0.0.0.0
+      PAYMENT_FAULT_ADMIN_TOKEN: m221_disposable_simulator_admin_token
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    volumes:
+      - ../../apps/simulator/payment-service/src:/app/src:ro
+    ports:
+      - 127.0.0.1:15001:5001
+    networks: [default, loopback]
+    depends_on:
+      - alloy
+    logging:
+      driver: syslog
+      options:
+        syslog-address: "udp://127.0.0.1:11514"
+        syslog-format: rfc5424micro
+        mode: non-blocking
+        max-buffer-size: 1m
+        tag: payment-service
+  prometheus:
+    image: prom/prometheus:latest
+    pull_policy: never
+    volumes:
+      - ../../monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../../monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - 127.0.0.1:19090:9090
+    networks: [default, loopback]
+  alertmanager:
+    image: prom/alertmanager:latest
+    pull_policy: never
+    volumes:
+      - ./alertmanager.local.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - 127.0.0.1:19093:9093
+    networks: [default, loopback]
+  jaeger:
+    image: jaegertracing/jaeger:2.14.1
+    pull_policy: never
+  loki:
+    image: grafana/loki:3.7.8
+    pull_policy: never
+    command: ["-config.file=/etc/loki/local-config.yaml", "-target=all"]
+    volumes:
+      - ../../monitoring/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+  alloy:
+    image: grafana/alloy:v1.22.0
+    pull_policy: never
+    command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    ports:
+      - 127.0.0.1:11514:1514/udp
+    networks: [default, loopback]
+    volumes:
+      - ../../monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy/data
+  dashboard:
+    image: ai-incident-intelligence-platform-dashboard:latest
+    pull_policy: never
+    command: ["npm", "run", "preview", "--", "--host", "0.0.0.0", "--port", "15173"]
+    environment:
+      DASHBOARD_COMPOSE: "true"
+      DASHBOARD_TOKEN: m221_read_only_disposable_dashboard_token
+    volumes:
+      - ../../apps/dashboard/dist:/app/dist:ro
+      - ../../apps/dashboard/server:/app/server:ro
+      - ../../apps/dashboard/src:/app/src:ro
+      - ../../apps/dashboard/vite.config.ts:/app/vite.config.ts:ro
+    ports:
+      - 127.0.0.1:15173:15173
+    networks: [default, loopback]
+
+networks:
+  default:
+    internal: true
+  loopback: {}
+
+volumes:
+  postgres-data:
+  redis-data:
+  prometheus-data:
+  alertmanager-data:
+  loki-data:
+  alloy-data:

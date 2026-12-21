@@ -20,9 +20,11 @@ function incidentView({ _count, title, service, ...fields }) {
   return { ...fields, title: safeText(title), service: safeText(service, 80), alertCount: _count.alerts };
 }
 
-function authorize(token) {
+function authorize(token, now) {
   const expected = typeof token === "string" && /^[\w-]{32,128}$/.test(token)
     ? Buffer.from("Bearer " + token) : null;
+  let windowEnd = 0;
+  let count = 0;
   return (req, res, next) => {
     res.set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
     const actual = Buffer.from(req.get("authorization") ?? "");
@@ -33,6 +35,13 @@ function authorize(token) {
     // origin headers and sets its own Authorization header.
     if (req.get("origin") || req.get("sec-fetch-site")) return res.status(403).json({ error: "Dashboard access denied" });
     if (req.originalUrl.length > 2048) invalid();
+    const time = now();
+    if (time >= windowEnd) {
+      windowEnd = time + 60_000;
+      count = 0;
+    }
+    if (count >= 600) return res.set("Retry-After", "60").status(429).json({ error: "Dashboard capacity exceeded" });
+    count++;
     next();
   };
 }
@@ -97,9 +106,10 @@ export function dashboardRouter(prisma, {
   token = process.env.DASHBOARD_TOKEN, clock = Date.now, sessionClock = Date.now,
   users = process.env.DASHBOARD_USERS ?? "",
   mutationsEnabled = process.env.DASHBOARD_MUTATIONS_ENABLED === "true", controller,
+  requireAccounts = process.env.NODE_ENV === "production" && process.env.DASHBOARD_ALLOW_ANONYMOUS_READS !== "true",
 } = {}) {
   const router = Router({ strict: true, caseSensitive: true });
-  router.use(authorize(token));
+  router.use(authorize(token, sessionClock));
   try {
     controller ??= mutationsEnabled ? simulatorControl() : { enabled: false };
   } catch {
@@ -107,7 +117,7 @@ export function dashboardRouter(prisma, {
     router.use(dashboardError);
     return router;
   }
-  registerSessions(router, { users, mutationsEnabled, controller, sessionClock });
+  registerSessions(router, { users, mutationsEnabled, controller, sessionClock, requireAccounts });
   registerManagement(router, prisma, { controller, clock });
   for (const name of ["incidentId", "collectionId", "analysisId", "reportId"]) {
     router.param(name, (_req, _res, next, value) => { uuid(value); next(); });

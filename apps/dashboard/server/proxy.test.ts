@@ -111,3 +111,19 @@ it('relays session rotation on login', async () => {
   const { res } = await post('login', { 'x-dashboard-csrf': 'login' })
   expect(res.setHeader).toHaveBeenCalledWith('Set-Cookie', value)
 })
+
+it('rejects an upstream cookie outside the configured session scope', async () => {
+  vi.stubEnv('DASHBOARD_TOKEN', token)
+  const value = cookie + '; Secure; HttpOnly; SameSite=Strict; Path=/api/v1/dashboard; Domain=localhost'
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { headers: { 'Set-Cookie': value } })))
+  const { res } = await post('login', { 'x-dashboard-csrf': 'login' })
+  expect(res.statusCode).toBe(502)
+  expect(res.setHeader).not.toHaveBeenCalledWith('Set-Cookie', expect.anything())
+})
+
+it('bounds streamed upstream responses without echoing their content', async () => {
+  vi.stubEnv('DASHBOARD_TOKEN', token)
+  const data = JSON.stringify({ content: 'x'.repeat(2 * 1024 * 1024) })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(data)))
+  expect(await request()).toEqual({ status: 502, body: { error: 'Dashboard request unavailable' } })
+})

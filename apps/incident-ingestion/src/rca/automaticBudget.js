@@ -6,19 +6,29 @@ export async function databaseNow(client) {
   return now;
 }
 
+export function lockRcaRequest(tx, requestHash) {
+  return tx.$queryRaw`
+    SELECT "id" FROM "IncidentRootCauseAnalysis"
+    WHERE "requestHash" = ${requestHash}
+    FOR UPDATE
+  `;
+}
+
 export async function startAutomaticRca(prisma, where, dispatchMs, attempts, limits) {
   const { dailyRequestLimit, concurrency } = limits;
   return prisma.$transaction(async (tx) => {
     // Serialize automatic admissions across workers and UTC budget windows.
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(2201, 1)::text AS lock`;
-    const now = await databaseNow(tx);
     const table = tx.incidentRootCauseAnalysis;
-    if (limits.ownsStage && !await limits.ownsStage(tx)) {
+    const ownsStage = !limits.ownsStage || await limits.ownsStage(tx);
+    await lockRcaRequest(tx, where.requestHash);
+    if (!ownsStage || (limits.ownsStage && !await limits.ownsStage(tx))) {
       await table.updateMany({
         where, data: { claimToken: null, leaseExpiresAt: null },
       });
       return { started: false };
     }
+    const now = await databaseNow(tx);
     const day = new Date(Math.floor(now.getTime() / dayMs) * dayMs);
     const active = await table.count({
       where: { automatic: true, state: "IN_FLIGHT", leaseExpiresAt: { gt: now } },

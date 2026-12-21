@@ -10,13 +10,14 @@ import {
   Siren,
   TriangleAlert,
 } from 'lucide-react'
-import { useApi, type Incident, type Page } from './api'
+import { demoMode, useApi, type Incident, type Page } from './api'
 import { Badge, Empty, Pages, Result, time } from './shared'
 import { Button } from './components/ui/button'
 import { History } from './History'
 
 const ActivityChart = lazy(() => import('./ActivityChart'))
-const Evidence = lazy(async () => ({ default: (await import('./Evidence')).Evidence }))
+const Evidence = import.meta.env.MODE === 'demo' ? null
+  : lazy(async () => ({ default: (await import('./Evidence')).Evidence }))
 
 export interface Summary {
   total: number
@@ -94,7 +95,9 @@ export function Overview() {
               <div className="flex justify-between gap-3 flex-wrap mb-5 items-center">
                 <div>
                   <h2>Incident activity</h2>
-                  <p className="muted text-xs mt-1">Last 14 days · UTC</p>
+                  <p className="muted text-xs mt-1">
+                    {demoMode ? '14 days of demo activity · UTC' : 'Last 14 days · UTC'}
+                  </p>
                 </div>
                 <div className="flex gap-4 text-xs">
                   <span>
@@ -304,7 +307,60 @@ function LinkedRecords({ id, timeline }: { id: string; timeline: boolean }) {
   )
 }
 
-const tabs = {
+interface DemoEvidence {
+  collectionStatus: 'COMPLETE' | 'PARTIAL'
+  observations: { source: 'metrics' | 'logs' | 'traces'; summary: string }[]
+  assessment: string
+  recommendations: { action: string; rationale: string }[]
+}
+
+function DemonstrationEvidence({ id }: { id: string }) {
+  const query = useApi<DemoEvidence>('/incidents/' + id + '/demo-evidence')
+  return (
+    <Result query={query}>
+      {(data) => (
+        <>
+          <section className="panel stack">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2>Evidence</h2>
+              <Badge value={data.collectionStatus} />
+            </div>
+            <dl className="stack">
+              {data.observations.map(({ source, summary }) => (
+                <div key={source}>
+                  <dt className="font-semibold capitalize">{source}</dt>
+                  <dd>{summary}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <section className="panel stack">
+            <h2>Assessment</h2>
+            <p>{data.assessment}</p>
+            <h2>Recommendations</h2>
+            {data.recommendations.length ? (
+              <ul className="stack">
+                {data.recommendations.map(({ action, rationale }, index) => (
+                  <li key={index}>
+                    <strong>{action}</strong>
+                    <p>{rationale}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : <Empty>No recommendations recorded</Empty>}
+          </section>
+        </>
+      )}
+    </Result>
+  )
+}
+
+const tabs = demoMode ? {
+  overview: 'Overview',
+  alerts: 'Alerts',
+  evidence: 'Evidence',
+  timeline: 'Timeline',
+} : {
   overview: 'Overview',
   alerts: 'Alerts',
   metrics: 'Metrics',
@@ -378,9 +434,11 @@ export function Detail() {
                 </section>
               ) : tab === 'alerts' || tab === 'timeline' ? (
                 <LinkedRecords id={id} timeline={tab === 'timeline'} />
+              ) : import.meta.env.MODE === 'demo' ? (
+                tab === 'evidence' ? <DemonstrationEvidence id={id} /> : <Empty>Unknown incident section</Empty>
               ) : tab === 'remediation' ? (
                 <History view="plans" incidentId={id} />
-              ) : tab === 'analysis' || tab === 'metrics' || tab === 'traces' || tab === 'logs' ? (
+              ) : Evidence && (tab === 'analysis' || tab === 'metrics' || tab === 'traces' || tab === 'logs') ? (
                 <Suspense fallback={<p>Loading evidence…</p>}>
                   <Evidence incidentId={id} tab={tab} />
                 </Suspense>

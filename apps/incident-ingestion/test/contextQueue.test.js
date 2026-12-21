@@ -6,9 +6,11 @@ process.env.DATABASE_URL ??= "postgresql://test:test@127.0.0.1:5432/test";
 const {
   claimPendingOutboxRecords,
   dispatchOutboxRecord,
+  OUTBOX_DISPATCH_ATTEMPTS,
   runOutboxDispatcher,
 } = await import("../src/workers/contextDispatcher.js");
 const { contextCollectionJobId, enqueueContextCollection } = await import("../src/queue/contextQueue.js");
+const { reconcileContextDelivery } = await import("../src/workers/contextFinalization.js");
 
 function outboxRecord() {
   return {
@@ -43,14 +45,14 @@ test("failed Redis enqueue leaves the Outbox record pending for retry", async ()
     record,
     prismaClient,
     queue: { add: async () => { throw Object.assign(new Error("Redis unavailable"), { code: "ECONNREFUSED" }); } },
-    logger: { error: (...args) => errors.push(args) },
+    logger: { warn: (...args) => errors.push(args) },
   });
 
   assert.equal(result, false);
   assert.equal(prismaClient.state.status, "PENDING");
   assert.equal(prismaClient.state.claimToken, null);
-  assert.equal(prismaClient.state.leaseExpiresAt, null);
-  assert.match(prismaClient.state.lastError, /Redis unavailable/);
+  assert.ok(prismaClient.state.leaseExpiresAt instanceof Date);
+  assert.equal(prismaClient.state.lastError, "context_queue_unavailable");
   assert.equal(errors.length, 1);
 });
 
@@ -88,7 +90,7 @@ test("re-dispatching a collection uses the same deterministic BullMQ job ID", as
   assert.deepEqual([...jobs.keys()], [contextCollectionJobId(record.collectionId)]);
 });
 
-test("context jobs have five attempts with exponential backoff and retain terminal jobs", async () => {
+test("context jobs use bounded terminal retention and jittered backoff", async () => {
   const { incidentId, collectionId } = outboxRecord();
   await enqueueContextCollection({
     async add(name, data, options) {
@@ -97,15 +99,15 @@ test("context jobs have five attempts with exponential backoff and retain termin
       assert.deepEqual(options, {
         jobId: contextCollectionJobId(collectionId),
         attempts: 5,
-        backoff: { type: "exponential", delay: 2_000 },
-        removeOnComplete: false,
-        removeOnFail: false,
+        backoff: { type: "exponential", delay: 2_000, jitter: 0.5 },
+        removeOnComplete: { age: 86_400, count: 1_000 },
+        removeOnFail: { age: 259_200, count: 2_000 },
       });
     },
   }, { incidentId, collectionId });
 });
 
-test("dispatcher logs the failed Outbox operation and nested Prisma/driver timeout details safely", async () => {
+test("dispatcher publishes fixed operation and driver codes without raw errors", async () => {
   const socketTimeout = Object.assign(new Error("connect timed out: postgres://user:secret@neon.example/db"), {
       code: "ETIMEDOUT",
       syscall: "connect",
@@ -139,22 +141,61 @@ test("dispatcher logs the failed Outbox operation and nested Prisma/driver timeo
   assert.equal(logged.length, 1);
   assert.equal(logged[0][0], "Outbox dispatcher iteration failed");
   assert.equal(logged[0][1].operation, "outbox.select-pending-skip-locked");
-  assert.equal(logged[0][1].error.name, "PrismaClientUnknownRequestError");
-  assert.equal(logged[0][1].error.code, "ETIMEDOUT");
-  assert.equal(logged[0][1].error.meta.modelName, "Outbox");
-  assert.equal(logged[0][1].error.meta.password, "[redacted]");
-  assert.equal(logged[0][1].error.errors[0].code, "ETIMEDOUT");
-  assert.equal(logged[0][1].error.errors[0].address, "203.0.113.10");
-  const aggregateErrors = JSON.parse(logged[0][1].aggregateErrors);
-  assert.deepEqual(aggregateErrors[0], {
-    path: "error.errors[0]",
-    name: "Error",
-    code: "ETIMEDOUT",
-    address: "203.0.113.10",
-    family: "IPv4",
-    port: 5432,
-    syscall: "connect",
-    message: "connect timed out: [redacted-url]",
-  });
+  assert.equal(logged[0][1].code, "ETIMEDOUT");
   assert.doesNotMatch(JSON.stringify(logged), /secret|do-not-log/);
+});
+
+test("exhausted publication confirms an accepted job without enqueueing again", async () => {
+  const record = { ...outboxRecord(), attemptCount: OUTBOX_DISPATCH_ATTEMPTS, probeOnly: true };
+  const prismaClient = mockPrisma(record);
+  const result = await dispatchOutboxRecord({
+    record, prismaClient,
+    queue: {
+      async getJob(id) {
+        assert.equal(id, contextCollectionJobId(record.collectionId));
+        return { id };
+      },
+      async add() { assert.fail("A positive lookup should acknowledge the existing job"); },
+    },
+  });
+  assert.equal(result, true);
+  assert.equal(prismaClient.state.status, "DISPATCHED");
+});
+
+test("exhausted publication keeps waiting if Redis cannot confirm job absence", async () => {
+  const record = { ...outboxRecord(), attemptCount: OUTBOX_DISPATCH_ATTEMPTS, probeOnly: true };
+  const prismaClient = mockPrisma(record);
+  await dispatchOutboxRecord({
+    record, prismaClient, logger: { warn() {} },
+    queue: { async getJob() { throw new Error("Connection lost"); } },
+  });
+  assert.equal(prismaClient.state.status, "PENDING");
+  assert.equal(prismaClient.state.collectionFailureCode, undefined);
+  assert.equal(prismaClient.state.lastError, "context_queue_unavailable");
+});
+
+test("reconciliation leaves active, delayed, waiting and inconclusive jobs in Redis", async () => {
+  const record = outboxRecord();
+  for (const state of ["active", "delayed", "waiting", "waiting-children", "prioritized", "unknown"]) {
+    const claims = [];
+    const prisma = {
+      outbox: {
+        async updateMany(change) {
+          claims.push(change);
+          return { count: 1 };
+        },
+      },
+    };
+    const queue = {
+      async getJob(id) {
+        assert.equal(id, contextCollectionJobId(record.collectionId));
+        return { getState: async () => state };
+      },
+      async add() { assert.fail("Only a missing job may be republished"); },
+    };
+    assert.equal(await reconcileContextDelivery(prisma, queue, record), state);
+    assert.equal(claims.length, 2);
+    assert.equal(claims[1].where.claimToken, claims[0].data.claimToken);
+    assert.equal(claims[1].data.claimToken, null);
+  }
 });

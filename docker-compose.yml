@@ -1,31 +1,64 @@
+x-restricted: &restricted
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+
+x-syslog: &syslog
+  syslog-address: "udp://127.0.0.1:1514"
+  syslog-format: rfc5424micro
+  mode: non-blocking
+  max-buffer-size: 1m
+  cache-max-size: 10m
+  cache-max-file: "3"
+
 services:
   payment-service:
+    <<: *restricted
     build: ./apps/simulator/payment-service
     stop_grace_period: 15s
     ports:
-      - "5001:5001"
+      - "127.0.0.1:5001:5001"
     env_file:
       - ./apps/simulator/payment-service/.env
+    depends_on:
+      - alloy
+    logging:
+      driver: syslog
+      options:
+        <<: *syslog
+        tag: payment-service
 
   incident-ingestion:
+    <<: *restricted
     build: ./apps/incident-ingestion
     stop_grace_period: 30s
     ports:
-      - "3002:3002"
+      - "127.0.0.1:3002:3002"
     env_file:
       - ./apps/incident-ingestion/.env
       - path: ./.env.dashboard-users
         required: false
     environment:
       PORT: 3002
+      ALERTMANAGER_WEBHOOK_TOKEN_FILE: /run/secrets/alertmanager_webhook_token
       DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:-}
+      DASHBOARD_ALLOW_ANONYMOUS_READS: ${DASHBOARD_ALLOW_ANONYMOUS_READS:-true}
       DASHBOARD_MUTATIONS_ENABLED: ${DASHBOARD_MUTATIONS_ENABLED:-false}
       REMEDIATION_TARGET_PROFILE: compose
       REMEDIATION_EXECUTION_ENABLED: ${REMEDIATION_EXECUTION_ENABLED:-false}
       PAYMENT_REMEDIATION_TOKEN: ${DASHBOARD_PAYMENT_TOKEN:-}
+    secrets:
+      - alertmanager_webhook_token
+    depends_on:
+      - alloy
+    logging:
+      driver: syslog
+      options:
+        <<: *syslog
+        tag: incident-ingestion
     restart: unless-stopped
 
   dashboard:
+    <<: *restricted
     profiles: ["dashboard"]
     build: ./apps/dashboard
     depends_on:
@@ -34,9 +67,20 @@ services:
       - "127.0.0.1:5173:5173"
     environment:
       DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:-}
+    logging:
+      driver: syslog
+      options:
+        <<: *syslog
+        tag: dashboard
 
   redis:
-    image: redis:7-alpine
+    <<: *restricted
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    user: redis
+    networks: [queue]
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -46,51 +90,74 @@ services:
       start_period: 5s
 
   incident-context-worker:
+    <<: *restricted
     build: ./apps/incident-ingestion
-    command: ["npm", "run", "worker"]
-    stop_grace_period: 30s
+    command: ["node", "--dns-result-order=ipv4first", "--no-network-family-autoselection", "src/workers/contextWorker.js"]
+    stop_grace_period: 65s
     env_file:
       - ./apps/incident-ingestion/.env
       - path: ./.env.auto-rca
         required: false
     environment:
       REDIS_URL: redis://redis:6379
+      DATABASE_POOL_MAX: ${WORKER_DATABASE_POOL_MAX:-6}
+      WORKER_HEALTH_HOST: 0.0.0.0
+      WORKER_HEALTH_PORT: 3003
       PROMETHEUS_URL: http://prometheus:9090
       LOKI_URL: http://loki:3100
       JAEGER_URL: http://jaeger:16686
     depends_on:
       redis:
         condition: service_healthy
+      alloy:
+        condition: service_started
+    networks: [default, queue]
+    logging:
+      driver: syslog
+      options:
+        <<: *syslog
+        tag: incident-context-worker
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health').then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
     restart: unless-stopped
 
   prometheus:
-    image: prom/prometheus:latest
+    <<: *restricted
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     container_name: prometheus-container
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
-      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
     restart: unless-stopped
 
   alertmanager:
-    image: prom/alertmanager:latest
+    <<: *restricted
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
     container_name: alertmanager-container
     ports:
-      - "9093:9093"
+      - "127.0.0.1:9093:9093"
     volumes:
       - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    secrets:
+      - alertmanager_webhook_token
     command:
       - "--config.file=/etc/alertmanager/alertmanager.yml"
     restart: unless-stopped
 
   loki:
-    image: grafana/loki:3.7.8
+    <<: *restricted
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     container_name: loki-container
     ports:
-      - "3100:3100"
+      - "127.0.0.1:3100:3100"
     volumes:
       - ./monitoring/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
       - loki-data:/loki
@@ -100,12 +167,13 @@ services:
     restart: unless-stopped
 
   alloy:
-    image: grafana/alloy:v1.22.0
+    <<: *restricted
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     container_name: alloy-container
+    ports:
+      - "127.0.0.1:1514:1514/udp"
     volumes:
-
       - ./monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy-data:/var/lib/alloy/data
     command:
       - run
@@ -115,27 +183,42 @@ services:
   
 
   jaeger:
-    image: jaegertracing/jaeger:2.14.1
+    <<: *restricted
+    image: jaegertracing/jaeger:2.23.0@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
     container_name: jaeger-container
     ports:
-      - "16686:16686"
-      - "4317:4317"
-      - "4318:4318"
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:latest
+    <<: *restricted
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     container_name: grafana-container
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+    secrets:
+      - grafana_admin_password
     volumes:
       - grafana-data:/var/lib/grafana
     restart: unless-stopped
 
+networks:
+  queue:
+    internal: true
+
+secrets:
+  alertmanager_webhook_token:
+    environment: ALERTMANAGER_WEBHOOK_SECRET
+  grafana_admin_password:
+    environment: GRAFANA_ADMIN_PASSWORD
+
 volumes:
+  redis-data:
   grafana-data:
   loki-data:
   alloy-data:

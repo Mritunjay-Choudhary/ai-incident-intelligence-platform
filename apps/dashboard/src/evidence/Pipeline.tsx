@@ -12,6 +12,7 @@ const stateLabels = {
   PENDING: 'Pending',
   QUEUED: 'Queued',
   PROCESSING: 'Processing',
+  RETRYING: 'Retrying',
   COMPLETED: 'Completed',
   FAILED: 'Failed',
   QUOTA_DEFERRED: 'Quota deferred',
@@ -21,13 +22,22 @@ const stateLabels = {
 } as const
 type State = keyof typeof stateLabels
 
+type StatusDetails = { state: State; availableAt?: string | null; attempts?: number; failureMessage?: string }
+
 type Status = {
-  context: { state: State; outcome: 'COMPLETE' | 'PARTIAL' | 'FAILED' | null }
-  stages: Partial<Record<Stage, { state: State; availableAt: string | null }>>
+  context: StatusDetails & { outcome: 'COMPLETE' | 'PARTIAL' | 'FAILED' | null }
+  stages: Partial<Record<Stage, StatusDetails>>
 }
 
-function StateLabel({ state = 'NOT_SCHEDULED' }: { state?: State }) {
-  return <span className="badge" data-status={state}>{stateLabels[state]}</span>
+function StatusLabels({ status }: { status?: StatusDetails }) {
+  const { state = 'NOT_SCHEDULED', availableAt, attempts, failureMessage } = status ?? {}
+  const retryAt = state === 'QUOTA_DEFERRED' || state === 'RETRYING' ? availableAt : null
+  return <>
+    <span className="badge" data-status={state}>{stateLabels[state]}</span>
+    {attempts && state !== 'COMPLETED' ? <span className="muted">Attempts {attempts}</span> : null}
+    {retryAt && <span className="muted">Retry eligible <time dateTime={retryAt}>{new Date(retryAt).toLocaleString()}</time></span>}
+    {failureMessage && <span className="muted">{failureMessage}</span>}
+  </>
 }
 
 export function Pipeline({ path }: { path: string }) {
@@ -36,21 +46,17 @@ export function Pipeline({ path }: { path: string }) {
     <Fetch<Status> path={path} poll>{({ context, stages }) => <dl className="ev-pipeline">
       <div>
         <dt>Evidence collection</dt>
-        <dd><StateLabel state={context.state} />
+        <dd><StatusLabels status={context} />
           {context.outcome === 'PARTIAL' && <span className="muted">Partial evidence</span>}
           {context.state === 'RECORDED' && context.outcome === 'FAILED' && <span className="muted">Collection failed</span>}
         </dd>
       </div>
-      {(Object.entries(stageLabels) as [Stage, string][]).map(([key, label]) => {
-        const stage = stages[key]
-        const retryAt = stage?.state === 'QUOTA_DEFERRED' ? stage.availableAt : null
-        return <div key={key}>
+      {(Object.entries(stageLabels) as [Stage, string][]).map(([key, label]) =>
+        <div key={key}>
           <dt>{label}</dt>
-          <dd><StateLabel state={stage?.state} />
-            {retryAt && <span className="muted">Retry eligible <time dateTime={retryAt}>{new Date(retryAt).toLocaleString()}</time></span>}
-          </dd>
+          <dd><StatusLabels status={stages[key]} /></dd>
         </div>
-      })}
+      )}
     </dl>}</Fetch>
   </section>
 }

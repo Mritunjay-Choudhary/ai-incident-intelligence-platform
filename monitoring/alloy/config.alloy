@@ -1,39 +1,32 @@
-// Discover running Docker containers through the local Docker Engine socket.
-discovery.docker "containers" {
-  host             = "unix:///var/run/docker.sock"
-  refresh_interval = "5s"
-}
-
-// Add useful Loki labels and prevent Alloy from ingesting its own logs.
-discovery.relabel "containers" {
-  targets = discovery.docker.containers.targets
+loki.relabel "application_logs" {
+  forward_to = []
 
   rule {
-    source_labels = ["__meta_docker_container_name"]
-    regex         = "/alloy-container"
-    action        = "drop"
+    source_labels = ["__syslog_message_app_name"]
+    regex         = "payment-service|incident-ingestion|incident-context-worker|dashboard"
+    action        = "keep"
   }
 
   rule {
-    source_labels = ["__meta_docker_container_name"]
-    regex         = "/(.*)"
-    target_label  = "container"
-  }
-
-  rule {
-    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    source_labels = ["__syslog_message_app_name"]
     target_label  = "service"
   }
 }
 
-// Read logs from discovered containers and pass them to Loki's writer.
-loki.source.docker "containers" {
-  host       = "unix:///var/run/docker.sock"
-  targets    = discovery.relabel.containers.output
-  forward_to = [loki.write.local.receiver]
+loki.source.syslog "compose" {
+  relabel_rules = loki.relabel.application_logs.rules
+  forward_to    = [loki.write.local.receiver]
+
+  listener {
+    address                = "0.0.0.0:1514"
+    protocol               = "udp"
+    syslog_format          = "rfc5424"
+    use_incoming_timestamp = true
+    max_message_length     = 8192
+    udp_queue_size         = 128
+  }
 }
 
-// Send collected logs to Loki over the Compose network.
 loki.write "local" {
   endpoint {
     url = "http://loki:3100/loki/api/v1/push"

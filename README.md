@@ -1,20 +1,42 @@
 # AI incident intelligence platform
 
+## Deployment layout
+
+The public Signal dashboard is built for Vercel and calls the Render demonstration API. Render reads fictional incidents from a separate Neon project through a restricted reader. The full operational stack runs locally in Docker Compose, including ingestion, Redis, the worker, telemetry, and the private dashboard. [Public demo setup and local security settings](docs/DEPLOYMENT.md)
+
 ## Automated incident intelligence
 
 In Compose, Alertmanager sends firing and resolved notifications to ingestion. For newly created incidents, the worker collects evidence and runs deterministic analysis when collection reaches its final outcome. The dashboard's Evidence tab shows the recorded collection outcome and each processing stage. Historical incidents and manual results remain accessible.
 
 External RCA is disabled by default. To authorize it for a deployment, give the worker `AUTO_RCA_ENABLED=true`, the approved `RCA_PROVIDER`, its pinned model setting and its server-side key. In Compose, put these in the ignored root `.env.auto-rca`, which only the worker loads. `AUTO_RCA_DAILY_REQUEST_LIMIT` defaults to 12 HTTP attempts reserved per UTC admission day and `AUTO_RCA_CONCURRENCY` defaults to one in-flight automatic RCA across workers. The worker reserves the configured maximum attempts before dispatch. A validated RCA can produce a recommendation. Requests, approvals and execution still require the existing human workflow. [Environment settings](apps/incident-ingestion/.env.example)
 
-The additive `20261221120000_add_incident_pipeline` migration is required before running this version. Use a disposable local database for verification and obtain explicit approval before migrating a remote target. To run the existing workflows manually from `apps/incident-ingestion`, use `npm run analyze -- <collectionId>`, `npm run rca -- <analysisId>` and `npm run recommend -- <rcaId>`. [Local acceptance checks](docs/PROJECT_PROGRESS.md#milestone-221--automated-incident-intelligence)
+To run the existing workflows manually from `apps/incident-ingestion`, use `npm run analyze -- <collectionId>`, `npm run rca -- <analysisId>` and `npm run recommend -- <rcaId>`. [Local acceptance checks](docs/PROJECT_PROGRESS.md#milestone-221--automated-incident-intelligence)
+
+The Milestone 22.1.1 acceptance stack uses the real Prometheus rule and a local mock RCA provider. [Run the isolated stack](scripts/m221/README.md) or [review the live results](docs/acceptance/milestone-22-1-1.md).
+
+## Production reliability
+
+Milestone 22.2 bounds collection repairs and processing retries in PostgreSQL. The Evidence tab shows persisted progress and sanitized failure details. Worker health and metrics are available on private port 3003 and scraped by Compose Prometheus. [Worker operation](docs/ARCHITECTURE.md#worker-operation-and-recovery)
+
+Pause alert intake and drain the old API and workers before applying the additive `20261221180000_harden_pipeline_recovery` migration. Apply it through the private direct database connection in an approved maintenance window, then start the hardened API and workers and resume alert intake. The migration adds defaulted and nullable columns in one transaction. [Verification and migration status](docs/PROJECT_PROGRESS.md#milestone-2226--final-reliability-acceptance)
+
+From a trusted shell in `apps/incident-ingestion`, use one of these after checking the durable failure code and attempt count. `Outbox.attemptCount` records initial dispatch attempts and `IncidentPipelineStage.attempts` records lifetime stage claims.
+
+| Command | Guarded operation |
+| --- | --- |
+| `npm run recover -- collection <collectionId> <dispatchAttempts>` | Grant one extra initial publication after `context_dispatch_exhausted` when Redis confirms the job is absent and there is no evidence snapshot, claim or prior recovery. |
+| `npm run recover -- stage <stageId> <attempts>` | Reopen an exhausted analysis or recommendation once. Requires `stage_retries_exhausted` and an absent result and claim. |
+
+The commands schedule work and return exit code 1 when a guard fails or a dependency is unavailable. Provider uncertainty and remediation effects stay under the existing review and reconciliation workflow. [Run the disposable native recovery suite](scripts/m222/README.md)
 
 ## Read-only incident dashboard
 
 Use Node 24+ and an ingestion database with the current migrations. The ingestion service reads its normal `apps/incident-ingestion/.env` settings, including Neon URLs. The dashboard uses the ingestion API and needs no database credentials. Leave the dashboard token unset to disable access. Keep local ports private and use a trusted development machine.
 
-From the repository root in PowerShell, configure the shared server token once and start the optional Compose profile. The existing ingestion and simulator environment files must be present. This starts only ingestion and the dashboard.
+From the repository root in PowerShell, configure the local Compose secrets and shared dashboard token, then start the optional profile. The ingestion and simulator environment files must be present. Alloy starts alongside the two services to receive their logs.
 
 ```powershell
+node scripts/configure-local-security.mjs
 node scripts/configure-dashboard.mjs
 docker compose --profile dashboard config --quiet
 docker compose --profile dashboard up -d --build incident-ingestion dashboard

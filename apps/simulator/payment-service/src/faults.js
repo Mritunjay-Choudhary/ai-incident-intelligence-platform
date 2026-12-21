@@ -77,7 +77,9 @@ export function registerRemediationFaultRoutes(app, parseJson, controls = faultC
   }
 
   return (req, res, next) => {
-    if (!remediationToken && !adminToken) return next();
+    res.set("Cache-Control", "no-store");
+    if (env.NODE_ENV !== "production" && remediationToken === undefined && adminToken === undefined &&
+        ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)) return next();
     if (!distinctTokens || !authorized(req, adminToken)) return res.sendStatus(401);
     next();
   };

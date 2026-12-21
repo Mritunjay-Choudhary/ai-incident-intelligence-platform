@@ -126,6 +126,24 @@ it('shows an uncertain RCA with no recommendation', async () => {
   expect(pipeline.queryByText(/Retry eligible/)).toBeNull()
 })
 
+it('shows retry attempts and failure details without exposing execution controls', async () => {
+  show('analysis', path => path.endsWith('/pipeline') ? {
+    context:{state:'COMPLETED',outcome:'PARTIAL'},
+    stages:{
+      ANALYSIS:{
+        state:'RETRYING', attempts:2, availableAt:'2026-12-22T00:00:00.000Z',
+        failureMessage:'The last stage attempt encountered a temporary failure.',
+      },
+    },
+  } : page([]))
+  const pipeline = within(screen.getByRole('region',{name:'Incident intelligence pipeline'}))
+  expect(await pipeline.findByText('Retrying')).toBeVisible()
+  expect(pipeline.getByText('Attempts 2')).toBeVisible()
+  expect(pipeline.getByText('The last stage attempt encountered a temporary failure.')).toBeVisible()
+  expect(pipeline.getByText(/Retry eligible/).querySelector('time')).toHaveAttribute('datetime','2026-12-22T00:00:00.000Z')
+  expect(pipeline.queryByRole('button')).toBeNull()
+})
+
 it('orders child spans after their parent and retains microsecond offsets', () => {
   const span = {service:'payments',parentTraceId:null,durationMicroseconds:5,error:false}
   render(<TraceWaterfall trace={{traceId:'a',complete:false,spans:[

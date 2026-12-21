@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: signal-demo-api
+    runtime: docker
+    plan: free
+    rootDir: apps/incident-ingestion
+    dockerfilePath: ./Dockerfile.demo
+    dockerContext: .
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    envVars:
+      - key: DEMO_DATABASE_URL
+        sync: false
+      - key: DEMO_ALLOWED_ORIGIN
+        sync: false

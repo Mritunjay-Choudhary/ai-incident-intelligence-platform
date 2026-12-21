@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node --experimental-loader=@opentelemetry/instrumentation/hook.mjs --import=./src/tracing.js src/index.js",
+    "test": "node --test",
     "dev": "node --watch --experimental-loader=@opentelemetry/instrumentation/hook.mjs --import=./src/tracing.js src/index.js"
   },
   "keywords": [],

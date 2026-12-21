@@ -1,7 +1,9 @@
 import express from "express";
-import { persistAlertmanagerPayload } from "../services/alertPersistence.js";
+import { timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
 
-const router = express.Router();
+const tokenPattern = /^[A-Za-z0-9_-]{32,128}$/;
+const maxAlerts = 25;
 const ALERT_STATUSES = new Set(["firing", "resolved"]);
 const RFC3339_TIMESTAMP =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
@@ -11,7 +13,13 @@ function isObject(value) {
 }
 
 function isStringMap(value) {
-  return isObject(value) && Object.values(value).every((item) => typeof item === "string");
+  return isObject(value) && Object.entries(value).every(([key, item]) =>
+    !key.includes("\0") && typeof item === "string" && !item.includes("\0"));
+}
+
+function boundedIdentifier(value, maxBytes) {
+  return typeof value === "string" && value.trim() !== "" &&
+    Buffer.byteLength(value) <= maxBytes && !/[\x00-\x1f\x7f]/.test(value);
 }
 
 function isRfc3339Timestamp(value) {
@@ -57,11 +65,11 @@ function validateWebhookPayload(payload) {
     errors.push('version must be the string "4"');
   }
 
-  if (typeof payload.groupKey !== "string" || payload.groupKey.trim() === "") {
-    errors.push("groupKey must be a non-empty string");
+  if (!boundedIdentifier(payload.groupKey, 768)) {
+    errors.push("groupKey must be a non-empty string of at most 768 bytes");
   }
 
-  if (!Number.isInteger(payload.truncatedAlerts) || payload.truncatedAlerts < 0) {
+  if (!Number.isSafeInteger(payload.truncatedAlerts) || payload.truncatedAlerts < 0) {
     errors.push("truncatedAlerts must be a non-negative integer");
   }
 
@@ -94,8 +102,8 @@ function validateWebhookPayload(payload) {
     errors.push("notification_reason must be a string when provided");
   }
 
-  if (!Array.isArray(payload.alerts)) {
-    errors.push("alerts must be an array");
+  if (!Array.isArray(payload.alerts) || payload.alerts.length > maxAlerts) {
+    errors.push("alerts must be an array of at most 25 alerts");
     return errors;
   }
 
@@ -127,31 +135,84 @@ function validateWebhookPayload(payload) {
       errors.push(`${prefix}.generatorURL must be a string`);
     }
 
-    if (typeof alert.fingerprint !== "string" || alert.fingerprint.trim() === "") {
-      errors.push(`${prefix}.fingerprint must be a non-empty string`);
+    if (!boundedIdentifier(alert.fingerprint, 128)) {
+      errors.push(`${prefix}.fingerprint must be a non-empty string of at most 128 bytes`);
     }
   });
 
   return errors;
 }
 
-router.post("/webhook", async (request, response) => {
-  const errors = validateWebhookPayload(request.body);
-
-  if (errors.length > 0) {
-    return response.status(400).json({
-      error: "Invalid Alertmanager webhook payload",
-      details: errors,
-    });
+function credentials({ ALERTMANAGER_WEBHOOK_TOKEN: token, ALERTMANAGER_WEBHOOK_TOKEN_FILE: file }) {
+  if (token !== undefined && file !== undefined) return null;
+  if (file !== undefined) {
+    try {
+      token = readFileSync(file, "utf8").replace(/\r?\n$/, "");
+    } catch {
+      return null;
+    }
   }
+  return tokenPattern.test(token ?? "") ? Buffer.from("Bearer " + token) : null;
+}
 
-  const processedAlerts = await persistAlertmanagerPayload(request.body);
+export function alertsRouter(persist, env = process.env, clock = Date.now) {
+  const router = express.Router({ strict: true, caseSensitive: true });
+  const expected = credentials(env);
+  const localDevelopment = env.NODE_ENV !== "production" &&
+    env.ALERTMANAGER_WEBHOOK_TOKEN === undefined && env.ALERTMANAGER_WEBHOOK_TOKEN_FILE === undefined;
+  let windowEnd = 0;
+  let attempts = 0;
+  let inFlight = 0;
 
-  return response.status(200).json({
-    message: "Alertmanager webhook received",
-    receivedAlerts: processedAlerts,
-    groupKey: request.body.groupKey,
+  router.post("/webhook", (req, res, next) => {
+    if (req.get("origin") || req.get("sec-fetch-site")) {
+      return res.status(403).json({ error: "Webhook access denied" });
+    }
+    if (!expected && !localDevelopment) {
+      return res.status(503).json({ error: "Webhook unavailable" });
+    }
+    const supplied = Buffer.from(req.get("authorization") ?? "");
+    const loopback = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
+    if (expected ? supplied.length !== expected.length || !timingSafeEqual(supplied, expected) : !loopback) {
+      return res.set("WWW-Authenticate", "Bearer").status(401).json({ error: "Webhook access denied" });
+    }
+    if (req.originalUrl.includes("?") || !req.is("application/json")) {
+      return res.status(400).json({ error: "Invalid webhook request" });
+    }
+    const now = clock();
+    if (now >= windowEnd) {
+      windowEnd = now + 60_000;
+      attempts = 0;
+    }
+    if (attempts >= 120 || inFlight >= 8) {
+      return res.set("Retry-After", "10").status(429).json({ error: "Webhook capacity exceeded" });
+    }
+    attempts++;
+    next();
+  }, express.json({ limit: "100kb", inflate: false }), async (req, res) => {
+    const errors = validateWebhookPayload(req.body);
+    if (errors.length > 0) {
+      return res.status(400).json({ error: "Invalid Alertmanager webhook payload", details: errors });
+    }
+
+    // Check again after parsing, since multiple bodies can finish together.
+    if (inFlight >= 8) {
+      return res.set("Retry-After", "10").status(429).json({ error: "Webhook capacity exceeded" });
+    }
+    inFlight++;
+    try {
+      const receivedAlerts = await persist(req.body);
+      return res.json({ message: "Alertmanager webhook received", receivedAlerts, groupKey: req.body.groupKey });
+    } finally {
+      inFlight--;
+    }
   });
-});
 
-export default router;
+  router.use((error, _req, res, next) => {
+    if (res.headersSent) return next(error);
+    const status = [400, 413, 415].includes(error.status) ? error.status : 500;
+    if (status === 500) console.error("Alertmanager webhook processing failed");
+    res.status(status).json({ error: status === 500 ? "Webhook unavailable" : "Invalid webhook body" });
+  });
+  return router;
+}

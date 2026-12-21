@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
 import { digest } from "../analysis/identity.js";
 import { isUuid } from "../analysis/process.js";
-import { databaseNow, startAutomaticRca } from "./automaticBudget.js";
+import { databaseNow, lockRcaRequest, startAutomaticRca } from "./automaticBudget.js";
 import { configuration } from "./config.js";
 import { INPUT_VERSION, PROMPT_VERSION, SCHEMA_VERSION, RCA_SCHEMA, ProviderError, tokenUsage } from "./contracts.js";
 import { buildPrompt, validateResult } from "./prompt.js";
@@ -99,19 +99,29 @@ async function generate(provider, settings, prompt) {
 
 // Replay only the identical guarded database write. An acknowledgement may
 // have been lost after commit. The stored state wins in every race.
-async function finish(prisma, owner, outcome, onTerminal) {
+async function finish(prisma, owner, outcome, clock, automation) {
   const write = async (client, data) => {
+    // Admission and result publication lock the stage before the RCA row.
+    // The RCA reservation can still publish its own result after losing the
+    // separate stage claim. The new stage owner will reconcile that result.
+    const publishStage = !automation?.ownsStage || await automation.ownsStage(client);
+    await lockRcaRequest(client, owner.requestHash);
+    const now = automation ? await databaseNow(client) : new Date(clock());
     const table = client.incidentRootCauseAnalysis;
-    await table.updateMany({
-      where: { ...owner, state: "IN_FLIGHT" }, data: { ...released, ...data },
+    const inFlight = { ...owner, state: "IN_FLIGHT" };
+    const saved = await table.updateMany({
+      where: { ...inFlight, leaseExpiresAt: { gt: now } }, data: { ...released, ...data },
     });
+    if (!saved.count) {
+      await table.updateMany({ where: { ...inFlight, leaseExpiresAt: { lte: now } },
+        data: { ...released, state: "UNCERTAIN", failureCode: "dispatch_expired" } });
+    }
     const row = await table.findUniqueOrThrow({ where: { requestHash: owner.requestHash } });
-    if (onTerminal && terminalStates.has(row.state)) await onTerminal(client, row);
+    if (automation && publishStage && terminalStates.has(row.state) &&
+        (!automation.ownsStage || await automation.ownsStage(client))) await automation.onTerminal(client, row);
     return row;
   };
-  const persist = (data) => onTerminal
-    ? prisma.$transaction((tx) => write(tx, data))
-    : write(prisma, data);
+  const persist = (data) => prisma.$transaction((tx) => write(tx, data));
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       return await persist(outcome);
@@ -158,33 +168,38 @@ export async function runRca(prisma, evidenceAnalysisId, provider, options, cloc
   const claimToken = await reserve(table, { ...request, requestHash }, automation ? () => databaseTime : clock, allowDispatch);
   if (claimToken) {
     const owner = { requestHash, claimToken };
-    const now = clock();
     const dispatchMs = settings.maxAttempts * (settings.timeoutMs + 2000) + reservationMs;
     const where = { ...owner, state: "RESERVED" };
     const admissionStartedAt = performance.now();
     const admission = automation
       ? await startAutomaticRca(prisma, where, dispatchMs, settings.maxAttempts, automation)
-      : { started: (await table.updateMany({
-        where: { ...where, leaseExpiresAt: { gt: new Date(now) } },
-        data: { state: "IN_FLIGHT", leaseExpiresAt: new Date(now + dispatchMs) },
-      })).count > 0 };
+      : await prisma.$transaction(async (tx) => {
+        await lockRcaRequest(tx, requestHash);
+        const now = clock();
+        const { count } = await tx.incidentRootCauseAnalysis.updateMany({
+          where: { ...where, leaseExpiresAt: { gt: new Date(now) } },
+          data: { state: "IN_FLIGHT", leaseExpiresAt: new Date(now + dispatchMs) },
+        });
+        return { started: count > 0 };
+      });
     if (admission.deferred) return admission.deferred;
     if (admission.started) {
       // A suspended process must still have the full request window in its
       // concurrency lease before it begins a provider call.
-      if (automation && performance.now() - admissionStartedAt >= reservationMs) {
-        return finish(prisma, owner, { state: "UNCERTAIN", failureCode: "dispatch_expired" }, automation.onTerminal);
+      if (performance.now() - admissionStartedAt >= reservationMs) {
+        return finish(prisma, owner, { state: "UNCERTAIN", failureCode: "dispatch_expired" }, clock, automation);
       }
       const outcome = await generate(provider, settings, prompt);
-      return finish(prisma, owner, outcome, automation?.onTerminal);
+      return finish(prisma, owner, outcome, clock, automation);
     }
   }
   const where = { requestHash };
   if (!automation) return table.findUniqueOrThrow({ where });
   return prisma.$transaction(async (tx) => {
+    const publishStage = !automation.ownsStage || await automation.ownsStage(tx);
     const row = await tx.incidentRootCauseAnalysis.findUnique({ where });
     if (!allowDispatch && (!row || row.state === "RESERVED")) return { state: "SKIPPED" };
-    if (row && terminalStates.has(row.state)) await automation.onTerminal(tx, row);
+    if (publishStage && row && terminalStates.has(row.state)) await automation.onTerminal(tx, row);
     return row;
   });
 }

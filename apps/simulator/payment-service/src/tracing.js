@@ -10,15 +10,21 @@ const tracesEndpoint =
     "http://jaeger:4318"
   ).replace(/\/$/, "")}/v1/traces`;
 
+const tracedPaths = new Set([
+  "/health", "/ready", "/api/payments", "/api/payments/test-error",
+  "/api/dev/readiness", "/api/faults", "/api/faults/error", "/api/faults/latency",
+  "/api/remediation/faults/error", "/api/remediation/faults/latency",
+]);
+
 const sdk = new NodeSDK({
   serviceName: "payment-service",
   traceExporter: new OTLPTraceExporter({ url: tracesEndpoint }),
   instrumentations: [
     getNodeAutoInstrumentations({
       "@opentelemetry/instrumentation-http": {
-        ignoreIncomingRequestHook: (request) => {
-          return request.url?.startsWith("/metrics") ?? false;
-        },
+        // The HTTP instrumentation captures the raw URL. Only trace canonical
+        // routes without caller-supplied path segments or query parameters.
+        ignoreIncomingRequestHook: (request) => !tracedPaths.has(request.url),
       },
     }),
   ],

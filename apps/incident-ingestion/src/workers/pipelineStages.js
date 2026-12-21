@@ -17,19 +17,29 @@ const versions = {
   RECOMMENDATION: digest({ engine: ENGINE_VERSION, policy: POLICY_VERSION, catalog: CATALOG_VERSION }),
 };
 export const pipelinePollMs = 2_000;
+const defaultIdleMaxMs = 10_000;
+const defaultMaxFailures = 5;
+const rcaReconciliationFailures = 2;
+const retryablePrismaCodes = new Set(["P1001", "P1002", "P1008", "P1017", "P2024", "P2028", "P2034"]);
+const retryableDatabaseCode = /^(08[A-Z0-9]{3}|40001|40P01|53300|55P03|57P0[123]|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EPIPE)$/;
 
-function integer(raw, fallback, max) {
+function integer(raw, fallback, max, min = 1) {
   const value = raw === undefined ? fallback : Number(raw);
-  if (!Number.isSafeInteger(value) || value < 1 || value > max) throw new RangeError("Invalid automatic RCA limit");
+  if (!Number.isSafeInteger(value) || value < min || value > max) throw new RangeError("Invalid pipeline limit");
   return value;
 }
 
 export function pipelineConfiguration(env) {
-  if (env.AUTO_RCA_ENABLED !== "true") return { enabled: false, concurrency: 1 };
+  const processing = {
+    idleMaxMs: integer(env.PIPELINE_IDLE_MAX_MS, defaultIdleMaxMs, 60_000, pipelinePollMs),
+    maxFailures: integer(env.PIPELINE_MAX_FAILURES, defaultMaxFailures, 12),
+  };
+  if (env.AUTO_RCA_ENABLED !== "true") return { ...processing, enabled: false, concurrency: 1 };
   const settings = fromEnvironment(env);
   const dailyRequestLimit = integer(env.AUTO_RCA_DAILY_REQUEST_LIMIT, 12, 10_000);
   if (dailyRequestLimit < settings.maxAttempts) throw new RangeError("Automatic RCA budget is below the attempt limit");
   return {
+    ...processing,
     enabled: true, dailyRequestLimit,
     concurrency: integer(env.AUTO_RCA_CONCURRENCY, 1, 8),
     provider: env.RCA_PROVIDER ?? "openai", settings,
@@ -46,16 +56,17 @@ export async function enqueuePipelineStage(tx, collection, kind, inputId, config
   });
 }
 
-export async function claimPipelineStage(prisma) {
+export async function claimPipelineStage(prisma, signal) {
   return prisma.$transaction(async (tx) => {
     const [candidate] = await tx.$queryRaw`
-      SELECT "id", "kind" FROM "IncidentPipelineStage"
+      SELECT "id", "kind", ("state" = 'PROCESSING' AND "claimToken" IS NOT NULL) AS abandoned
+      FROM "IncidentPipelineStage"
       WHERE "state" IN ('PENDING', 'PROCESSING', 'QUOTA_DEFERRED')
         AND "availableAt" <= CURRENT_TIMESTAMP AT TIME ZONE 'UTC'
       ORDER BY "availableAt", "id" LIMIT 1
       FOR UPDATE SKIP LOCKED
     `;
-    if (!candidate) return null;
+    if (!candidate || signal?.aborted) return null;
     // A recovered RCA claim can outlive the provider's bounded dispatch lease.
     const leaseSeconds = candidate.kind === "RCA" ? 450 : 30;
     const claimToken = randomUUID();
@@ -64,18 +75,55 @@ export async function claimPipelineStage(prisma) {
       SET "state" = 'PROCESSING', "claimToken" = ${claimToken}::uuid,
         "availableAt" = (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + ${leaseSeconds} * INTERVAL '1 second',
         "updatedAt" = CURRENT_TIMESTAMP AT TIME ZONE 'UTC', "attempts" = "attempts" + 1,
-        "failureCode" = NULL
+        "failureCount" = "failureCount" + ${candidate.abandoned ? 1 : 0},
+        "failureCode" = CASE WHEN ${candidate.abandoned} THEN 'stage_claim_abandoned' ELSE "failureCode" END
       WHERE "id" = ${candidate.id}
     `;
     return tx.incidentPipelineStage.findUniqueOrThrow({ where: { id: candidate.id } });
   }, { isolationLevel: "ReadCommitted" });
 }
 
-function finishStage(tx, stage, state, { resultId, failureCode, availableAt = null } = {}) {
+function finishStage(tx, stage, state, { resultId, failureCode = null, availableAt = null, failureCount } = {}) {
   return tx.incidentPipelineStage.updateMany({
-    where: { id: stage.id, state: "PROCESSING", ...(stage.claimToken && { claimToken: stage.claimToken }) },
-    data: { state, claimToken: null, availableAt, resultId, failureCode },
+    where: { id: stage.id, state: "PROCESSING", claimToken: stage.claimToken },
+    data: { state, claimToken: null, availableAt, resultId, failureCode, failureCount },
   });
+}
+
+async function ownedStage(tx, stage) {
+  if (!stage.claimToken) return undefined;
+  const [owned] = await tx.$queryRaw`
+    WITH locked AS MATERIALIZED (
+      SELECT "availableAt" FROM "IncidentPipelineStage"
+      WHERE "id" = ${stage.id} AND "state" = 'PROCESSING' AND "claimToken" = ${stage.claimToken}::uuid
+      FOR UPDATE
+    )
+    SELECT clock_timestamp() AS now FROM locked WHERE "availableAt" > clock_timestamp() AT TIME ZONE 'UTC'
+  `;
+  return owned;
+}
+
+function updateOwnedStage(prisma, stage, update) {
+  return prisma.$transaction(async (tx) => {
+    const owned = await ownedStage(tx, stage);
+    if (owned) return update(tx, owned.now);
+  });
+}
+
+export async function recoverPipelineStage(prisma, id, expectedAttempts) {
+  if (typeof id !== "string" || !/^[0-9a-f]{64}$/.test(id) ||
+      !Number.isSafeInteger(expectedAttempts) || expectedAttempts < 1 || expectedAttempts > 2_147_483_647) {
+    throw new TypeError("Expected a pipeline stage ID and its recorded attempt count");
+  }
+  const now = new Date();
+  const { count } = await prisma.incidentPipelineStage.updateMany({
+    where: {
+      id, attempts: expectedAttempts, kind: { in: ["ANALYSIS", "RECOMMENDATION"] },
+      state: "FAILED", claimToken: null, resultId: null, failureCode: "stage_retries_exhausted", recoveredAt: null,
+    },
+    data: { state: "PENDING", availableAt: now, failureCode: null, failureCount: 0, recoveredAt: now },
+  });
+  return count === 1;
 }
 
 function configuredProvider(name, env) {
@@ -84,15 +132,11 @@ function configuredProvider(name, env) {
     : createOpenAIProvider({ apiKey: env.OPENAI_API_KEY });
 }
 
-async function processRcaStage(prisma, stage, policy, env, providerFactory) {
-  const current = await prisma.incidentPipelineStage.findFirst({
-    where: { id: stage.id, state: "PROCESSING", claimToken: stage.claimToken },
-    select: { id: true },
-  });
-  if (!current) return;
+async function processRcaStage(prisma, stage, policy, env, providerFactory, exhausted) {
+  if (!await ownedStage(prisma, stage)) return;
   const { provider: name, settings } = stage.configuration;
   let provider;
-  if (policy.enabled) {
+  if (policy.enabled && !exhausted) {
     try {
       provider = providerFactory(name, env);
     } catch (error) {
@@ -105,20 +149,10 @@ async function processRcaStage(prisma, stage, policy, env, providerFactory) {
     allowDispatch: canDispatch,
     dailyRequestLimit: policy.dailyRequestLimit,
     concurrency: policy.concurrency,
-    ownsStage: async (tx) => {
-      const [owned] = await tx.$queryRaw`
-        SELECT "id" FROM "IncidentPipelineStage" WHERE "id" = ${stage.id}
-          AND "state" = 'PROCESSING' AND "claimToken" = ${stage.claimToken}::uuid
-          AND "availableAt" > clock_timestamp() AT TIME ZONE 'UTC'
-        FOR UPDATE
-      `;
-      return Boolean(owned);
-    },
+    ownsStage: (tx) => ownedStage(tx, stage),
     onTerminal: async (tx, result) => {
       const quota = result.state === "FAILED" && ["quota", "rate_limit"].includes(result.failureCode);
-      // The RCA claim already fences dispatch. Any stage claimant may publish
-      // the same terminal result if its own lease expired during recovery.
-      const completed = await finishStage(tx, { id: stage.id }, quota ? "QUOTA_DEFERRED" : result.state, {
+      const completed = await finishStage(tx, stage, quota ? "QUOTA_DEFERRED" : result.state, {
         resultId: result.id, failureCode: result.failureCode,
       });
       if (completed.count && result.state === "COMPLETED") {
@@ -126,41 +160,68 @@ async function processRcaStage(prisma, stage, policy, env, providerFactory) {
       }
     },
   });
+  if (row.state === "SKIPPED" && (exhausted || policy.enabled)) {
+    const failureCode = exhausted ? "stage_retries_exhausted" : "invalid_automatic_rca_configuration";
+    await updateOwnedStage(prisma, stage, (tx) => finishStage(tx, stage, "FAILED", { failureCode }));
+    return;
+  }
   if (row.state === "QUOTA_DEFERRED" || row.state === "SKIPPED") {
-    if (row.state === "SKIPPED" && policy.enabled) {
-      await finishStage(prisma, stage, "FAILED", { failureCode: "invalid_automatic_rca_configuration" });
-      return;
-    }
-    await finishStage(prisma, stage, row.state, {
+    await updateOwnedStage(prisma, stage, (tx) => finishStage(tx, stage, row.state, {
       availableAt: row.retryAt, failureCode: row.failureCode ?? "automatic_rca_disabled",
-    });
+    }));
   }
   if (row.state === "IN_FLIGHT" || row.state === "RESERVED") {
-    await finishStage(prisma, stage, row.state === "IN_FLIGHT" ? "PROCESSING" : "PENDING", {
-      availableAt: row.leaseExpiresAt ?? new Date(),
+    await updateOwnedStage(prisma, stage, (tx, now) => {
+      const nextCheck = row.state === "IN_FLIGHT" ? defaultIdleMaxMs : pipelinePollMs;
+      const availableAt = new Date(Math.min(row.leaseExpiresAt?.getTime() ?? Infinity, now.getTime() + nextCheck));
+      return finishStage(tx, stage, row.state === "IN_FLIGHT" ? "PROCESSING" : "PENDING", { availableAt });
     });
   }
+}
+
+function recordStageFailure(prisma, stage, error, maxFailures) {
+  const invalid = error instanceof TypeError || error instanceof RangeError || error?.code === "P2025";
+  const retryable = !invalid && (retryablePrismaCodes.has(error?.code) ||
+    retryableDatabaseCode.test(error?.code) || retryableDatabaseCode.test(error?.meta?.code) || stage.kind === "RCA");
+  return updateOwnedStage(prisma, stage, (tx, now) => {
+    if (!retryable) {
+      return finishStage(tx, stage, "FAILED", { failureCode: invalid ? "invalid_stage_input" : "stage_internal_error" });
+    }
+    const failureCount = stage.failureCount + 1;
+    // RCA must inspect its durable reservation after hitting the dispatch
+    // budget. Reconciliation uses the same identity with dispatch disabled.
+    if (failureCount >= maxFailures && stage.kind !== "RCA") {
+      return finishStage(tx, stage, "FAILED", { failureCode: "stage_retries_exhausted", failureCount });
+    }
+    if (failureCount >= maxFailures + rcaReconciliationFailures && stage.kind === "RCA") {
+      return finishStage(tx, stage, "UNCERTAIN", { failureCode: "persistence_unknown", failureCount });
+    }
+    const baseDelay = Math.min(60_000, pipelinePollMs * 2 ** (failureCount - 1));
+    const availableAt = new Date(now.getTime() + Math.floor(baseDelay * (0.5 + Math.random() * 0.5)));
+    return finishStage(tx, stage, "PENDING", { failureCode: "stage_retryable_failure", availableAt, failureCount });
+  });
 }
 
 export async function processPipelineStage(prisma, stage, {
   policy = pipelineConfiguration(process.env), env = process.env, providerFactory = configuredProvider,
 } = {}) {
+  const maxFailures = policy.maxFailures ?? defaultMaxFailures;
+  const exhausted = stage.failureCount >= maxFailures;
   try {
     if (stage.version !== versions[stage.kind]) {
-      await finishStage(prisma, stage, "FAILED", { failureCode: "processing_version_changed" });
+      await updateOwnedStage(prisma, stage, (tx) => finishStage(tx, stage, "FAILED", { failureCode: "processing_version_changed" }));
       return;
     }
     if (stage.kind === "RCA") {
-      await processRcaStage(prisma, stage, policy, env, providerFactory);
+      await processRcaStage(prisma, stage, policy, env, providerFactory, exhausted);
       return;
     }
     await prisma.$transaction(async (tx) => {
-      const [owned] = await tx.$queryRaw`
-        SELECT "id" FROM "IncidentPipelineStage" WHERE "id" = ${stage.id}
-          AND "state" = 'PROCESSING' AND "claimToken" = ${stage.claimToken}::uuid
-        FOR UPDATE
-      `;
-      if (!owned) return;
+      if (!await ownedStage(tx, stage)) return;
+      if (exhausted) {
+        await finishStage(tx, stage, "FAILED", { failureCode: "stage_retries_exhausted" });
+        return;
+      }
       if (stage.kind === "RECOMMENDATION") {
         const result = await recommendRemediation(prisma, stage.inputId, undefined, Date.now, tx);
         await finishStage(tx, stage, "COMPLETED", { resultId: result.id });
@@ -174,17 +235,24 @@ export async function processPipelineStage(prisma, stage, {
         enabled ? {} : skipped);
     }, { isolationLevel: "RepeatableRead", timeout: 15_000 });
   } catch (error) {
-    if (!(error instanceof TypeError || error instanceof RangeError || error.code === "P2025")) throw error;
-    await finishStage(prisma, stage, "FAILED", { failureCode: "invalid_stage_input" });
+    await recordStageFailure(prisma, stage, error, maxFailures);
   }
 }
 
-export async function runPipelineWorker({ prisma, policy, signal, logger = console }) {
+export async function runPipelineWorker({ prisma, policy, signal, logger = console, providerFactory }) {
+  let idleMs = pipelinePollMs;
   while (!signal.aborted) {
     try {
-      const stage = await claimPipelineStage(prisma);
-      if (stage && !signal.aborted) {
-        await processPipelineStage(prisma, stage, { policy });
+      const stage = await claimPipelineStage(prisma, signal);
+      if (stage) {
+        if (signal.aborted) {
+          await updateOwnedStage(prisma, stage, (tx, now) => finishStage(tx, stage, "PENDING", {
+            availableAt: now, failureCode: stage.failureCode,
+          }));
+          return;
+        }
+        idleMs = pipelinePollMs;
+        await processPipelineStage(prisma, stage, { policy, providerFactory });
         continue;
       }
     } catch (error) {
@@ -192,6 +260,7 @@ export async function runPipelineWorker({ prisma, policy, signal, logger = conso
         code: /^P\d{4}$/.test(error?.code) ? error.code : "pipeline_error",
       });
     }
-    await wait(pipelinePollMs, undefined, { signal }).catch(() => {});
+    await wait(idleMs, undefined, { signal }).catch(() => {});
+    idleMs = Math.min(idleMs * 2, policy.idleMaxMs ?? defaultIdleMaxMs);
   }
 }

@@ -1,7 +1,9 @@
 
 import express from "express";
-import alertsRouter from "./routes/alerts.js";
+import { createServer } from "node:http";
+import { alertsRouter } from "./routes/alerts.js";
 import { dashboardRouter } from "./dashboard/router.js";
+import { persistAlertmanagerPayload } from "./services/alertPersistence.js";
 
 import {
   connectDatabase,
@@ -11,11 +13,16 @@ import {
 
 const app = express();
 
-const port = Number.parseInt(process.env.PORT ?? "3002", 10);
+const port = Number(process.env.PORT ?? "3002");
+const host = process.env.INGESTION_HOST ?? "127.0.0.1";
 
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+  next();
+});
 app.use("/api/v1/dashboard", dashboardRouter(prisma));
-app.use(express.json());
-app.use("/api/v1/alerts", alertsRouter);
+app.use("/api/v1/alerts", alertsRouter(persistAlertmanagerPayload));
 
 // Liveness check: Is the application process running?
 app.get("/health", (_request, response) => {
@@ -35,8 +42,8 @@ app.get("/ready", async (_request, response) => {
       status: "ready",
       database: "connected",
     });
-  } catch (error) {
-    console.error("Readiness check failed:", error.message);
+  } catch {
+    console.error("Ingestion readiness check failed");
 
     response.status(503).json({
       service: "incident-ingestion",
@@ -46,15 +53,7 @@ app.get("/ready", async (_request, response) => {
   }
 });
 
-app.use((error, _request, response, next) => {
-  if (error instanceof SyntaxError && error.status === 400 && "body" in error) {
-    return response.status(400).json({
-      error: "Malformed JSON request body",
-    });
-  }
-
-  return next(error);
-});
+app.use((_req, res) => res.status(404).json({ error: "Route unavailable" }));
 
 let server;
 
@@ -62,13 +61,14 @@ async function startServer() {
   try {
     await connectDatabase();
 
-    server = app.listen(port, () => {
-      console.log(
-        `Incident ingestion service listening on port ${port}`
-      );
+    server = createServer({ headersTimeout: 10_000, requestTimeout: 15_000 }, app);
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, host, resolve);
     });
-  } catch (error) {
-    console.error("Failed to start incident ingestion:", error);
+    console.log(`Incident ingestion service listening on port ${port}`);
+  } catch {
+    console.error("Failed to start incident ingestion");
 
     await disconnectDatabase().catch(() => {});
 
@@ -86,15 +86,15 @@ async function shutdown(signal) {
 
   server.close(async (error) => {
     if (error) {
-      console.error("HTTP server shutdown failed:", error);
+      console.error("HTTP server shutdown failed");
       process.exitCode = 1;
     }
 
     try {
       await disconnectDatabase();
       console.log("Incident ingestion shutdown completed");
-    } catch (disconnectError) {
-      console.error("Database disconnect failed:", disconnectError);
+    } catch {
+      console.error("Database disconnect failed");
       process.exitCode = 1;
     }
 

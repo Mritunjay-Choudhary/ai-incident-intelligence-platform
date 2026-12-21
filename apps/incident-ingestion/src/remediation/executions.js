@@ -132,8 +132,16 @@ export function remediationExecutions(prisma, controller, clock = Date.now) {
     });
   }
 
-  function finish(row, operator, state, outcome, event = state) {
-    return prisma.$transaction((tx) => move(tx, row, state, operator, clock(), outcome, { outcome }, event));
+  async function finish(row, operator, state, outcome, event = state) {
+    try {
+      return await prisma.$transaction((tx) => move(tx, row, state, operator, clock(), outcome, { outcome }, event));
+    } catch (error) {
+      // A concurrent observer may have committed a newer version. An error
+      // after commit can also leave this exact transition durably recorded.
+      const current = await load(row.id).catch(() => null);
+      if (current && current.version > row.version) return current;
+      throw error;
+    }
   }
 
   async function preflight(row, operator) {

@@ -1,6 +1,7 @@
 import type { Connect } from 'vite'
 
 const postRoute = /^\/api\/v1\/dashboard\/(?:login|logout|executions(?:\/[a-f0-9]{64}\/(?:approve|reject|execute|reconcile))?)$/
+const maxResponseBytes = 2 * 1024 * 1024
 
 async function readBody(req: Connect.IncomingMessage) {
   const parts: Buffer[] = []
@@ -13,17 +14,37 @@ async function readBody(req: Connect.IncomingMessage) {
   return Buffer.concat(parts).toString('utf8')
 }
 
+async function readJson(response: Response) {
+  const reader = response.body?.getReader()
+  if (!reader) throw new Error('Missing dashboard response')
+  const parts: Uint8Array[] = []
+  let size = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > maxResponseBytes) throw new Error('Dashboard response too large')
+      parts.push(value)
+    }
+    return JSON.parse(Buffer.concat(parts, size).toString('utf8'))
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
+}
+
 // This middleware runs only on the Node side of dev/preview. Rebuild the
 // upstream request so the browser cannot supply credentials or select a host.
 export const dashboard: Connect.NextHandleFunction = async (req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY')
   res.setHeader('Referrer-Policy', 'no-referrer')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
   const path = req.url ?? ''
   if (!path.startsWith('/api/')) return next()
   const { host, origin } = req.headers
   const site = req.headers['sec-fetch-site']
   res.setHeader('Cache-Control', 'no-store')
-  res.setHeader('Content-Type', 'application/json')
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
   const fail = (status: number, code?: string) => {
     res.statusCode = status
     res.end(JSON.stringify({ error: 'Dashboard request unavailable', code }))
@@ -60,15 +81,22 @@ export const dashboard: Connect.NextHandleFunction = async (req, res, next) => {
     }
     const upstream = await fetch(base + path, options)
     if (!upstream.ok) {
-      const { code } = await upstream.json().catch(() => ({})) ?? {}
+      const { code } = await readJson(upstream).catch(() => ({})) ?? {}
       return fail(upstream.status, typeof code === 'string' && /^[A-Z][A-Z_0-9]{0,63}$/.test(code) ? code : undefined)
     }
+    const data = await readJson(upstream)
     if (post && (path.endsWith('/login') || path.endsWith('/logout'))) {
-      const cookie = upstream.headers.get('set-cookie')
-      if (!cookie?.startsWith('dashboard_session=')) return fail(502)
+      const [cookie, ...extra] = upstream.headers.getSetCookie()
+      const session = path.endsWith('/logout') ? /^dashboard_session=;/ : /^dashboard_session=[a-f0-9]{64};/
+      const attributes = cookie?.split(';').slice(1).map(value => value.trim().toLowerCase()) ?? []
+      if (extra.length || !cookie || !session.test(cookie) ||
+          !['httponly', 'secure', 'samesite=strict', 'path=/api/v1/dashboard'].every(flag => attributes.includes(flag)) ||
+          attributes.some(value => !/^(?:httponly|secure|samesite=strict|path=\/api\/v1\/dashboard|max-age=\d+|expires=[\w ,:-]+)$/.test(value))) {
+        return fail(502)
+      }
       res.setHeader('Set-Cookie', cookie)
     }
-    res.end(JSON.stringify(await upstream.json()))
+    res.end(JSON.stringify(data))
   } catch {
     fail(502)
   }

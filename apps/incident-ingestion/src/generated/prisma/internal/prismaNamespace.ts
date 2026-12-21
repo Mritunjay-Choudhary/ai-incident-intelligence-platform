@@ -1495,6 +1495,10 @@ export const OutboxScalarFieldEnum = {
   dispatchedAt: 'dispatchedAt',
   collectionFinalizedAt: 'collectionFinalizedAt',
   collectionFailureCode: 'collectionFailureCode',
+  collectionAttempts: 'collectionAttempts',
+  collectionRepairAttempts: 'collectionRepairAttempts',
+  collectionClaimToken: 'collectionClaimToken',
+  collectionLeaseExpiresAt: 'collectionLeaseExpiresAt',
   claimToken: 'claimToken',
   leaseExpiresAt: 'leaseExpiresAt'
 } as const
@@ -1591,6 +1595,8 @@ export const IncidentPipelineStageScalarFieldEnum = {
   availableAt: 'availableAt',
   claimToken: 'claimToken',
   attempts: 'attempts',
+  failureCount: 'failureCount',
+  recoveredAt: 'recoveredAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -1769,7 +1775,7 @@ export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaM
  * Reference to a field of type 'Boolean'
  */
 export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
-
+    
 
 
 /**
@@ -1874,56 +1880,56 @@ export type ListEnumRootCauseExecutionStateFieldRefInput<$PrismaModel> = FieldRe
  * Reference to a field of type 'IncidentPipelineStageKind'
  */
 export type EnumIncidentPipelineStageKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'IncidentPipelineStageKind'>
-
+    
 
 
 /**
  * Reference to a field of type 'IncidentPipelineStageKind[]'
  */
 export type ListEnumIncidentPipelineStageKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'IncidentPipelineStageKind[]'>
-
+    
 
 
 /**
  * Reference to a field of type 'IncidentPipelineStageState'
  */
 export type EnumIncidentPipelineStageStateFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'IncidentPipelineStageState'>
-
+    
 
 
 /**
  * Reference to a field of type 'IncidentPipelineStageState[]'
  */
 export type ListEnumIncidentPipelineStageStateFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'IncidentPipelineStageState[]'>
-
+    
 
 
 /**
  * Reference to a field of type 'RemediationExecutionState'
  */
 export type EnumRemediationExecutionStateFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RemediationExecutionState'>
-
+    
 
 
 /**
  * Reference to a field of type 'RemediationExecutionState[]'
  */
 export type ListEnumRemediationExecutionStateFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RemediationExecutionState[]'>
-
+    
 
 
 /**
  * Reference to a field of type 'BigInt'
  */
 export type BigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BigInt'>
-
+    
 
 
 /**
  * Reference to a field of type 'BigInt[]'
  */
 export type ListBigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BigInt[]'>
-
+    
 
 
 /**

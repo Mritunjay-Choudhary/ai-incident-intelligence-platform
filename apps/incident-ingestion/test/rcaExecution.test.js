@@ -22,7 +22,7 @@ const result = {
 const success = () => ({ value: structuredClone(result), attempts: 1, usage });
 const geminiSettings = fromEnvironment({ RCA_PROVIDER: "gemini", RCA_GEMINI_MODEL: GEMINI_MODEL });
 
-function harness(generate = success) {
+function harness(generate = success, lockDelay = () => 0) {
   const evidence = { id, ...processEvidence(rcaSnapshot("http-errors")) };
   const rows = new Map();
   const calls = [];
@@ -54,6 +54,10 @@ function harness(generate = success) {
     },
   };
   const prisma = {
+    $transaction: (operation) => operation(prisma),
+    async $queryRaw(_query, requestHash) {
+      now += lockDelay(rows.get(requestHash).state);
+    },
     incidentRootCauseAnalysis: table,
     incidentEvidenceAnalysis: {
       async findUniqueOrThrow({ where, select }) {
@@ -68,6 +72,19 @@ function harness(generate = success) {
     run: (options = settings, adapter = provider) => runRca(prisma, id, adapter, options, () => now),
   };
 }
+
+test("RCA clocks the lease after acquiring the request lock", async () => {
+  const expiredReservation = harness(success, state => state === "RESERVED" ? 30_001 : 0);
+  assert.equal((await expiredReservation.run()).state, "RESERVED");
+  assert.equal(expiredReservation.calls.length, 0);
+
+  const expiredDispatch = harness(success, state => state === "IN_FLIGHT" ? 40_000 : 0);
+  const expired = await expiredDispatch.run({ ...settings, timeoutMs: 100, maxAttempts: 1 });
+  assert.equal(expired.state, "UNCERTAIN");
+  assert.equal(expired.failureCode, "dispatch_expired");
+  assert.equal(expired.result, undefined);
+  assert.equal(expiredDispatch.calls.length, 1);
+});
 
 test("RCA races reserve before dispatch and reuse a single validated result without changing evidence", async () => {
   const pending = Promise.withResolvers();
@@ -338,6 +355,19 @@ test("RCA expired dispatch becomes uncertain and a late owner cannot overwrite i
   const row = await h.run();
   assert.equal(row.failureCode, "dispatch_expired");
   assert.equal(row.result, undefined);
+  assert.equal(h.calls.length, 1);
+});
+
+test("a late RCA result cannot race its expired dispatch lease even without a contender", async () => {
+  const h = harness(() => {
+    h.advance(500000);
+    return success();
+  });
+  const row = await h.run();
+  assert.equal(row.state, "UNCERTAIN");
+  assert.equal(row.failureCode, "dispatch_expired");
+  assert.equal(row.result, undefined);
+  assert.deepEqual(await h.run(), row);
   assert.equal(h.calls.length, 1);
 });
 

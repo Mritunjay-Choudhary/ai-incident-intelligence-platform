@@ -16,7 +16,7 @@ import { persistAlertmanagerPayload } from "../src/services/alertPersistence.js"
 import { collectionError } from "../src/workers/contextCollector.js";
 import { finalizeCollection, reconcileContextDelivery } from "../src/workers/contextFinalization.js";
 import { processContextCollectionJob } from "../src/workers/contextJobProcessor.js";
-import { claimPipelineStage, pipelineConfiguration, processPipelineStage } from "../src/workers/pipelineStages.js";
+import { claimPipelineStage, pipelineConfiguration, processPipelineStage, recoverPipelineStage } from "../src/workers/pipelineStages.js";
 
 const migrations = new URL("../prisma/migrations/", import.meta.url);
 const disabled = pipelineConfiguration({});
@@ -175,6 +175,8 @@ test("retry exhaustion finalizes partial and wholly failed snapshots and retains
 test("Redis delivery loss reuses the job ID, and terminal collection after a DB outage is recovered", async () => {
   const fixture = await seed();
   await assert.rejects(collect(fixture, { finalize: () => { throw new Error("write unavailable"); } }), /write unavailable/);
+  const where = { collectionId: fixture.collectionId };
+  await prisma.outbox.update({ where, data: { status: "DISPATCHED" } });
   const added = [];
   const queue = {
     getJob: async () => undefined,
@@ -183,6 +185,7 @@ test("Redis delivery loss reuses the job ID, and terminal collection after a DB 
   await reconcileContextDelivery(prisma, queue, fixture);
   assert.deepEqual(added, [[fixture.job.data, fixture.job.id]]);
   queue.getJob = async () => ({ getState: async () => "failed" });
+  await prisma.outbox.update({ where, data: { leaseExpiresAt: null } });
   await reconcileContextDelivery(prisma, queue, fixture);
   const snapshot = await prisma.incidentContext.findUniqueOrThrow({ where: { collectionId: fixture.collectionId } });
   assert.equal(snapshot.metricsError?.code, "collection_exhausted");
@@ -193,6 +196,7 @@ test("Redis delivery loss reuses the job ID, and terminal collection after a DB 
 test("terminal collection without a usable snapshot records the failure without inventing analysis input", async () => {
   const fixture = await seed();
   await assert.rejects(collect(fixture, { capturedAt: new Date(NaN) }), /Capture timestamp is invalid/);
+  await prisma.outbox.update({ where: { collectionId: fixture.collectionId }, data: { status: "DISPATCHED" } });
   await reconcileContextDelivery(prisma, {
     getJob: async () => ({ getState: async () => "failed" }),
   }, fixture);
@@ -217,6 +221,7 @@ test("local quota defers, then a provider ambiguity remains uncertain without a 
   await advance(fixture, "RCA", { providerFactory });
   const deferred = await stageByKind(fixture.incidentId, "RCA");
   assert.equal(deferred.state, "QUOTA_DEFERRED");
+  assert.equal(deferred.failureCount, 0);
   assert.equal(calls, 0);
   await prisma.rcaRequestBudget.update({ where: { day }, data: { used: 0 } });
   await prisma.incidentPipelineStage.update({ where: { id: deferred.id }, data: { availableAt: new Date(0) } });
@@ -261,7 +266,7 @@ test("an expired RCA stage owner cannot admit a request and an opted-out worker 
   assert.equal(await stageByKind(fixture.incidentId, "RECOMMENDATION"), undefined);
 });
 
-test("an in-flight RCA can publish its recommendation while another worker recovers the stage lease", async () => {
+test("a replacement stage owner publishes the stored RCA result without replaying the provider", async () => {
   const fixture = await seed();
   await collect(fixture);
   await advance(fixture, "ANALYSIS");
@@ -286,9 +291,119 @@ test("an in-flight RCA can publish its recommendation while another worker recov
     await dispatch;
   }
   assert.equal(calls, 1);
+  assert.equal(await stageByKind(fixture.incidentId, "RECOMMENDATION"), undefined);
+  assert.equal((await prisma.incidentRootCauseAnalysis.findFirstOrThrow({ where: { evidenceAnalysisId: original.inputId } })).state,
+    "COMPLETED");
+  await prisma.incidentPipelineStage.update({ where: { id: original.id }, data: { availableAt: new Date(0) } });
+  await advance(fixture, "RCA", { providerFactory });
+  assert.equal(calls, 1);
   assert.equal((await stageByKind(fixture.incidentId, "RCA")).state, "COMPLETED");
   assert.equal((await stageByKind(fixture.incidentId, "RECOMMENDATION")).state, "PENDING");
   await advance(fixture, "RECOMMENDATION");
+});
+
+test("expired internal claims are fenced before and after reassignment and stop at the failure budget", async () => {
+  const fixture = await seed();
+  await collect(fixture);
+  const stale = await claimPipelineStage(prisma);
+  await prisma.incidentPipelineStage.update({ where: { id: stale.id }, data: { availableAt: new Date(0) } });
+  await processPipelineStage(prisma, stale, { policy: disabled });
+  assert.equal(await prisma.incidentEvidenceAnalysis.count({ where: { collectionId: fixture.collectionId } }), 0);
+  const replacement = await claimPipelineStage(prisma);
+  assert.notEqual(replacement.claimToken, stale.claimToken);
+  assert.equal(replacement.failureCount, 1);
+  await processPipelineStage(prisma, stale, { policy: disabled });
+  await processPipelineStage(prisma, replacement, { policy: { ...disabled, maxFailures: 1 } });
+  const failed = await stageByKind(fixture.incidentId, "ANALYSIS");
+  assert.equal(failed.failureCode, "stage_retries_exhausted");
+  assert.equal(failed.state, "FAILED");
+  assert.equal(await prisma.incidentEvidenceAnalysis.count({ where: { collectionId: fixture.collectionId } }), 0);
+  assert.equal(await claimPipelineStage(prisma), null);
+  assert.equal(await recoverPipelineStage(prisma, failed.id, failed.attempts - 1), false);
+  const recoveries = await Promise.all(Array.from({ length: 3 }, () => recoverPipelineStage(prisma, failed.id, failed.attempts)));
+  assert.equal(recoveries.filter(Boolean).length, 1);
+  const renewed = await advance(fixture, "ANALYSIS", { policy: disabled });
+  assert.equal(renewed.failureCount, 0);
+  assert.ok(renewed.recoveredAt);
+  assert.equal(await recoverPipelineStage(prisma, renewed.id, renewed.attempts), false);
+});
+
+test("transient stage failures back off, preserve a safe code and exhaust the retry allowance", async () => {
+  const fixture = await seed();
+  await collect(fixture);
+  const failure = Object.assign(new Error("private driver detail"), { code: "P1017" });
+  const policy = { ...disabled, maxFailures: 2 };
+  const attempt = async () => {
+    const stage = await claimPipelineStage(prisma);
+    let interrupted = false;
+    await processPipelineStage({
+      $transaction(callback, options) {
+        if (interrupted) return prisma.$transaction(callback, options);
+        interrupted = true;
+        throw failure;
+      },
+    }, stage, { policy });
+    return stageByKind(fixture.incidentId, "ANALYSIS");
+  };
+  const retry = await attempt();
+  assert.equal(retry.state, "PENDING");
+  assert.equal(retry.failureCount, 1);
+  assert.equal(retry.failureCode, "stage_retryable_failure");
+  assert.ok(retry.availableAt > new Date());
+  await prisma.incidentPipelineStage.update({ where: { id: retry.id }, data: { availableAt: new Date(0) } });
+  const failed = await attempt();
+  assert.equal(failed.state, "FAILED");
+  assert.equal(failed.failureCount, 2);
+  assert.equal(failed.failureCode, "stage_retries_exhausted");
+  assert.equal(await stageByKind(fixture.incidentId, "RCA"), undefined);
+});
+
+test("incompatible stage versions fail permanently without consuming another attempt", async () => {
+  const fixture = await seed();
+  await collect(fixture);
+  const stage = await stageByKind(fixture.incidentId, "ANALYSIS");
+  await prisma.incidentPipelineStage.update({ where: { id: stage.id }, data: { version: "0".repeat(64) } });
+  await advance(fixture, "ANALYSIS", { policy: disabled });
+  const failed = await stageByKind(fixture.incidentId, "ANALYSIS");
+  assert.equal(failed.state, "FAILED");
+  assert.equal(failed.failureCode, "processing_version_changed");
+  assert.equal(failed.availableAt, null);
+  assert.equal(await recoverPipelineStage(prisma, failed.id, failed.attempts), false);
+  assert.equal(await claimPipelineStage(prisma), null);
+});
+
+test("RCA stops dispatch after its failure budget and bounds unsuccessful database reconciliation", async () => {
+  const fixture = await seed();
+  await collect(fixture);
+  await advance(fixture, "ANALYSIS");
+  const policy = { ...enabled, maxFailures: 1 };
+  let providerInitializations = 0;
+  const providerFactory = () => {
+    providerInitializations += 1;
+    return mockProvider(() => assert.fail("RCA lookup must precede provider dispatch"));
+  };
+  const connectionFailure = Object.assign(new Error("private driver detail"), { code: "P1017" });
+  const unavailable = {
+    $queryRaw: prisma.$queryRaw.bind(prisma),
+    $transaction: prisma.$transaction.bind(prisma),
+    incidentEvidenceAnalysis: { findUniqueOrThrow() { throw connectionFailure; } },
+  };
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const claimed = await claimPipelineStage(prisma);
+    await processPipelineStage(unavailable, claimed, { policy, providerFactory });
+    const row = await stageByKind(fixture.incidentId, "RCA");
+    assert.equal(row.failureCount, attempt);
+    if (attempt < 3) {
+      assert.equal(row.state, "PENDING");
+      await prisma.incidentPipelineStage.update({ where: { id: row.id }, data: { availableAt: new Date(0) } });
+    } else {
+      assert.equal(row.state, "UNCERTAIN");
+      assert.equal(row.failureCode, "persistence_unknown");
+      assert.equal(await recoverPipelineStage(prisma, row.id, row.attempts), false);
+    }
+  }
+  assert.equal(providerInitializations, 1);
+  assert.equal(await claimPipelineStage(prisma), null);
 });
 
 test("historical incidents remain ineligible after duplicate alerts and manual analysis is preserved", async () => {

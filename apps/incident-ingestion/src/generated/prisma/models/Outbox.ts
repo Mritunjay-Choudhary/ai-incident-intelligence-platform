@@ -28,10 +28,14 @@ export type AggregateOutbox = {
 
 export type OutboxAvgAggregateOutputType = {
   attemptCount: number | null
+  collectionAttempts: number | null
+  collectionRepairAttempts: number | null
 }
 
 export type OutboxSumAggregateOutputType = {
   attemptCount: number | null
+  collectionAttempts: number | null
+  collectionRepairAttempts: number | null
 }
 
 export type OutboxMinAggregateOutputType = {
@@ -46,6 +50,10 @@ export type OutboxMinAggregateOutputType = {
   dispatchedAt: Date | null
   collectionFinalizedAt: Date | null
   collectionFailureCode: string | null
+  collectionAttempts: number | null
+  collectionRepairAttempts: number | null
+  collectionClaimToken: string | null
+  collectionLeaseExpiresAt: Date | null
   claimToken: string | null
   leaseExpiresAt: Date | null
 }
@@ -62,6 +70,10 @@ export type OutboxMaxAggregateOutputType = {
   dispatchedAt: Date | null
   collectionFinalizedAt: Date | null
   collectionFailureCode: string | null
+  collectionAttempts: number | null
+  collectionRepairAttempts: number | null
+  collectionClaimToken: string | null
+  collectionLeaseExpiresAt: Date | null
   claimToken: string | null
   leaseExpiresAt: Date | null
 }
@@ -78,6 +90,10 @@ export type OutboxCountAggregateOutputType = {
   dispatchedAt: number
   collectionFinalizedAt: number
   collectionFailureCode: number
+  collectionAttempts: number
+  collectionRepairAttempts: number
+  collectionClaimToken: number
+  collectionLeaseExpiresAt: number
   claimToken: number
   leaseExpiresAt: number
   _all: number
@@ -86,10 +102,14 @@ export type OutboxCountAggregateOutputType = {
 
 export type OutboxAvgAggregateInputType = {
   attemptCount?: true
+  collectionAttempts?: true
+  collectionRepairAttempts?: true
 }
 
 export type OutboxSumAggregateInputType = {
   attemptCount?: true
+  collectionAttempts?: true
+  collectionRepairAttempts?: true
 }
 
 export type OutboxMinAggregateInputType = {
@@ -104,6 +124,10 @@ export type OutboxMinAggregateInputType = {
   dispatchedAt?: true
   collectionFinalizedAt?: true
   collectionFailureCode?: true
+  collectionAttempts?: true
+  collectionRepairAttempts?: true
+  collectionClaimToken?: true
+  collectionLeaseExpiresAt?: true
   claimToken?: true
   leaseExpiresAt?: true
 }
@@ -120,6 +144,10 @@ export type OutboxMaxAggregateInputType = {
   dispatchedAt?: true
   collectionFinalizedAt?: true
   collectionFailureCode?: true
+  collectionAttempts?: true
+  collectionRepairAttempts?: true
+  collectionClaimToken?: true
+  collectionLeaseExpiresAt?: true
   claimToken?: true
   leaseExpiresAt?: true
 }
@@ -136,6 +164,10 @@ export type OutboxCountAggregateInputType = {
   dispatchedAt?: true
   collectionFinalizedAt?: true
   collectionFailureCode?: true
+  collectionAttempts?: true
+  collectionRepairAttempts?: true
+  collectionClaimToken?: true
+  collectionLeaseExpiresAt?: true
   claimToken?: true
   leaseExpiresAt?: true
   _all?: true
@@ -239,6 +271,10 @@ export type OutboxGroupByOutputType = {
   dispatchedAt: Date | null
   collectionFinalizedAt: Date | null
   collectionFailureCode: string | null
+  collectionAttempts: number
+  collectionRepairAttempts: number
+  collectionClaimToken: string | null
+  collectionLeaseExpiresAt: Date | null
   claimToken: string | null
   leaseExpiresAt: Date | null
   _count: OutboxCountAggregateOutputType | null
@@ -278,6 +314,10 @@ export type OutboxWhereInput = {
   dispatchedAt?: Prisma.DateTimeNullableFilter<"Outbox"> | Date | string | null
   collectionFinalizedAt?: Prisma.DateTimeNullableFilter<"Outbox"> | Date | string | null
   collectionFailureCode?: Prisma.StringNullableFilter<"Outbox"> | string | null
+  collectionAttempts?: Prisma.IntFilter<"Outbox"> | number
+  collectionRepairAttempts?: Prisma.IntFilter<"Outbox"> | number
+  collectionClaimToken?: Prisma.UuidNullableFilter<"Outbox"> | string | null
+  collectionLeaseExpiresAt?: Prisma.DateTimeNullableFilter<"Outbox"> | Date | string | null
   claimToken?: Prisma.UuidNullableFilter<"Outbox"> | string | null
   leaseExpiresAt?: Prisma.DateTimeNullableFilter<"Outbox"> | Date | string | null
   incident?: Prisma.XOR<Prisma.IncidentScalarRelationFilter, Prisma.IncidentWhereInput>
@@ -295,6 +335,10 @@ export type OutboxOrderByWithRelationInput = {
   dispatchedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   collectionFinalizedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   collectionFailureCode?: Prisma.SortOrderInput | Prisma.SortOrder
+  collectionAttempts?: Prisma.SortOrder
+  collectionRepairAttempts?: Prisma.SortOrder
+  collectionClaimToken?: Prisma.SortOrderInput | Prisma.SortOrder
+  collectionLeaseExpiresAt?: Prisma.SortOrderInput | Prisma.SortOrder
   claimToken?: Prisma.SortOrderInput | Prisma.SortOrder
   leaseExpiresAt?: Prisma.SortOrderInput | Prisma.SortOrder
   incident?: Prisma.IncidentOrderByWithRelationInput
@@ -315,6 +359,10 @@ export type OutboxWhereUniqueInput = Prisma.AtLeast<{
   dispatchedAt?: Prisma.DateTimeNullableFilter<"Outbox"> | Date | string | null
   collectionFinalizedAt?: Prisma.DateTimeNullableFilter<"Outbox"> | Date | string | null
   collectionFailureCode?: Prisma.StringNullableFilter<"Outbox"> | string | null
+  collectionAttempts?: Prisma.IntFilter<"Outbox"> | number
+  collectionRepairAttempts?: Prisma.IntFilter<"Outbox"> | number
+  collectionClaimToken?: Prisma.UuidNullableFilter<"Outbox"> | string | null
+  collectionLeaseExpiresAt?: Prisma.DateTimeNullableFilter<"Outbox"> | Date | string | null
   claimToken?: Prisma.UuidNullableFilter<"Outbox"> | string | null
   leaseExpiresAt?: Prisma.DateTimeNullableFilter<"Outbox"> | Date | string | null
   incident?: Prisma.XOR<Prisma.IncidentScalarRelationFilter, Prisma.IncidentWhereInput>
@@ -332,6 +380,10 @@ export type OutboxOrderByWithAggregationInput = {
   dispatchedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   collectionFinalizedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   collectionFailureCode?: Prisma.SortOrderInput | Prisma.SortOrder
+  collectionAttempts?: Prisma.SortOrder
+  collectionRepairAttempts?: Prisma.SortOrder
+  collectionClaimToken?: Prisma.SortOrderInput | Prisma.SortOrder
+  collectionLeaseExpiresAt?: Prisma.SortOrderInput | Prisma.SortOrder
   claimToken?: Prisma.SortOrderInput | Prisma.SortOrder
   leaseExpiresAt?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.OutboxCountOrderByAggregateInput
@@ -356,6 +408,10 @@ export type OutboxScalarWhereWithAggregatesInput = {
   dispatchedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Outbox"> | Date | string | null
   collectionFinalizedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Outbox"> | Date | string | null
   collectionFailureCode?: Prisma.StringNullableWithAggregatesFilter<"Outbox"> | string | null
+  collectionAttempts?: Prisma.IntWithAggregatesFilter<"Outbox"> | number
+  collectionRepairAttempts?: Prisma.IntWithAggregatesFilter<"Outbox"> | number
+  collectionClaimToken?: Prisma.UuidNullableWithAggregatesFilter<"Outbox"> | string | null
+  collectionLeaseExpiresAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Outbox"> | Date | string | null
   claimToken?: Prisma.UuidNullableWithAggregatesFilter<"Outbox"> | string | null
   leaseExpiresAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Outbox"> | Date | string | null
 }
@@ -371,6 +427,10 @@ export type OutboxCreateInput = {
   dispatchedAt?: Date | string | null
   collectionFinalizedAt?: Date | string | null
   collectionFailureCode?: string | null
+  collectionAttempts?: number
+  collectionRepairAttempts?: number
+  collectionClaimToken?: string | null
+  collectionLeaseExpiresAt?: Date | string | null
   claimToken?: string | null
   leaseExpiresAt?: Date | string | null
   incident: Prisma.IncidentCreateNestedOneWithoutOutboxInput
@@ -388,6 +448,10 @@ export type OutboxUncheckedCreateInput = {
   dispatchedAt?: Date | string | null
   collectionFinalizedAt?: Date | string | null
   collectionFailureCode?: string | null
+  collectionAttempts?: number
+  collectionRepairAttempts?: number
+  collectionClaimToken?: string | null
+  collectionLeaseExpiresAt?: Date | string | null
   claimToken?: string | null
   leaseExpiresAt?: Date | string | null
 }
@@ -403,6 +467,10 @@ export type OutboxUpdateInput = {
   dispatchedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   collectionFinalizedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   collectionFailureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  collectionAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  collectionRepairAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  collectionClaimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  collectionLeaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   claimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   incident?: Prisma.IncidentUpdateOneRequiredWithoutOutboxNestedInput
@@ -420,6 +488,10 @@ export type OutboxUncheckedUpdateInput = {
   dispatchedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   collectionFinalizedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   collectionFailureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  collectionAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  collectionRepairAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  collectionClaimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  collectionLeaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   claimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -436,6 +508,10 @@ export type OutboxCreateManyInput = {
   dispatchedAt?: Date | string | null
   collectionFinalizedAt?: Date | string | null
   collectionFailureCode?: string | null
+  collectionAttempts?: number
+  collectionRepairAttempts?: number
+  collectionClaimToken?: string | null
+  collectionLeaseExpiresAt?: Date | string | null
   claimToken?: string | null
   leaseExpiresAt?: Date | string | null
 }
@@ -451,6 +527,10 @@ export type OutboxUpdateManyMutationInput = {
   dispatchedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   collectionFinalizedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   collectionFailureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  collectionAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  collectionRepairAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  collectionClaimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  collectionLeaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   claimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -467,6 +547,10 @@ export type OutboxUncheckedUpdateManyInput = {
   dispatchedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   collectionFinalizedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   collectionFailureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  collectionAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  collectionRepairAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  collectionClaimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  collectionLeaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   claimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -493,12 +577,18 @@ export type OutboxCountOrderByAggregateInput = {
   dispatchedAt?: Prisma.SortOrder
   collectionFinalizedAt?: Prisma.SortOrder
   collectionFailureCode?: Prisma.SortOrder
+  collectionAttempts?: Prisma.SortOrder
+  collectionRepairAttempts?: Prisma.SortOrder
+  collectionClaimToken?: Prisma.SortOrder
+  collectionLeaseExpiresAt?: Prisma.SortOrder
   claimToken?: Prisma.SortOrder
   leaseExpiresAt?: Prisma.SortOrder
 }
 
 export type OutboxAvgOrderByAggregateInput = {
   attemptCount?: Prisma.SortOrder
+  collectionAttempts?: Prisma.SortOrder
+  collectionRepairAttempts?: Prisma.SortOrder
 }
 
 export type OutboxMaxOrderByAggregateInput = {
@@ -513,6 +603,10 @@ export type OutboxMaxOrderByAggregateInput = {
   dispatchedAt?: Prisma.SortOrder
   collectionFinalizedAt?: Prisma.SortOrder
   collectionFailureCode?: Prisma.SortOrder
+  collectionAttempts?: Prisma.SortOrder
+  collectionRepairAttempts?: Prisma.SortOrder
+  collectionClaimToken?: Prisma.SortOrder
+  collectionLeaseExpiresAt?: Prisma.SortOrder
   claimToken?: Prisma.SortOrder
   leaseExpiresAt?: Prisma.SortOrder
 }
@@ -529,12 +623,18 @@ export type OutboxMinOrderByAggregateInput = {
   dispatchedAt?: Prisma.SortOrder
   collectionFinalizedAt?: Prisma.SortOrder
   collectionFailureCode?: Prisma.SortOrder
+  collectionAttempts?: Prisma.SortOrder
+  collectionRepairAttempts?: Prisma.SortOrder
+  collectionClaimToken?: Prisma.SortOrder
+  collectionLeaseExpiresAt?: Prisma.SortOrder
   claimToken?: Prisma.SortOrder
   leaseExpiresAt?: Prisma.SortOrder
 }
 
 export type OutboxSumOrderByAggregateInput = {
   attemptCount?: Prisma.SortOrder
+  collectionAttempts?: Prisma.SortOrder
+  collectionRepairAttempts?: Prisma.SortOrder
 }
 
 export type OutboxCreateNestedManyWithoutIncidentInput = {
@@ -602,6 +702,10 @@ export type OutboxCreateWithoutIncidentInput = {
   dispatchedAt?: Date | string | null
   collectionFinalizedAt?: Date | string | null
   collectionFailureCode?: string | null
+  collectionAttempts?: number
+  collectionRepairAttempts?: number
+  collectionClaimToken?: string | null
+  collectionLeaseExpiresAt?: Date | string | null
   claimToken?: string | null
   leaseExpiresAt?: Date | string | null
 }
@@ -617,6 +721,10 @@ export type OutboxUncheckedCreateWithoutIncidentInput = {
   dispatchedAt?: Date | string | null
   collectionFinalizedAt?: Date | string | null
   collectionFailureCode?: string | null
+  collectionAttempts?: number
+  collectionRepairAttempts?: number
+  collectionClaimToken?: string | null
+  collectionLeaseExpiresAt?: Date | string | null
   claimToken?: string | null
   leaseExpiresAt?: Date | string | null
 }
@@ -662,6 +770,10 @@ export type OutboxScalarWhereInput = {
   dispatchedAt?: Prisma.DateTimeNullableFilter<"Outbox"> | Date | string | null
   collectionFinalizedAt?: Prisma.DateTimeNullableFilter<"Outbox"> | Date | string | null
   collectionFailureCode?: Prisma.StringNullableFilter<"Outbox"> | string | null
+  collectionAttempts?: Prisma.IntFilter<"Outbox"> | number
+  collectionRepairAttempts?: Prisma.IntFilter<"Outbox"> | number
+  collectionClaimToken?: Prisma.UuidNullableFilter<"Outbox"> | string | null
+  collectionLeaseExpiresAt?: Prisma.DateTimeNullableFilter<"Outbox"> | Date | string | null
   claimToken?: Prisma.UuidNullableFilter<"Outbox"> | string | null
   leaseExpiresAt?: Prisma.DateTimeNullableFilter<"Outbox"> | Date | string | null
 }
@@ -677,6 +789,10 @@ export type OutboxCreateManyIncidentInput = {
   dispatchedAt?: Date | string | null
   collectionFinalizedAt?: Date | string | null
   collectionFailureCode?: string | null
+  collectionAttempts?: number
+  collectionRepairAttempts?: number
+  collectionClaimToken?: string | null
+  collectionLeaseExpiresAt?: Date | string | null
   claimToken?: string | null
   leaseExpiresAt?: Date | string | null
 }
@@ -692,6 +808,10 @@ export type OutboxUpdateWithoutIncidentInput = {
   dispatchedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   collectionFinalizedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   collectionFailureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  collectionAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  collectionRepairAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  collectionClaimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  collectionLeaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   claimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -707,6 +827,10 @@ export type OutboxUncheckedUpdateWithoutIncidentInput = {
   dispatchedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   collectionFinalizedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   collectionFailureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  collectionAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  collectionRepairAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  collectionClaimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  collectionLeaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   claimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -722,6 +846,10 @@ export type OutboxUncheckedUpdateManyWithoutIncidentInput = {
   dispatchedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   collectionFinalizedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   collectionFailureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  collectionAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  collectionRepairAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  collectionClaimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  collectionLeaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   claimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -740,6 +868,10 @@ export type OutboxSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   dispatchedAt?: boolean
   collectionFinalizedAt?: boolean
   collectionFailureCode?: boolean
+  collectionAttempts?: boolean
+  collectionRepairAttempts?: boolean
+  collectionClaimToken?: boolean
+  collectionLeaseExpiresAt?: boolean
   claimToken?: boolean
   leaseExpiresAt?: boolean
   incident?: boolean | Prisma.IncidentDefaultArgs<ExtArgs>
@@ -757,6 +889,10 @@ export type OutboxSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   dispatchedAt?: boolean
   collectionFinalizedAt?: boolean
   collectionFailureCode?: boolean
+  collectionAttempts?: boolean
+  collectionRepairAttempts?: boolean
+  collectionClaimToken?: boolean
+  collectionLeaseExpiresAt?: boolean
   claimToken?: boolean
   leaseExpiresAt?: boolean
   incident?: boolean | Prisma.IncidentDefaultArgs<ExtArgs>
@@ -774,6 +910,10 @@ export type OutboxSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   dispatchedAt?: boolean
   collectionFinalizedAt?: boolean
   collectionFailureCode?: boolean
+  collectionAttempts?: boolean
+  collectionRepairAttempts?: boolean
+  collectionClaimToken?: boolean
+  collectionLeaseExpiresAt?: boolean
   claimToken?: boolean
   leaseExpiresAt?: boolean
   incident?: boolean | Prisma.IncidentDefaultArgs<ExtArgs>
@@ -791,11 +931,15 @@ export type OutboxSelectScalar = {
   dispatchedAt?: boolean
   collectionFinalizedAt?: boolean
   collectionFailureCode?: boolean
+  collectionAttempts?: boolean
+  collectionRepairAttempts?: boolean
+  collectionClaimToken?: boolean
+  collectionLeaseExpiresAt?: boolean
   claimToken?: boolean
   leaseExpiresAt?: boolean
 }
 
-export type OutboxOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "collectionId" | "incidentId" | "status" | "attemptCount" | "lastError" | "createdAt" | "lastAttemptAt" | "dispatchedAt" | "collectionFinalizedAt" | "collectionFailureCode" | "claimToken" | "leaseExpiresAt", ExtArgs["result"]["outbox"]>
+export type OutboxOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "collectionId" | "incidentId" | "status" | "attemptCount" | "lastError" | "createdAt" | "lastAttemptAt" | "dispatchedAt" | "collectionFinalizedAt" | "collectionFailureCode" | "collectionAttempts" | "collectionRepairAttempts" | "collectionClaimToken" | "collectionLeaseExpiresAt" | "claimToken" | "leaseExpiresAt", ExtArgs["result"]["outbox"]>
 export type OutboxInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   incident?: boolean | Prisma.IncidentDefaultArgs<ExtArgs>
 }
@@ -823,6 +967,10 @@ export type $OutboxPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     dispatchedAt: Date | null
     collectionFinalizedAt: Date | null
     collectionFailureCode: string | null
+    collectionAttempts: number
+    collectionRepairAttempts: number
+    collectionClaimToken: string | null
+    collectionLeaseExpiresAt: Date | null
     claimToken: string | null
     leaseExpiresAt: Date | null
   }, ExtArgs["result"]["outbox"]>
@@ -1260,6 +1408,10 @@ export interface OutboxFieldRefs {
   readonly dispatchedAt: Prisma.FieldRef<"Outbox", 'DateTime'>
   readonly collectionFinalizedAt: Prisma.FieldRef<"Outbox", 'DateTime'>
   readonly collectionFailureCode: Prisma.FieldRef<"Outbox", 'String'>
+  readonly collectionAttempts: Prisma.FieldRef<"Outbox", 'Int'>
+  readonly collectionRepairAttempts: Prisma.FieldRef<"Outbox", 'Int'>
+  readonly collectionClaimToken: Prisma.FieldRef<"Outbox", 'String'>
+  readonly collectionLeaseExpiresAt: Prisma.FieldRef<"Outbox", 'DateTime'>
   readonly claimToken: Prisma.FieldRef<"Outbox", 'String'>
   readonly leaseExpiresAt: Prisma.FieldRef<"Outbox", 'DateTime'>
 }
