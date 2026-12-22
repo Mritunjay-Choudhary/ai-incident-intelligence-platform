@@ -1,6 +1,10 @@
 # Architecture
 
-## Read-only dashboard
+## Dashboard modes
+
+The portfolio build serves a public showcase at `/` and the dashboard at `/dashboard`. Vercel serves static assets and a fixed set of dashboard route rewrites. The demo reads a bundled, sanitized fixture through the same read contract as the connected dashboard. Approval, execution and recovery replay use temporary browser state. The connected transport and mutation controls are excluded from the static build. The public HTML and Vercel response policies block browser connections. [Public deployment configuration](DEPLOYMENT.md#public-demonstration)
+
+### Connected dashboard
 
 The React and TypeScript client in [apps/dashboard](../apps/dashboard) uses React Router for deep links, Tailwind and shadcn/ui with Radix for controls, Lucide icons, Recharts and TanStack Query. The local Vite dev and preview servers expose a same-origin proxy on `127.0.0.1:5173`. The optional Compose profile runs the built client through Vite preview as an unprivileged user. [Setup and checks](../README.md#read-only-incident-dashboard)
 
@@ -64,7 +68,7 @@ The browser caches by request path in memory. Queries stay fresh for 20 seconds 
 | Incident context worker | Runs the PostgreSQL Outbox dispatcher, BullMQ consumer and PostgreSQL pipeline processor. The image compiles Prisma at build time and runs Node directly so it receives container signals. |
 | Redis | BullMQ transport and job state for context collection. Compose uses an append-only log on a named volume and a 128 MB `noeviction` limit. PostgreSQL retains the recovery state if queue data is lost. |
 | Prometheus and Alertmanager | Prometheus scrapes itself and the simulator every 15 seconds. Alertmanager forwards firing and resolved notifications for sustained 5xx rate, high P95 latency, and scrape failure to ingestion. |
-| Alloy and Loki | Alloy reads Docker logs, labels them by container and Compose service, excludes itself, and pushes to Loki. Loki uses filesystem-backed storage with seven-day retention. |
+| Alloy and Loki | Alloy receives Docker syslog, labels it by container and Compose service, and pushes it to Loki. Loki uses filesystem-backed storage with seven-day retention. |
 | Jaeger and Grafana | Jaeger receives simulator traces over OTLP HTTP and exposes a query UI. Grafana is available for dashboards. The repository has no Grafana datasource or dashboard provisioning. |
 
 ```mermaid

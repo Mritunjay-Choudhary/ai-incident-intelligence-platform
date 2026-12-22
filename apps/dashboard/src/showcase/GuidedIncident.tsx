@@ -87,7 +87,7 @@ export function GuidedIncident() {
   return <section className="showcase-section guide" id="replay" aria-labelledby="guided-heading">
     <header className="showcase-section-header">
       <h2 id="guided-heading">Guided incident replay</h2>
-      <p>Trace a checkout failure from the first alert to the recovery check.</p>
+      <p>Follow a checkout case reconstructed from isolated tests, from the first alert to the recovery check.</p>
     </header>
     <div className="panel guide-panel">
       <div className="guide-incident">

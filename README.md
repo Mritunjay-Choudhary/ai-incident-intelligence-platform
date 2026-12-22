@@ -2,7 +2,7 @@
 
 ## Deployment layout
 
-The Signal portfolio demo opens with an interactive project showcase, including the private system architecture, backend workflow and a guided checkout incident. The standalone dashboard uses bundled synthetic test evidence. The full operational stack runs locally in Docker Compose, including ingestion, Redis, the worker, telemetry, and the private dashboard. [Public demo setup and local security settings](docs/DEPLOYMENT.md)
+The Signal portfolio demo opens with an interactive project showcase, including the private system architecture, backend workflow and a guided checkout incident. The standalone dashboard at `/dashboard` uses bundled synthetic test evidence, mocked RCA and browser-only remediation replay. The full operational stack runs locally in Docker Compose, including ingestion, Redis, the worker, telemetry, and the private dashboard. [Local preview and deployment](docs/DEPLOYMENT.md) · [Release acceptance](docs/acceptance/milestone-23-3.md)
 
 ## Automated incident intelligence
 
@@ -58,7 +58,7 @@ Start-Process npm.cmd -ArgumentList '--prefix','apps/incident-ingestion','run','
 npm --prefix apps/dashboard run dev
 ```
 
-Open the overview and select an incident. Evidence shows processing status, snapshots and historical analyses. Expand an evidence ID to inspect its source. The remediation, execution and audit views read existing records by default. [API, limits and data semantics](docs/ARCHITECTURE.md#read-only-dashboard)
+Open the overview and select an incident. The evidence tabs show stored snapshots, and AI analysis shows pipeline status and historical analyses. Expand an evidence ID to inspect its source. The remediation, execution and audit views read existing records by default. [API, limits and data semantics](docs/ARCHITECTURE.md#connected-dashboard)
 
 ## Authenticated dashboard management
 
@@ -70,7 +70,7 @@ Use a trusted local machine with Node 24+, a current Docker Compose and a loopba
    node scripts/dashboard-users.mjs observer:viewer responder:operator reviewer:approver
    ```
 
-   The prompts hide input. Names start with a lowercase letter and contain up to 32 lowercase letters, digits, periods, underscores or hyphens. Passwords take 12–128 UTF-8 bytes. The helper writes salts and scrypt hashes to the ignored root `.env.dashboard-users` and refuses to overwrite it. Restrict file access to the local owner. To rotate accounts, move the file to secure storage, generate a replacement and recreate ingestion. Keep the existing file in place until ready to replace it. Removing it with mutations off restores anonymous loopback reads.
+   The prompts hide input. Names start with a lowercase letter and contain up to 32 lowercase letters, digits, periods, underscores or hyphens. Passwords take 12–128 UTF-8 bytes. The helper writes salts and scrypt hashes to the ignored root `.env.dashboard-users` and refuses to overwrite it. Restrict file access to the local owner. To rotate accounts, move the file to secure storage, generate a replacement and recreate ingestion. Keep the existing file in place until ready to replace it. Anonymous loopback reads require an explicit `DASHBOARD_ALLOW_ANONYMOUS_READS=true` setting and disabled mutations.
 
 2. Recreate ingestion and the dashboard with the Compose command above. Configured accounts require sign-in even for viewing. Sessions last 30 minutes and end on logout or ingestion restart. Test the viewer before enabling any writes.
 

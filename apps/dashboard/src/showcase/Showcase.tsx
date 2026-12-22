@@ -75,7 +75,7 @@ export default function Showcase({ themeControl }: { themeControl: ReactNode }) 
         <div className="showcase-hero-visual">
           <div className="showcase-visual-header">
             <span className="showcase-visual-mark"><Activity size={20} /></span>
-            <div><h2>Checkout failure</h2><p>Isolated simulator test</p></div>
+            <div><h2>Checkout failure</h2><p>Reconstructed from simulator tests</p></div>
             <span className="showcase-exercise">Test evidence</span>
           </div>
           <ol className="showcase-visual-flow">

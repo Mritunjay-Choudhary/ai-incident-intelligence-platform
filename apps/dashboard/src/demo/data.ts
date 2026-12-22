@@ -72,16 +72,18 @@ for (const [index, incident] of incidents.entries()) {
   const settled = incident.resolvedAt != null || incident.status === 'CLOSED'
   records[path + '/alerts'] = [{
     id: alertId,
-    alertName: latency ? 'HighPaymentServiceLatency' : index < 3 ? 'HighPaymentServiceErrorRate' : 'PaymentExerciseAlert',
+    alertName: latency ? 'HighPaymentServiceP95Latency' : index < 3 ? 'HighPaymentServiceErrorRate' : 'PaymentExerciseAlert',
     currentStatus: settled ? 'RESOLVED' : 'FIRING',
     startsAt: incident.startedAt,
     endsAt: settled ? incident.updatedAt : null,
   }]
   const events = [{
     id: alertId + '-firing', at: incident.startedAt, type: 'ALERT_FIRING',
-    description: index < 3
-      ? 'Recorded scenario from isolated simulator acceptance. Timeline timestamps are reconstructed.'
-      : 'Illustrative incident for browsing and pagination.',
+    description: [
+      'Reconstructed checkout case. Alert and log context draw on the pipeline acceptance test, with measurements and remediation history from separate isolated tests.',
+      'Reconstructed alert for the isolated latency and lost-acknowledgement test.',
+      'Reconstructed alert for the isolated partial-collection and retry test.',
+    ][index] ?? 'Illustrative incident for browsing and pagination.',
   }]
   if (settled) events.unshift({
     id: alertId + '-resolved', at: incident.updatedAt, type: 'ALERT_RESOLVED',
@@ -96,7 +98,7 @@ for (const [index, incident] of incidents.entries()) {
   const reportId = 'demo-report-' + (index + 1)
   const analysisPath = path + '/analyses/' + analysisId
   const reportPath = path + '/reports/' + reportId
-  const status = partial ? 'PARTIAL' : 'COMPLETE'
+  const status = partial || latency ? 'PARTIAL' : 'COMPLETE'
 
   const recoveryCollectionId = collectionId + '-recovery'
   const snapshots = [{ collectionId, capturedAt: at(3), status, windowStart: at(-1), windowEnd: at(3) }]
@@ -127,7 +129,7 @@ for (const [index, incident] of incidents.entries()) {
     method: 'POST', route: '/api/payments', statusCode: 500, durationMs: null, traceId: null,
   }
   records[contextPath + '/metrics'] = { items: [metric], status: 'SUCCESS', truncated: false }
-  records[contextPath + '/logs'] = { items: partial || latency ? [] : [log], status: partial ? 'FAILED' : latency ? 'EMPTY' : 'SUCCESS', truncated: false }
+  records[contextPath + '/logs'] = { items: partial || latency ? [] : [log], status: partial ? 'FAILED' : latency ? 'MISSING' : 'SUCCESS', truncated: false }
   records[contextPath + '/traces'] = { items: [trace], status: 'SUCCESS', truncated: false }
   if (!partial) {
     const recoveryPath = path + '/contexts/' + recoveryCollectionId
@@ -141,14 +143,20 @@ for (const [index, incident] of incidents.entries()) {
   records[path + '/pipeline'] = {
     context: partial
       ? { state: 'RETRYING', outcome: 'PARTIAL', attempts: 2, availableAt: at(4), failureMessage: 'Log source unavailable. Successful metrics and traces retained.' }
-      : { state: 'RECORDED', outcome: 'COMPLETE' },
+      : { state: 'RECORDED', outcome: status },
     stages: partial ? {} : { ANALYSIS: recorded, RCA: recorded, RECOMMENDATION: recorded },
   }
   if (partial) {
-    events.unshift({
-      id: alertId + '-retry', at: at(4), type: 'COLLECTION_RETRY',
-      description: 'Recorded retry scenario. Logs became available on attempt 3 of 5 and existing evidence was preserved.',
-    })
+    events.unshift(
+      {
+        id: alertId + '-collection-recovered', at: at(5), type: 'COLLECTION_RECOVERED',
+        description: 'The isolated test recovered logs on attempt 3 of 5 and preserved existing evidence. The pipeline tab shows the earlier partial checkpoint.',
+      },
+      {
+        id: alertId + '-retry', at: at(4), type: 'COLLECTION_RETRY',
+        description: 'The collection retried the failed log source and kept metrics and traces.',
+      },
+    )
     records[path + '/analyses'] = []
     records[path + '/reports'] = []
     continue
@@ -157,7 +165,10 @@ for (const [index, incident] of incidents.entries()) {
   const finding = {
     id: analysisId, collectionId, createdAt: at(4), processorVersion: 'demo',
     stale: false, findings: [{ source: 'metrics', code: latency ? 'LATENCY_INCREASE' : 'HTTP_5XX_INCREASE' }],
-    limitations: ['Measurements retained from the isolated test summary. Sample positions and trace structure are reconstructed.'],
+    limitations: [
+      'Measurements from the isolated test summary have reconstructed timestamps and trace structure.',
+      ...(latency ? ['The public latency case omits logs.'] : ['The illustrative log represents a separate pipeline acceptance test.']),
+    ],
     truncated: false,
   }
   const statement = latency
@@ -186,7 +197,7 @@ for (const [index, incident] of incidents.entries()) {
   records[path + '/reports'] = [report]
   records[reportPath] = report
   records[reportPath + '/citations/metric-1'] = {
-    status: 'RESOLVED', observations: [{ source: 'metrics', ref: 'metric-1', summary: symptom }],
+    status: 'RESOLVED', observations: [{ source: 'metrics', ref: metric.name, summary: symptom }],
   }
   records[reportPath + '/citations/trace-1'] = {
     status: 'RESOLVED',

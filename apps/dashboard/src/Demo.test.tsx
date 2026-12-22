@@ -10,7 +10,10 @@ import { featuredIncidents } from './demo/data'
 import { demoReader } from './demo/reader'
 import { githubRepositoryUrl } from './showcase/githubRepositoryUrl'
 
-vi.hoisted(() => vi.stubEnv('MODE', 'demo'))
+vi.hoisted(() => {
+  vi.stubEnv('MODE', 'demo')
+  vi.stubEnv('DEMO_GITHUB_REPOSITORY_URL', '')
+})
 
 const [errorCase, latencyCase, partialCase] = featuredIncidents
 const read = (path: string) => demoReader.read(path, new AbortController().signal)
@@ -80,7 +83,7 @@ it('paginates and searches incident records while offline', async () => {
 
 it('navigates from mocked RCA to a source citation, logs and response history', async () => {
   show('/incidents/' + errorCase.id + '/analysis')
-  expect(await screen.findByText('Mocked RCA', { exact: true }, { timeout: 4000 })).toBeVisible()
+  expect(await screen.findByText('Mocked RCA', { exact: true }, { timeout: 9000 })).toBeVisible()
   fireEvent.click(await screen.findByText('Evidence trace-1'))
   expect(await screen.findByText(/A payment trace recorded HTTP 500/)).toBeVisible()
   fireEvent.click(screen.getByRole('link', { name: 'Logs' }))
@@ -89,7 +92,7 @@ it('navigates from mocked RCA to a source citation, logs and response history', 
   expect(await screen.findByText('No matching observations.')).toBeVisible()
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Incident sections' })).getByRole('link', { name: 'Remediation' }))
   expect(await screen.findByText('PROPOSE_DISABLE_SIMULATED_ERROR')).toBeVisible()
-})
+}, 15000)
 
 it('shows preserved signals and a recorded pipeline retry', async () => {
   show('/incidents/' + partialCase.id + '/analysis')

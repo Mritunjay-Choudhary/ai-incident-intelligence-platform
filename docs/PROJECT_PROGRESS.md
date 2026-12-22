@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+### Milestone 23.3 — final local release acceptance
+
+The local portfolio release passed both production builds and browser suites, including the static Vercel route and header checks and seven accessibility scans. Dashboard tests passed 56. Ingestion passed 241 with zero skipped, including the legacy read-only smoke against disposable PostgreSQL 17.12. Simulator and configuration suites, Prisma validation, Compose configuration checks, npm audits and redacted secret scans passed. Hosted Vercel verification awaits an authorized preview. Final live Gemini evaluation remains deferred. [Acceptance report](acceptance/milestone-23-3.md)
+
 ### Milestone 23.2 — recruiter-focused interactive showcase
 
 The public demo opens on a project overview and keeps the existing dashboard at `/dashboard`. The showcase presents the private stack's data flows, an eleven-step backend workflow, a guided checkout case using the bundled test dataset, and reliability and verification details. The GitHub link appears when the build is given a valid public repository URL.
@@ -666,13 +670,10 @@ Expect one stored row for the raced input hash, execution prohibited, and matchi
 
 ## Open issues
 
-- **Webhook delivery.** The checked-in receiver routes firing and resolved notifications to ingestion. Offline route and rule validation passed. The Milestone 22.1 disposable firing-to-resolved smoke test remains available for live verification.
-- **Exposure.** The webhook accepts requests without application-level authentication and Compose publishes the ingestion and observability ports. The development topology also supplies fallback Grafana admin credentials, disables Loki authentication, and grants Alloy Docker socket access. Deployment isolation, authentication, and the treatment of original `AlertEvent` payloads need review before use with sensitive data.
+- **Private runtime boundary.** The authenticated firing-to-resolved smoke test passed in Milestone 22.2.6. Compose publishes ports to loopback, mounts a Grafana password secret, and sends Docker syslog to Alloy without a Docker socket mount. Loki trusts the local environment, and original alert event payloads still require private storage and an appropriate retention policy. [Deployment settings](DEPLOYMENT.md)
 - **Incident identity and reruns.** A group key reuses its incident across firings and retains its one-time collection marker. Duplicate webhook entries append duplicate events. The schema supports later collection IDs, but no production trigger creates a rerun or collects on resolution. Acknowledgement and closure remain enum values without API workflows.
 - **Database evidence retention.** Queue retention and dispatch recovery are bounded. PostgreSQL retains historical evidence, failures and audit records. An archival and deletion policy for database records remains open.
 - **Evidence timing.** The reservation fixes the cutoff at first capture for active incidents. Telemetry that arrives late can be absent from a source already recorded as successful or empty, and a duplicate delivery skips those sources. The Jaeger UI endpoint is validated against the pinned image and should be rechecked on upgrade.
-- **Shared worker lifecycle.** The dispatcher poll adds an abort listener per wait and leaves it registered when the timer finishes normally. The worker calls `prisma.$disconnect()` on shutdown while the API also explicitly ends the shared `pg` pool through `disconnectDatabase()`.
-
 - **Generated client churn.** `npm test` regenerates tracked Prisma client files. Prisma 7.10.1 adds trailing whitespace. The Milestone 17 client was regenerated and trailing whitespace was trimmed before the final diff check.
 
 <a id="next-milestone-loki-and-jaeger"></a>
