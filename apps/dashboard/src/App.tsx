@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from 'radix-ui'
@@ -23,8 +23,10 @@ import { Account, useSession } from './Session'
 import { Review } from './Review'
 import { demoMode } from './api'
 
+const overviewPath = demoMode ? '/dashboard' : '/'
+const Showcase = import.meta.env.MODE === 'demo' ? lazy(() => import('./showcase/Showcase')) : null
 const sections = [
-  { to: '/', name: 'Overview', icon: LayoutGrid },
+  { to: overviewPath, name: 'Overview', icon: LayoutGrid },
   { to: '/incidents', name: 'Incidents', icon: RadioTower },
   { to: '/plans', name: 'Remediation', icon: ClipboardList },
   { to: '/executions', name: 'Executions', icon: CirclePlay },
@@ -35,7 +37,7 @@ function Sidebar({ close }: { close?: () => void }) {
   const { user, mutationsEnabled } = useSession()
   return (
     <div className="rail">
-      <Link to="/" className="brand" onClick={close}>
+      <Link to={overviewPath} className="brand" onClick={close}>
         <Activity size={34} strokeWidth={2.5} />
         Signal
       </Link>
@@ -125,6 +127,21 @@ export function App() {
     document.documentElement.classList.toggle('dark', dark)
     localStorage.setItem('theme', dark ? 'dark' : 'light')
   }, [dark])
+  useEffect(() => {
+    if (demoMode && !window.location.hash && document.scrollingElement) document.scrollingElement.scrollTop = 0
+  }, [pathname])
+  const themeControl = <Button
+    size="icon"
+    variant="ghost"
+    onClick={() => setDark(!dark)}
+    aria-label={'Switch to ' + (dark ? 'light' : 'dark') + ' mode'}
+  >
+    {dark ? <Sun /> : <Moon />}
+  </Button>
+  if (Showcase && pathname === '/') return <Suspense fallback={<main role="status">Loading project…</main>}>
+    <Showcase themeControl={themeControl} />
+  </Suspense>
+
   const section = sections.find((s) => pathname === s.to || pathname.startsWith(s.to + '/'))
   return (
     <>
@@ -138,26 +155,19 @@ export function App() {
             : <span className="hidden md:block muted">Workspace</span>}
           <ChevronRight size={14} className="hidden md:block muted" />
           <span className="font-medium mr-auto">{section?.name}</span>
-          {!demoMode && <Refresh />}
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={() => setDark(!dark)}
-            aria-label={'Switch to ' + (dark ? 'light' : 'dark') + ' mode'}
-          >
-            {dark ? <Sun /> : <Moon />}
-          </Button>
+          {demoMode ? <Link className="action-link" to="/">Project</Link> : <Refresh />}
+          {themeControl}
         </header>
         <main key={pathname}>
           <Routes>
-            <Route path="/" element={<Overview />} />
+            <Route path={overviewPath} element={<Overview />} />
             <Route path="/incidents" element={<Explorer />} />
             <Route path="/incidents/:id/:tab?" element={<Detail />} />
             {import.meta.env.MODE !== 'demo' && user && <Route path="/executions/:id" element={<Review />} />}
             {(['plans', 'executions', 'audit'] as const).map((view) => (
               <Route key={view} path={'/' + view} element={<History view={view} />} />
             ))}
-            <Route path="*" element={<Link to="/">Page unavailable · Return to overview</Link>} />
+            <Route path="*" element={<Link to={overviewPath}>Page unavailable · Return to overview</Link>} />
           </Routes>
         </main>
       </div>

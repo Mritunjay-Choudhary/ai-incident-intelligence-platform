@@ -2,7 +2,7 @@
 
 ## Deployment layout
 
-The Signal portfolio demo builds as a standalone Vercel dashboard with a bundled synthetic test dataset and a browser-only remediation replay. The full operational stack runs locally in Docker Compose, including ingestion, Redis, the worker, telemetry, and the private dashboard. [Public demo setup and local security settings](docs/DEPLOYMENT.md)
+The Signal portfolio demo opens with an interactive project showcase, including the private system architecture, backend workflow and a guided checkout incident. The standalone dashboard uses bundled synthetic test evidence. The full operational stack runs locally in Docker Compose, including ingestion, Redis, the worker, telemetry, and the private dashboard. [Public demo setup and local security settings](docs/DEPLOYMENT.md)
 
 ## Automated incident intelligence
 

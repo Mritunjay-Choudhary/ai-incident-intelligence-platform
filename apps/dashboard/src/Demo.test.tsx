@@ -8,6 +8,7 @@ import { post } from './api'
 import { SessionGate } from './Session'
 import { featuredIncidents } from './demo/data'
 import { demoReader } from './demo/reader'
+import { githubRepositoryUrl } from './showcase/githubRepositoryUrl'
 
 vi.hoisted(() => vi.stubEnv('MODE', 'demo'))
 
@@ -40,6 +41,28 @@ function show(path: string) {
     </QueryClientProvider>,
   )
 }
+
+it('opens the demo showcase and preserves the dashboard and shared theme', async () => {
+  show('/')
+  expect(await screen.findByRole('heading', { level: 1, name: /From alert to verified recovery/ }, { timeout: 4000 })).toBeVisible()
+  expect(screen.queryByRole('link', { name: 'GitHub' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }))
+  expect(document.documentElement).toHaveClass('dark')
+  fireEvent.click(screen.getAllByRole('link', { name: 'Open dashboard' })[0])
+  expect(await screen.findByRole('heading', { name: 'Incident overview' })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }))
+  expect(document.documentElement).not.toHaveClass('dark')
+})
+
+it('restricts the optional source link to a plain HTTPS GitHub repository', () => {
+  expect(githubRepositoryUrl('https://github.com/example/signal-showcase-example/')).toBe('https://github.com/example/signal-showcase-example')
+  for (const value of [undefined, '', 'javascript:void(0)', 'http://github.com/example/repo',
+    'https://github.com.evil.invalid/example/repo', 'https://name:secret@github.com/example/repo',
+    'https://github.com:443/example/repo', 'https://github.com/example/..',
+    'https://github.com/example/repo?secret=test', 'https://github.com/example/repo#private',
+    'https://github.com/example/repo\n', 'https://github.com/example/%2E%2E',
+  ]) expect(githubRepositoryUrl(value)).toBeUndefined()
+})
 
 it('paginates and searches incident records while offline', async () => {
   show('/incidents')

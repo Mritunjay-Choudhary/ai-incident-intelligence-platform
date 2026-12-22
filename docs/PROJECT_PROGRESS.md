@@ -2,6 +2,14 @@
 
 ## Current verification status
 
+### Milestone 23.2 — recruiter-focused interactive showcase
+
+The public demo opens on a project overview and keeps the existing dashboard at `/dashboard`. The showcase presents the private stack's data flows, an eleven-step backend workflow, a guided checkout case using the bundled test dataset, and reliability and verification details. The GitHub link appears when the build is given a valid public repository URL.
+
+Showcase details are grounded in the private [system architecture](ARCHITECTURE.md#services-and-data-flow), the [reliability and recovery checks](#milestone-222--production-reliability-and-failure-recovery), and the [Vercel-only build verification](#milestone-231--vercel-only-portfolio-demo). The existing browser-only replay handles simulated changes. Deployment awaits authorization. [Local preview and configuration](DEPLOYMENT.md)
+
+The dashboard suite passed 52 tests. Both production builds and local Chrome suites passed, including mobile and desktop showcase navigation, the guided replay, connected sign-in and remediation, and public bundle and connection-policy checks. The build rejected an invalid repository URL and rejected connected mode on Vercel. Hosted Vercel behavior remains unverified.
+
 ### Milestone 23.1 — Vercel-only portfolio demo
 
 The static Vercel dashboard presents curated synthetic test evidence, mocked RCA, and a temporary browser-only remediation replay. Public builds use a local data source, while the connected dashboard uses the existing authenticated proxy and private operational workflows. Deployment awaits authorization. [Build and provenance](DEPLOYMENT.md)
