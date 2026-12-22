@@ -186,11 +186,16 @@ async function finalize(record, mode = "success") {
   }
 }
 
-async function advance(record, kind, policy = pipeline.pipelineConfiguration({})) {
-  const claimed = await pipeline.claimPipelineStage(prisma);
-  assert.equal(claimed?.collectionId, record.collectionId);
+async function advance(record, kind, policy = pipeline.pipelineConfiguration({}), providerFactory) {
+  let claimed;
+  // A committed stage can still precede its millisecond availability timestamp.
+  await eventually(async () => {
+    claimed = await pipeline.claimPipelineStage(prisma);
+    return claimed;
+  }, `Expected an available ${kind} stage`, 5_000);
+  assert.equal(claimed.collectionId, record.collectionId);
   assert.equal(claimed.kind, kind);
-  await pipeline.processPipelineStage(prisma, claimed, { policy });
+  await pipeline.processPipelineStage(prisma, claimed, { policy, providerFactory });
   return stage(record, kind);
 }
 
@@ -373,8 +378,7 @@ test("durable RCA quota and a killed provider caller never create a replay or ex
   const { mockProvider } = await import("../../apps/incident-ingestion/src/rca/contracts.js");
   let replayed = 0;
   const rejectDispatch = () => mockProvider(() => { replayed += 1; throw new Error("Unexpected provider call"); });
-  await pipeline.processPipelineStage(prisma, await pipeline.claimPipelineStage(prisma), { policy, providerFactory: rejectDispatch });
-  const deferred = await stage(record, "RCA");
+  const deferred = await advance(record, "RCA", policy, rejectDispatch);
   assert.equal(deferred.state, "QUOTA_DEFERRED");
   await prisma.rcaRequestBudget.update({ where: { day }, data: { used: 0 } });
   await patchStage(deferred, { availableAt: due });
@@ -387,8 +391,7 @@ test("durable RCA quota and a killed provider caller never create a replay or ex
   assert.equal(rca.state, "IN_FLIGHT");
   await prisma.incidentRootCauseAnalysis.update({ where: { id: rca.id }, data: { leaseExpiresAt: due } });
   await patchStage(deferred, { availableAt: due });
-  await pipeline.processPipelineStage(prisma, await pipeline.claimPipelineStage(prisma), { policy, providerFactory: rejectDispatch });
-  assert.equal((await stage(record, "RCA")).state, "UNCERTAIN");
+  assert.equal((await advance(record, "RCA", policy, rejectDispatch)).state, "UNCERTAIN");
   assert.equal(await stage(record, "RECOMMENDATION"), undefined);
   assert.equal((await prisma.rcaRequestBudget.findUniqueOrThrow({ where: { day } })).used, 1);
   assert.equal(replayed, 0);

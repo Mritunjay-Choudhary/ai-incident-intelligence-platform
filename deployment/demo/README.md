@@ -1,5 +1,7 @@
 # Demonstration database
 
+This legacy database fixture documents the Milestone 22.3 demo API. The current public demo uses a [static Vercel build](../../docs/DEPLOYMENT.md).
+
 Use a separate Neon project with an empty database named `signal_demo`. Run [bootstrap.sql](bootstrap.sql) in that database as its owner with `psql -v ON_ERROR_STOP=1 -f deployment/demo/bootstrap.sql`. Keep the owner connection available only for setup. The bootstrap creates fictional portfolio examples and a restricted reader with login disabled.
 
 From the owner’s `psql` session, use `\password signal_demo_reader` with a generated password, then run `ALTER ROLE signal_demo_reader LOGIN;`. Use the direct Neon endpoint for `DEMO_DATABASE_URL` with database `signal_demo` and username `signal_demo_reader`. The API verifies TLS server identity and checks the role and dataset before listening. Use SQL to create the role so it receives the scoped grants in the bootstrap. [Neon role privileges](https://neon.com/docs/reference/compatibility#roles-and-permissions)

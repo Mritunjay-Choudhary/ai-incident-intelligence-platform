@@ -133,7 +133,7 @@ function SessionBoundary({ children }: { children: ReactNode }) {
 }
 
 export function Account() {
-  if (import.meta.env.MODE === 'demo') return <ReadOnlyAccount />
+  if (import.meta.env.MODE === 'demo') return <div className="rail-foot"><Eye size={17} /> Synthetic test data</div>
   return <PrivateAccount />
 }
 

@@ -140,6 +140,7 @@ function AnalysisHistory({ base }: { base:string }) {
     <Pipeline path={base + '/pipeline'} />
     <section className="panel ev-stack">
       <h2>Root cause analysis</h2>
+      {import.meta.env.MODE === 'demo' && <p className="muted">Mocked RCA output with references to curated test evidence.</p>}
       <Versions<Report> path={base + '/reports'} label="RCA report" identity={item => item.id}
         describe={item => item.createdAt + ' · ' + item.promptVersion + ' · ' + item.state}>
         {report => {
@@ -181,6 +182,7 @@ export function Evidence({incidentId,tab}:{incidentId:string;tab:Source|'analysi
     {tab === 'analysis' ? <AnalysisHistory base={base} /> :
       <section className="panel ev-stack">
         <h2>{{ metrics:'Prometheus metrics', logs:'Loki logs', traces:'Jaeger traces' }[tab]}</h2>
+        {import.meta.env.MODE === 'demo' && <p className="muted">Curated test observations with reconstructed samples and demo identifiers.</p>}
         <Versions<Snapshot> path={base + '/contexts'} label="Snapshot" identity={item => item.collectionId}
           describe={item => item.capturedAt + ' · ' + item.status}>
           {snapshot => <>

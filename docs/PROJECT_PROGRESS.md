@@ -2,13 +2,19 @@
 
 ## Current verification status
 
+### Milestone 23.1 — Vercel-only portfolio demo
+
+The static Vercel dashboard presents curated synthetic test evidence, mocked RCA, and a temporary browser-only remediation replay. Public builds use a local data source, while the connected dashboard uses the existing authenticated proxy and private operational workflows. Deployment awaits authorization. [Build and provenance](DEPLOYMENT.md)
+
+Both production builds and Chrome suites passed. The public bundle check confirmed the connected transport and injected test values were absent, and Chrome verified that the content policy blocked a connection attempt. The dashboard suite passed 50 tests. Ingestion passed 240 tests and skipped the optional legacy demo PostgreSQL smoke check. The simulator passed three tests, configuration and fixture scripts passed seven, and Compose configuration validation passed.
+
 ### Milestone 22.3 — deployment security hardening
 
-The portfolio dashboard builds for Vercel and uses a distinct Render API with six allowlisted data reads. A SQL-created reader accesses the synthetic demo schema in a separate Neon project. The private Compose stack uses authenticated webhook delivery, loopback-only publication, a private queue network, and Alloy logging without host Docker Engine access. [Deployment setup](DEPLOYMENT.md)
+This milestone validated the earlier public demo API and separate synthetic database design. Milestone 23.1 supersedes that deployment plan. The private Compose stack uses authenticated webhook delivery, loopback-only publication, a private queue network, and Alloy logging without host Docker Engine access. [Deployment setup](DEPLOYMENT.md) · [Security review and verification](acceptance/milestone-22-3.md)
 
 ### Milestone 22.2.6 — final reliability acceptance
 
-The pending recovery migration now wraps both table changes in one transaction. A disposable PostgreSQL 17 test forced the second table lock to time out, verified that both changes rolled back, and reapplied after recording the failed attempt as rolled back. The upgrade preserved seven representative pre-recovery records and existing attempts, leases and results. Four new integer counters default to zero or use the schema's existing lifetime attempt counters as appropriate. The nullable lease, claim and recovery fields remain unset on older rows. Prisma reported zero schema drift. Stop old writers and workers before applying the migration and start the updated binaries after it commits. [Native reproduction](../scripts/m222/README.md)
+The pending recovery migration now wraps both table changes in one transaction. A disposable PostgreSQL 17 test forced the second table lock to time out, verified that both changes rolled back, and reapplied after recording the failed attempt as rolled back. The upgrade preserved seven representative pre-recovery records and existing attempts, leases and results. Three new integer counters default to zero. The nullable lease, claim and recovery fields remain unset on older rows. Prisma reported zero schema drift. Stop old writers and workers before applying the migration and start the updated binaries after it commits. [Native reproduction](../scripts/m222/README.md)
 
 An authenticated local alert reached two persisted recommendations in **22.862 seconds** from Outbox creation. The smoke used the simulator, Prometheus, Alertmanager, socket-free Alloy, Loki, Jaeger, PostgreSQL, Redis, two hardened workers and an offline RCA fixture. One dispatch and one collection attempt completed with no repairs. The run recorded 321 payment error logs, 100 error spans across 50 traces and supported RCA citations. Restoring baseline resolved the incident. The unauthenticated replay added no event, two authenticated duplicates added two resolved events, and repeated BullMQ processing preserved the artifacts. No remediation execution was created. [Live and native verification](../scripts/m222/README.md#live-alert-to-recommendation-smoke-test)
 
@@ -31,7 +37,7 @@ The additive `20261221180000_harden_pipeline_recovery` migration adds six nullab
 
 Verification passed on Node 24 with 229 backend, 43 frontend and seven configuration and fixture tests, plus eight native scenarios. The Chrome fixture suite, dashboard TypeScript and production build, ingestion image build, Prisma validation, Compose configurations, Prometheus rules and Alertmanager route checks passed. Worker health exposes aggregate counts on the private network. Compose defaults to a six-connection worker pool, bounded polling and Redis append-only storage with bounded terminal job retention. [Native verification runner](../scripts/m222/README.md)
 
-The earlier native run used local provider and telemetry fixtures. Final acceptance above adds a live telemetry run of the hardened version. Hosted Vercel, Render and demonstration Neon connectivity await provisioning.
+The earlier native run used local provider and telemetry fixtures. Final acceptance above adds a live telemetry run of the hardened version.
 
 ### Milestone 22.1.1 — live automated pipeline acceptance
 

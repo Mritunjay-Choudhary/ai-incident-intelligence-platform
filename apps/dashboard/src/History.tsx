@@ -5,13 +5,14 @@ import { Badge, Empty, Pages, Result, time } from './shared'
 import { Button } from './components/ui/button'
 import { useSession } from './Session'
 import { RequestExecution } from './Review'
+import { Replay } from './demo/Replay'
 
 interface RecordBase {
   id: string
   incidentId: string
   incidentTitle: string
 }
-interface Plan extends RecordBase {
+export interface Plan extends RecordBase {
   rootCauseAnalysisId: string
   engineVersion: string
   policyVersion: string
@@ -27,7 +28,7 @@ interface Plan extends RecordBase {
     expired: boolean
   }[]
 }
-interface Execution extends RecordBase {
+export interface Execution extends RecordBase {
   planId: string
   action: string
   target: string
@@ -39,7 +40,7 @@ interface Execution extends RecordBase {
   policyVersion: string
   recovery?: string | null
 }
-interface Audit extends RecordBase {
+export interface Audit extends RecordBase {
   executionId: string
   at: string
   type: string
@@ -95,7 +96,7 @@ function PlanDetails({ item, stale }: { item: Plan; stale: boolean }) {
           </table>
         </div>
       )}
-      {mutationsEnabled && user?.role === 'operator' && !item.limitations.length &&
+      {import.meta.env.MODE !== 'demo' && mutationsEnabled && user?.role === 'operator' && !item.limitations.length &&
         item.recommendations.filter(r => r.kind === 'CONDITIONAL_CORRECTION' && r.expiresAt && r.expired === false &&
           ['PROPOSE_DISABLE_SIMULATED_ERROR', 'PROPOSE_DISABLE_SIMULATED_LATENCY'].includes(r.actionType)
         ).map(r => <RequestExecution key={r.actionType} action={r.actionType} planId={item.id} stale={stale} />)}
@@ -151,7 +152,7 @@ function ExecutionDetails({ item }: { item: Execution }) {
           <dd>{item.recovery ?? 'No observation'}</dd>
         </div>
       </dl>
-      {user && <Link className="action-link w-fit" to={'/executions/' + item.id}>
+      {import.meta.env.MODE !== 'demo' && user && <Link className="action-link w-fit" to={'/executions/' + item.id}>
         Review execution
       </Link>}
       <Link className="action-link w-fit" to={'/audit?executionId=' + item.id}>
@@ -194,6 +195,12 @@ export function History({ view, incidentId }: { view: View; incidentId?: string 
       ) : (
         <h1>{views[view]}</h1>
       )}
+      {import.meta.env.MODE === 'demo' && <p className="muted">
+        {selected === 'plans'
+          ? 'Example recommendations from synthetic test scenarios using mocked RCA.'
+          : 'Sanitized history from isolated simulator tests.'}
+      </p>}
+      {import.meta.env.MODE === 'demo' && !incidentId && view === 'executions' && <Replay />}
       {executionId && (
         <p>
           Execution <span className="mono">{executionId}</span>{' '}

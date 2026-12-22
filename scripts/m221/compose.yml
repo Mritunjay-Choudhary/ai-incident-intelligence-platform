@@ -129,7 +129,7 @@ services:
   dashboard:
     image: ai-incident-intelligence-platform-dashboard:latest
     pull_policy: never
-    command: ["npm", "run", "preview", "--", "--host", "0.0.0.0", "--port", "15173"]
+    command: ["node", "node_modules/vite/bin/vite.js", "preview", "--host", "0.0.0.0", "--port", "15173"]
     environment:
       DASHBOARD_COMPOSE: "true"
       DASHBOARD_TOKEN: m221_read_only_disposable_dashboard_token

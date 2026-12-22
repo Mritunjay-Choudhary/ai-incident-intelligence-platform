@@ -1,0 +1,15 @@
+# Apply distribution security updates without changing the upstream binaries.
+ARG UPSTREAM_IMAGE=alpine:3.25
+FROM ${UPSTREAM_IMAGE} AS upstream
+
+FROM upstream AS alpine
+ARG RUNTIME_USER
+USER root
+RUN apk upgrade --no-cache
+USER ${RUNTIME_USER}
+
+FROM upstream AS ubuntu
+USER root
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+USER alloy

@@ -1,10 +1,17 @@
 # Repository instructions
 
-This project turns Alertmanager notifications into persisted incidents and collects observability evidence for investigation. The payment simulator provides controlled faults and telemetry. The stack uses Node.js and Express, PostgreSQL (Neon) via Prisma and `pg`, Redis and BullMQ, Docker Compose, and Prometheus, Alertmanager, Alloy, Loki, Jaeger, Grafana, and OpenTelemetry.
+This project turns Alertmanager notifications into persisted incidents and collects observability evidence. The payment simulator provides controlled faults and telemetry.
 
 - [Architecture and runtime configuration](docs/ARCHITECTURE.md)
 - [Progress, verification, and next milestone](docs/PROJECT_PROGRESS.md)
 - [Architecture decisions and trade-offs](docs/DECISIONS.md)
+
+## Context and search
+
+- Use the installed `codebase-memory` skill for structural exploration. Target the relevant symbols, use shallow traces when needed, and batch coverage checks for evidence paths. Keep coverage findings and continuation markers in view, and verify reported gaps with scoped source reads.
+- Use path-scoped `rg` for literals and configuration. Find the relevant heading in architecture, progress, or decision docs and read that section. Reuse verified findings within the task.
+- Exclude `src/generated/prisma/`, `node_modules/`, build outputs such as `dist/`, `build/`, `.next/`, and `coverage/`, and large logs such as `logs/` and `*.log*` from routine searches. Start with the Prisma schema, migrations, or call sites. Read generated code or logs only when relevant and limit the excerpt.
+- Use medium reasoning for routine tasks and high reasoning for security, concurrency, and complex architecture work.
 
 ## Repository boundaries
 
@@ -29,31 +36,14 @@ Use JavaScript ESM and explicit relative `.js` imports in runtime code. Follow t
 
 ## Parallel execution
 
-- Assign one owner per writable file or path and state the expected interface and verification before dispatch. Use isolated worktrees when available. Preserve concurrent edits and report overlaps to the coordinating agent before touching a shared file.
-- For the collector milestone, Loki owns `apps/incident-ingestion/src/workers/lokiLogsCollector.js` and `apps/incident-ingestion/test/lokiLogs.test.js`. Jaeger owns `apps/incident-ingestion/src/workers/jaegerTracesCollector.js` and `apps/incident-ingestion/test/jaegerTraces.test.js`. These are proposed paths for new files.
-- The coordinating agent owns shared window and result contracts, worker wiring, snapshot merging, integration tests, and any in-scope configuration, schema, or documentation edits. Agree on the contract first, review each collector independently, then integrate and run combined checks. [Milestone acceptance checks](docs/PROJECT_PROGRESS.md#next-milestone-loki-and-jaeger)
+- Use specialized subagents when independent work can proceed in parallel and the benefit justifies the coordination. Keep small or sequential tasks with one agent.
+- Agree on shared contracts before dispatch. Assign one owner per writable file or path, use isolated worktrees when available, preserve concurrent edits, and report overlaps before touching shared files. The coordinating agent owns shared integration, reviews each contribution, and runs combined verification.
+- Keep milestone and subagent handoffs to the objective, owned paths, relevant contracts and references, acceptance checks, and open issues. Link to existing project context and pass only the findings needed for the assignment.
 
 ## Verification and definition of done
 
 Investigate, implement, test, and fix routine failures independently within the assigned scope. From `apps/incident-ingestion/`, use Node 24+ and `npm test`. The script regenerates and compiles the Prisma client. Use local placeholder connection settings for this suite, including `DIRECT_URL` for Prisma configuration. Use `docker compose config --quiet` for Compose changes without printing resolved environment values. Run `git diff --check` and inspect the final diff, including new files.
 
-A task is done when its normal entry point works, relevant tests pass, and existing callers and stored data remain compatible within the requested scope. Verify duplicate delivery, retry, concurrency, and partial failure paths affected by the change. Update the relevant reference when behavior or status changes. Report the checks run, their results, any unverified live behavior, and outstanding issues.
+A task is done when its normal entry point works, relevant tests pass, and existing callers and stored data remain compatible within the requested scope. Verify duplicate delivery, retry, concurrency, and partial failure paths affected by the change. Update the relevant reference when behavior or status changes.
 
-## Subagent Workflow
-
-For complex tasks, use specialized subagents when
-parallel execution improves development speed.
-
-Available agents:
-- backend: Backend and database implementation.
-- frontend: UI and frontend integration.
-- reviewer: Code correctness, security and reliability.
-
-The main agent must:
-- Define shared contracts and file ownership.
-- Delegate independent tasks in parallel.
-- Prevent conflicting modifications.
-- Integrate subagent results.
-- Run final verification.
-
-Avoid subagents for small or sequential tasks.
+Report checks run, exit status and test totals where available, unverified live behavior, and outstanding issues. Keep full logs local. Read and report only relevant failure excerpts, with secrets, real environment values, and sensitive payloads removed.

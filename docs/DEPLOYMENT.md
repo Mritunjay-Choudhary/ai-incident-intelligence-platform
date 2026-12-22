@@ -2,20 +2,34 @@
 
 | Environment | Process and data |
 | --- | --- |
-| Vercel | Public Signal dashboard built from `apps/dashboard`. Visitors can filter fictional incidents, read alerts and timelines, and inspect curated evidence and recommendations. |
-| Render | Separate HTTP process built from `Dockerfile.demo` using [render.yaml](../render.yaml). Its image contains the demonstration service and its PostgreSQL client. |
-| Neon demonstration project | A separate project containing the independently authored `signal_demo` dataset and a dedicated SQL-created reader role. |
-| Local Docker Compose | The complete private operational platform, including the dashboard proxy, ingestion, workers, Simulator, and observability. The operational database uses its existing independent configuration. |
+| Vercel portfolio demo | Static Signal dashboard with a bundled, deterministic dataset. Visitors can search and filter incidents, inspect evidence and browse test response history. |
+| Private Docker Compose | Connected dashboard, authenticated proxy, ingestion, workers, simulator and observability. The operational database uses its existing configuration. |
 
 ## Public demonstration
 
-1. After deployment is authorized, prepare a new Neon project and its empty `signal_demo` database. Follow the bootstrap and role instructions in [Demonstration database](../deployment/demo/README.md). Use the direct endpoint and retain the owner credential privately. Use the role's connection string with `sslmode=verify-full` for Render. [Neon TLS configuration](https://neon.com/docs/connect/connect-securely)
-2. Configure Render from the repository's Blueprint. Provide the reader URL only as `DEMO_DATABASE_URL` and set `DEMO_ALLOWED_ORIGIN` to the exact HTTPS Vercel origin. The service checks its configuration, TLS, database identity, and effective database grants before it listens. The Blueprint disables automatic deployment. [Render Blueprint reference](https://render.com/docs/blueprint-spec)
-3. Set the Vercel root directory to `apps/dashboard`, use Node 24.x, and set `VITE_DEMO_API_ORIGIN` to the exact HTTPS `*.onrender.com` service origin. The checked-in Vercel configuration builds `dist-demo`. The build rejects private builds in Vercel and emits a browser content policy with that single API origin. Use the matching configured Vercel origin when verifying hosted browser access. [Vercel Vite configuration](https://vercel.com/docs/frameworks/frontend/vite)
+The Vercel build uses the browser-only dashboard mode. It needs Node 24.x, a project root of `apps/dashboard`, and the checked-in [Vercel configuration](../apps/dashboard/vercel.json). The configuration runs `npm run build:demo`, publishes `dist-demo`, and rewrites dashboard deep links to the static entry page. No environment variables, server functions, external API, or database are required. The previous Render blueprint is retired. The legacy standalone demo API and its database bootstrap are retained as historical implementation and regression fixtures. [Vercel Vite setup](https://vercel.com/docs/frameworks/frontend/vite)
 
-Render accepts credential-free `GET /health` and the following paths beneath `/api/v1/dashboard`: `/overview`, `/incidents`, `/incidents/:incidentId`, and the incident's `/alerts`, `/timeline`, and `/demo-evidence`. The dataset is public to HTTP clients. CORS restricts browser use to the configured origin. The process has bounded requests, SQL query time, concurrent work, connection pool size and response size. Common operational credential settings are rejected on startup. Keep the service environment limited to the demo database URL, browser origin, and platform settings.
+Verify locally from `apps/dashboard` before authorizing any deployment.
 
-The database bootstrap grants read access to six synthetic tables. Demo responses project named display fields from those tables. Never import operational snapshots, reports, execution history, credentials, or incident identifiers into this dataset. The service-specific image and the database grants independently constrain any mistake in route registration.
+```powershell
+npm ci
+npm run build:demo
+npm run preview:demo
+```
+
+Open the loopback URL printed by preview. The overview links to the HTTP error, latency, and partial evidence cases. Metrics, logs, traces, pipeline stages, RCA citations, recommendations, execution records and audit entries are available from the shared dashboard views. The execution page also has a resettable browser-only replay for request, approval, execution and recovery. Reloading clears replay progress.
+
+### Data provenance
+
+The [bundled dataset](../apps/dashboard/src/demo/data.ts) uses an explicit set of display fields and public-safe identifiers. The HTTP 500 case draws on the isolated error acceptance runs. The latency case uses the recorded test span and recovery measurements. The partial case represents a collector retry that retained metrics and traces. The recorded response sequence and outcome come from isolated simulator exercises with test accounts. [Mock pipeline acceptance](acceptance/milestone-22-1-1.md) · [Remediation acceptance](PROJECT_PROGRESS.md#milestone-20632066-live-remediation-verification) · [Collection acceptance](PROJECT_PROGRESS.md#milestone-16-live-verification)
+
+The demo uses fixed timestamps, reconstructed series and example rows for browsing and pagination. The RCA and citation text is curated mock output. The interactive replay generates temporary browser state and leaves the bundled audit records intact. Fixture updates should project selected facts from reviewed synthetic test reports only. Exclude raw exports, real incident and account identifiers, private telemetry, connection details, secrets and tokens.
+
+### Public build boundary
+
+The demo uses a local read adapter and ships static assets only. The connected HTTP transport, session and remediation controls are excluded from the public bundle. The build excludes environment-variable injection and Vercel has no API rewrites. The HTML and Vercel content policies block browser connections and form submission. [Browser connection policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/connect-src)
+
+Run `npm test` for both dashboard modes. After building each output, `npm run test:browser` exercises the connected dashboard against a disposable local test fixture, and `npm run test:browser:demo` exercises the offline production demo and public bundle boundary.
 
 ## Full local operation
 

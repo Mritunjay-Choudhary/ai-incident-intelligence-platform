@@ -2,7 +2,7 @@
 
 ## Deployment layout
 
-The public Signal dashboard is built for Vercel and calls the Render demonstration API. Render reads fictional incidents from a separate Neon project through a restricted reader. The full operational stack runs locally in Docker Compose, including ingestion, Redis, the worker, telemetry, and the private dashboard. [Public demo setup and local security settings](docs/DEPLOYMENT.md)
+The Signal portfolio demo builds as a standalone Vercel dashboard with a bundled synthetic test dataset and a browser-only remediation replay. The full operational stack runs locally in Docker Compose, including ingestion, Redis, the worker, telemetry, and the private dashboard. [Public demo setup and local security settings](docs/DEPLOYMENT.md)
 
 ## Automated incident intelligence
 
