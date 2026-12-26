@@ -2,13 +2,13 @@
 
 ## Current verification status
 
-### Milestone 23.4 — release preparation
+### Milestone 23.4 — release preparation and hosted acceptance
 
-Verified the public GitHub origin against the starting local revision, checked ignored files and reachable history, and reran the standalone build and local browser security gate. The README now separates the portfolio and private stack, with [resume bullets and a demo script](PORTFOLIO.md) available for publication. Hosted checks await manual deployment. [Release-preparation report](acceptance/milestone-23-4.md)
+All seven hosted acceptance groups passed for the [production portfolio](https://signal-incident-intelligence.vercel.app/). Chrome checked the showcase, deep links, desktop, tablet and mobile layouts, and browser-offline search and replay. The GitHub link resolved, production CSP blocked a fetch, and six read-only API probes returned 404. Release preparation also included Git history and artifact scans, a local standalone build and a loopback browser pass. Preview protection, cross-region performance, fresh private stack and image smoke checks, and final live Gemini evaluation remain pending. [Hosted acceptance report](acceptance/milestone-23-4.md) · [Resume bullets and demo script](PORTFOLIO.md)
 
 ### Milestone 23.3 — final local release acceptance
 
-The local portfolio release passed both production builds and browser suites, including the static Vercel route and header checks and seven accessibility scans. Dashboard tests passed 56. Ingestion passed 241 with zero skipped, including the legacy read-only smoke against disposable PostgreSQL 17.12. Simulator and configuration suites, Prisma validation, Compose configuration checks, npm audits and redacted secret scans passed. Hosted Vercel verification awaits an authorized preview. Final live Gemini evaluation remains deferred. [Acceptance report](acceptance/milestone-23-3.md)
+The local portfolio release passed both production builds and browser suites, including loopback route and header checks and seven accessibility scans. Dashboard tests passed 56. Ingestion passed 241 with zero skipped, including the legacy read-only smoke against disposable PostgreSQL 17.12. Simulator and configuration suites, Prisma validation, Compose configuration checks, npm audits and redacted secret scans passed. Final live Gemini evaluation remains deferred. [Acceptance report](acceptance/milestone-23-3.md)
 
 ### Milestone 23.2 — recruiter-focused interactive showcase
 

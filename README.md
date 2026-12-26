@@ -2,7 +2,7 @@
 
 Signal turns payment-service alerts into evidence-backed incident investigations. It collects metrics, logs and traces around the same incident window and links findings to their sources. A separate, human-approved workflow can disable a scoped fault in an isolated payment simulator and record the outcome.
 
-[Run the demo](#run-the-portfolio-demo) | [Architecture](docs/ARCHITECTURE.md) | [Release acceptance](docs/acceptance/milestone-23-3.md) | [Demo script and resume bullets](docs/PORTFOLIO.md)
+[Hosted demo](https://signal-incident-intelligence.vercel.app/) | [Run locally](#run-the-portfolio-demo) | [Architecture](docs/ARCHITECTURE.md) | [Release acceptance](docs/acceptance/milestone-23-4.md) | [Demo script and resume bullets](docs/PORTFOLIO.md)
 
 ## What Signal does
 
@@ -90,11 +90,12 @@ Open [the connected dashboard](http://127.0.0.1:5173). External RCA and remediat
 
 ## Verified results and limitations
 
-| Check | Milestone 23.3 result |
+| Check | Release result |
 | --- | --- |
+| Hosted portfolio | All seven acceptance groups passed, covering deep links, desktop, tablet and mobile layouts, GitHub navigation, HTTPS headers and CSP. The loaded dashboard supported search, pagination and replay offline. Six read-only API probes returned 404. |
 | Automated regression | 56 dashboard, 241 ingestion, 3 simulator, and 7 configuration and fixture tests passed |
 | Browser | Standalone and connected Chrome suites passed. Seven axe scans passed across tested viewport and theme states. |
 | Database and build | Disposable PostgreSQL 17.12 reader smoke, Prisma validation, both dashboard production builds and both Compose configuration checks passed |
 | Release security | Redacted secret scans, four npm lockfile audits and local static-bundle, routing and CSP checks passed |
 
-Hosted Vercel routing, headers and performance await an authorized preview. Live private Compose and container-image verification were not repeated in the final release pass. Final live Gemini evaluation remains deferred. The public demo uses mock RCA, and the private remediation catalog is scoped to the payment simulator. [Acceptance details](docs/acceptance/milestone-23-3.md) | [Project progress](docs/PROJECT_PROGRESS.md)
+Initial hosted loads require access to Vercel to download the static assets. Preview deployment protection, hosted performance across regions, a fresh live private Compose smoke and container-image scans remain outside the verified scope. Final live Gemini evaluation remains deferred. The public demo uses mocked RCA, and the private remediation catalog is scoped to the payment simulator. [Local acceptance details](docs/acceptance/milestone-23-3.md) | [Project progress](docs/PROJECT_PROGRESS.md)
