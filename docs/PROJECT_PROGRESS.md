@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+### Milestone 23.4 — release preparation
+
+Verified the public GitHub origin against the starting local revision, checked ignored files and reachable history, and reran the standalone build and local browser security gate. The README now separates the portfolio and private stack, with [resume bullets and a demo script](PORTFOLIO.md) available for publication. Hosted checks await manual deployment. [Release-preparation report](acceptance/milestone-23-4.md)
+
 ### Milestone 23.3 — final local release acceptance
 
 The local portfolio release passed both production builds and browser suites, including the static Vercel route and header checks and seven accessibility scans. Dashboard tests passed 56. Ingestion passed 241 with zero skipped, including the legacy read-only smoke against disposable PostgreSQL 17.12. Simulator and configuration suites, Prisma validation, Compose configuration checks, npm audits and redacted secret scans passed. Hosted Vercel verification awaits an authorized preview. Final live Gemini evaluation remains deferred. [Acceptance report](acceptance/milestone-23-3.md)
@@ -170,7 +174,7 @@ At shutdown both faults were off, injected delay was zero, the dispatch permit w
 
 ### Milestone 21.4–21.5
 
-[Authenticated dashboard management](../README.md#authenticated-dashboard-management) is implemented with viewer, operator and approver accounts. Sessions, login throttling, CSRF protection and authorization run in ingestion behind the existing server token. The review screen binds the displayed version and digest to the Milestone 20 service. Execution requires separate confirmation. Both write switches default to off. No new schema or migration is required.
+[Authenticated dashboard management](LOCAL_OPERATIONS.md#authenticated-dashboard-management) is implemented with viewer, operator and approver accounts. Sessions, login throttling, CSRF protection and authorization run in ingestion behind the existing server token. The review screen binds the displayed version and digest to the Milestone 20 service. Execution requires separate confirmation. Both write switches default to off. No new schema or migration is required.
 
 | Isolated check | Result |
 | --- | --- |
@@ -182,7 +186,7 @@ Milestone 21.6 above tracks the separate live acceptance run.
 
 ### Milestone 21.1–21.3
 
-The [local read-only dashboard](../README.md#read-only-incident-dashboard) and its [GET API](ARCHITECTURE.md#dashboard-api) introduced the overview, incident search, eight incident sections, remediation center, executions and audit history using the existing PostgreSQL schema.
+The [local read-only dashboard](LOCAL_OPERATIONS.md#read-only-incident-dashboard) and its [GET API](ARCHITECTURE.md#dashboard-api) introduced the overview, incident search, eight incident sections, remediation center, executions and audit history using the existing PostgreSQL schema.
 
 | Milestone 21 check | Result |
 | --- | --- |
@@ -205,7 +209,7 @@ Milestone 20 implements a default-disabled execution CLI for the two cataloged p
 
 The initial implementation passed 184 regression tests on Node 24, including 12 Milestone 20 tests using disposable embedded PostgreSQL. Milestone 20.6.3–20.6.6 exercises the CLI and telemetry against a private simulator and verifies the migration and reservation behavior on native PostgreSQL. [Live verification](#milestone-20632066-live-remediation-verification)
 
-Final live Gemini evaluation for Milestone 18 remains deferred. [Migration and acceptance commands](../README.md#local-migration-and-database-verification)
+Final live Gemini evaluation for Milestone 18 remains deferred. [Migration and acceptance commands](LOCAL_OPERATIONS.md#local-migration-and-database-verification)
 
 ## Milestone 20.6.3–20.6.6 live remediation verification
 
