@@ -12,6 +12,7 @@ import pg from "pg";
 import { PrismaClient } from "../dist/generated/prisma/client.js";
 import { createFaultControls, registerRemediationFaultRoutes } from "../../simulator/payment-service/src/faults.js";
 import { remediationFixture } from "../fixtures/remediation.js";
+import { evaluateMemory, exerciseJobs, exerciseRetrieval } from "../fixtures/memory.js";
 import { digest } from "../src/analysis/identity.js";
 import { claimEmbedding } from "../src/memory/embeddings.js";
 import { compatibleMemory, recordVerifiedMemory } from "../src/memory/verified.js";
@@ -162,6 +163,20 @@ async function approved(input, mock, executor = remediationExecutions(prisma, mo
 function posts(mock) {
   return mock.calls.filter((method) => method === "POST").length;
 }
+
+async function capture(name) {
+  const { executor, pending } = await pendingRecovery(name);
+  await executor.reconcile(pending.id, "observer");
+  return (await memories(pending.id))[0];
+}
+
+if (process.env.MEMORY_EVALUATE === "true") {
+  test("offline MiniLM retrieval evaluation", async () => evaluateMemory(prisma, capture));
+}
+test("memory jobs fence duplicate workers, retry failures and recover after interrupted publication",
+  async () => exerciseJobs(prisma, capture));
+test("hybrid search verifies evidence, ranks deterministically and audits failures and exclusions",
+  async () => exerciseRetrieval(prisma, capture));
 
 test("applies both catalog actions with exact approval and independently verifies fresh recovery", async () => {
   for (const name of ["http-errors", "latency"]) {

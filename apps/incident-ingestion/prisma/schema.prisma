@@ -170,6 +170,7 @@ model IncidentContext {
 model IncidentEvidenceAnalysis {
   memories IncidentMemory[]
   memoryRetrievals IncidentMemoryRetrieval[]
+  memorySearches IncidentMemorySearch[]
   id               String   @id @default(uuid()) @db.Uuid
   collectionId     String   @db.Uuid
   processorVersion String
@@ -445,4 +446,25 @@ model IncidentMemoryRetrieval {
   @@unique([requestId, rank])
   @@index([queryAnalysisId])
   @@index([memoryId])
+}
+
+// One immutable decision per request, including abstentions and excluded candidates.
+model IncidentMemorySearch {
+  requestId        String @id @db.Uuid
+  queryAnalysisId  String @db.Uuid
+  queryHash        String @db.Char(64)
+  profile          String
+  retrieverVersion String
+  embeddingVersion Int
+  provider         String
+  model            String
+  vectorStatus     String
+  classification   String
+  reason           String?
+  topK             Int
+  candidates       Json @db.JsonB
+  createdAt        DateTime @default(now())
+  queryAnalysis    IncidentEvidenceAnalysis @relation(fields: [queryAnalysisId], references: [id], onDelete: Restrict)
+
+  @@index([queryAnalysisId, createdAt])
 }

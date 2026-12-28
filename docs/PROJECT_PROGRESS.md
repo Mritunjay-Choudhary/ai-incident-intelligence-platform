@@ -2,13 +2,23 @@
 
 ## Current verification status
 
+### Milestone 24.2 — local embeddings and hybrid incident retrieval
+
+Disabled by default. A trusted host can explicitly provision [MiniLM](../apps/incident-ingestion/local-embeddings/README.md), process bounded embedding batches and search verified history by evidence analysis ID. [Architecture](ARCHITECTURE.md#local-embeddings-and-hybrid-retrieval) · [Decisions](DECISIONS.md#milestone-242) · [Reproduction](LOCAL_OPERATIONS.md#local-memory-operations)
+
+Windows x64, Node 24.21.0, Transformers.js 4.3.2 and ONNX Runtime 1.30.0 produced deterministic 384-dimensional unit vectors locally. The local runtime package audit reported zero vulnerabilities. The full ingestion suite passed 250 tests with zero skips, including the optional demo smoke and real embedding evaluation. Disposable PostgreSQL with pgvector applied all migrations with zero Prisma drift. Checks included worker races, stale publication, interruption, retries, invalidation during inference, model mismatch, stable ties, missing models, conflicting evidence and disabled behavior.
+
+The [controlled evaluation](../apps/incident-ingestion/fixtures/memory.js) used two independently verified historical memories, one payment 5xx case and one latency case. Eight English paraphrases used single-source observations without a fingerprint. The correct memory ranked first in 8/8 searches, and its raw cosine exceeded the other memory's in 8/8. Three positives needed cosine to clear the lexical cutoff. None qualified for exact reuse. Both corroborated controls qualified for exact reuse, and all four negative controls abstained, covering two misleading descriptions, healthy traffic and contradictory evidence. These are development fixtures with a small closed vocabulary. They do not estimate accuracy on unseen production incidents.
+
+Remaining work includes broader held-out evaluation, scale and latency testing, versioned re-embedding, and separately authorized review of advisory integration. No remote migration, live telemetry acceptance or RCA bypass was performed.
+
 ### Milestone 24.1 — verified incident memory foundation
 
 Private capture defaults to off. Eligible simulator recoveries now persist an immutable, versioned memory and pending embedding with their audit event. Invalidation and retrieval provenance are stored separately. [Architecture](ARCHITECTURE.md#verified-incident-memory) · [Decisions](DECISIONS.md#milestone-241) · [Disposable verification](LOCAL_OPERATIONS.md#local-migration-and-database-verification)
 
 Node 24 ingestion verification passed 247 tests with no skips, including the isolated legacy demo smoke. Disposable PostgreSQL 17.12 with pgvector passed clean migration, zero Prisma drift and a seven-record upgrade. Tests cover both actions, stale and unsupported evidence, insufficient traffic, concurrent reconciliation, duplicate insertion, lost acknowledgement, rollback, restart, embedding lease exhaustion, version exclusion and immutable history. Simulator and Prometheus reads used fixtures. Neon migration and live end-to-end acceptance remain pending.
 
-Remaining phases
+Phases planned at 24.1
 
 1. Select and evaluate an embedding model, implement bounded generation and fenced publication, and test re-embedding and invalidation races.
 2. Evaluate scoped fingerprint and vector retrieval against known incidents, including abstention, cross-profile isolation and recorded retrieval provenance.

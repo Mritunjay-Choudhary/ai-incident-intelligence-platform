@@ -135,6 +135,30 @@ Run `pg_isready` again if the container is still starting. The migration command
 
 The [memory foundation](ARCHITECTURE.md#verified-incident-memory) requires pgvector during migration. Native tests enable capture only on their injected controllers. For manual private verification set `INCIDENT_MEMORY_ENABLED=true` before execution and reconciliation. Check for one memory per execution and schema version and one PENDING embedding after successful traffic verification. The default is off.
 
+### Local memory operations
+
+Use Node 24 and the private host running the ingestion CLI. The optional runtime is separate from the ingestion installation and Docker build. From `apps/incident-ingestion` run the following once to install the pinned package and explicitly provision the local weights.
+
+```powershell
+npm --prefix local-embeddings ci --ignore-scripts
+npm --prefix local-embeddings run provision
+npm --prefix local-embeddings run verify
+```
+
+Only installation and provisioning need network access to the registry and model repository. Protect the provisioned files from modification. [Runtime, licenses and offline transfer](../apps/incident-ingestion/local-embeddings/README.md)
+
+For disposable acceptance, use a fresh instance from [local database verification](#local-migration-and-database-verification). After setting the loopback URLs and applying the migrations there, run the following **instead of** the original native test command. The fixture creates synthetic incidents, exercises both authorized simulator corrections with mock telemetry and runs real inference locally.
+
+```powershell
+$env:MEMORY_EVALUATE = 'true'
+node --test --test-isolation=none test/remediationExecution.test.js
+Remove-Item Env:MEMORY_EVALUATE
+```
+
+For a migrated private database, set `INCIDENT_MEMORY_ENABLED=true` on the trusted host and select the same `REMEDIATION_TARGET_PROFILE` used at capture. Use `npm run memory -- embed` to handle up to eight due jobs. Repeat to drain additional work or retry after the backoff or lease expires. If the model is unavailable, restore the verified installation before polling again. No service starts an embedding loop automatically.
+
+Use `npm run memory -- search <evidenceAnalysisId>` with a current evidence analysis UUID. The CLI derives terms from the evidence. The internal [search function](../apps/incident-ingestion/src/memory/retrieval.js) also accepts a bounded, non-sensitive symptom description for evaluation. Search never changes the incident, execution or RCA. A missing model permits fingerprint and lexical search. Check the returned vector status and request ID for diagnostics. Unavailable database operations return no usable matches. [Eligibility and scoring](ARCHITECTURE.md#local-embeddings-and-hybrid-retrieval)
+
 ### Manual CLI acceptance
 
 Use an isolated payment simulator with the new fault-control routes and the existing Prometheus payment-service scrape. Apply the migrations to a fresh disposable database for this exercise. Prepare a completed RCA fixture linking a firing payment incident to fresh, same-route corroboration for the configured fault. The fault must have been enabled before the cited observations. Keep sending payment requests during the exercise so that the one-minute pre- and post-action windows contain measurable traffic. A prepared RCA avoids provider calls. The automated tests supply equivalent fixtures and mock the simulator and Prometheus.

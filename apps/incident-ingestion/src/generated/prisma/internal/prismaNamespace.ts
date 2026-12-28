@@ -413,7 +413,8 @@ export const ModelName = {
   IncidentMemory: 'IncidentMemory',
   IncidentMemoryInvalidation: 'IncidentMemoryInvalidation',
   IncidentMemoryEmbedding: 'IncidentMemoryEmbedding',
-  IncidentMemoryRetrieval: 'IncidentMemoryRetrieval'
+  IncidentMemoryRetrieval: 'IncidentMemoryRetrieval',
+  IncidentMemorySearch: 'IncidentMemorySearch'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -429,7 +430,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext" | "incidentEvidenceAnalysis" | "incidentRootCauseAnalysis" | "rcaRequestBudget" | "incidentPipelineStage" | "incidentRemediationPlan" | "incidentRemediationExecution" | "incidentRemediationExecutionEvent" | "incidentMemory" | "incidentMemoryInvalidation" | "incidentMemoryEmbedding" | "incidentMemoryRetrieval"
+    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext" | "incidentEvidenceAnalysis" | "incidentRootCauseAnalysis" | "rcaRequestBudget" | "incidentPipelineStage" | "incidentRemediationPlan" | "incidentRemediationExecution" | "incidentRemediationExecutionEvent" | "incidentMemory" | "incidentMemoryInvalidation" | "incidentMemoryEmbedding" | "incidentMemoryRetrieval" | "incidentMemorySearch"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1691,6 +1692,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    IncidentMemorySearch: {
+      payload: Prisma.$IncidentMemorySearchPayload<ExtArgs>
+      fields: Prisma.IncidentMemorySearchFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IncidentMemorySearchFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemorySearchPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IncidentMemorySearchFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemorySearchPayload>
+        }
+        findFirst: {
+          args: Prisma.IncidentMemorySearchFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemorySearchPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IncidentMemorySearchFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemorySearchPayload>
+        }
+        findMany: {
+          args: Prisma.IncidentMemorySearchFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemorySearchPayload>[]
+        }
+        create: {
+          args: Prisma.IncidentMemorySearchCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemorySearchPayload>
+        }
+        createMany: {
+          args: Prisma.IncidentMemorySearchCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IncidentMemorySearchCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemorySearchPayload>[]
+        }
+        delete: {
+          args: Prisma.IncidentMemorySearchDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemorySearchPayload>
+        }
+        update: {
+          args: Prisma.IncidentMemorySearchUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemorySearchPayload>
+        }
+        deleteMany: {
+          args: Prisma.IncidentMemorySearchDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IncidentMemorySearchUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IncidentMemorySearchUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemorySearchPayload>[]
+        }
+        upsert: {
+          args: Prisma.IncidentMemorySearchUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemorySearchPayload>
+        }
+        aggregate: {
+          args: Prisma.IncidentMemorySearchAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIncidentMemorySearch>
+        }
+        groupBy: {
+          args: Prisma.IncidentMemorySearchGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentMemorySearchGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IncidentMemorySearchCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentMemorySearchCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -2032,6 +2107,26 @@ export const IncidentMemoryRetrievalScalarFieldEnum = {
 } as const
 
 export type IncidentMemoryRetrievalScalarFieldEnum = (typeof IncidentMemoryRetrievalScalarFieldEnum)[keyof typeof IncidentMemoryRetrievalScalarFieldEnum]
+
+
+export const IncidentMemorySearchScalarFieldEnum = {
+  requestId: 'requestId',
+  queryAnalysisId: 'queryAnalysisId',
+  queryHash: 'queryHash',
+  profile: 'profile',
+  retrieverVersion: 'retrieverVersion',
+  embeddingVersion: 'embeddingVersion',
+  provider: 'provider',
+  model: 'model',
+  vectorStatus: 'vectorStatus',
+  classification: 'classification',
+  reason: 'reason',
+  topK: 'topK',
+  candidates: 'candidates',
+  createdAt: 'createdAt'
+} as const
+
+export type IncidentMemorySearchScalarFieldEnum = (typeof IncidentMemorySearchScalarFieldEnum)[keyof typeof IncidentMemorySearchScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -2500,6 +2595,7 @@ export type GlobalOmitConfig = {
   incidentMemoryInvalidation?: Prisma.IncidentMemoryInvalidationOmit
   incidentMemoryEmbedding?: Prisma.IncidentMemoryEmbeddingOmit
   incidentMemoryRetrieval?: Prisma.IncidentMemoryRetrievalOmit
+  incidentMemorySearch?: Prisma.IncidentMemorySearchOmit
 }
 
 /* Types for Logging */

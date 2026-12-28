@@ -25,6 +25,8 @@
     "remediate": "node src/remediation/executionCommand.js",
     "prerecover": "npm run prisma:build",
     "recover": "node src/workers/recover.js",
+    "prememory": "npm run prisma:build",
+    "memory": "node src/memory/command.js",
     "prisma:generate": "prisma generate",
     "prisma:build": "npm run prisma:generate && tsc --project tsconfig.prisma.json",
     "prisma:migrate": "prisma migrate dev --name init",

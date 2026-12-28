@@ -38,7 +38,7 @@ function validateInputs(rca, analysis, context) {
   validateStoredResult(rca.result, rca.evidenceMap, aiContext, rca.budget?.omittedObservations);
 }
 
-function completeCoverage(coverage) {
+export function completeCoverage(coverage) {
   return ["SUCCESS", "EMPTY"].includes(coverage?.status) &&
     !["excluded", "pending", "partial", "incomplete", "truncated", "malformed", "failedQueries",
       "incompleteTraces", "undefinedSamples"].some((field) => coverage[field]);

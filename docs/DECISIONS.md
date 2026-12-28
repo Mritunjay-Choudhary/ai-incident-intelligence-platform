@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Milestone 24.2
+
+- Use an explicitly provisioned Node runtime on the private host. Keeping native inference dependencies out of the Alpine ingestion image preserves startup and the existing worker when models are absent. A short-lived subprocess bounds inference time at the cost of model startup per item.
+- Use exact cosine scans and PostgreSQL full-text ranking on a closed vocabulary for this small corpus. This permits reproducible ordering and avoids indexing a mixed-dimension vector column. Measure latency on a larger corpus before choosing an approximate index.
+- Independently reconstruct current evidence before treating history as eligible for reuse. Similar language can describe different faults, and a recovered simulator action cannot establish causality. Keep search advisory and record negative decisions as well as selected hits. [Hybrid retrieval](ARCHITECTURE.md#local-embeddings-and-hybrid-retrieval)
+
 ## Milestone 24.1
 
 - Keep verified history in the existing Neon database. PostgreSQL can enforce lineage, uniqueness and atomic recovery writes without a second store. Adding pgvector makes extension availability a migration prerequisite for private and disposable databases.

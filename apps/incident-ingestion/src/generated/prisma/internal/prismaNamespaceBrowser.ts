@@ -67,7 +67,8 @@ export const ModelName = {
   IncidentMemory: 'IncidentMemory',
   IncidentMemoryInvalidation: 'IncidentMemoryInvalidation',
   IncidentMemoryEmbedding: 'IncidentMemoryEmbedding',
-  IncidentMemoryRetrieval: 'IncidentMemoryRetrieval'
+  IncidentMemoryRetrieval: 'IncidentMemoryRetrieval',
+  IncidentMemorySearch: 'IncidentMemorySearch'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -388,6 +389,26 @@ export const IncidentMemoryRetrievalScalarFieldEnum = {
 } as const
 
 export type IncidentMemoryRetrievalScalarFieldEnum = (typeof IncidentMemoryRetrievalScalarFieldEnum)[keyof typeof IncidentMemoryRetrievalScalarFieldEnum]
+
+
+export const IncidentMemorySearchScalarFieldEnum = {
+  requestId: 'requestId',
+  queryAnalysisId: 'queryAnalysisId',
+  queryHash: 'queryHash',
+  profile: 'profile',
+  retrieverVersion: 'retrieverVersion',
+  embeddingVersion: 'embeddingVersion',
+  provider: 'provider',
+  model: 'model',
+  vectorStatus: 'vectorStatus',
+  classification: 'classification',
+  reason: 'reason',
+  topK: 'topK',
+  candidates: 'candidates',
+  createdAt: 'createdAt'
+} as const
+
+export type IncidentMemorySearchScalarFieldEnum = (typeof IncidentMemorySearchScalarFieldEnum)[keyof typeof IncidentMemorySearchScalarFieldEnum]
 
 
 export const SortOrder = {

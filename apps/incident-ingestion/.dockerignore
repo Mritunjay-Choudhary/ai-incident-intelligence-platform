@@ -1,5 +1,6 @@
 
 node_modules
+local-embeddings
 dist
 npm-debug.log
 .env*

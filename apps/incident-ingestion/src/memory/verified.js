@@ -18,7 +18,7 @@ export function compatibleMemory(profile) {
   };
 }
 
-function observation(sample, threshold, before) {
+export function observation(sample, threshold, before) {
   if (sample?.status !== (before ? "SYMPTOM_PRESENT" : "SYMPTOM_BELOW_THRESHOLD")) return null;
   const { at, windowStart, scrapedAt, up, scrapes, requests, value } = sample;
   if (!Number.isSafeInteger(at) || windowStart !== at - policy.observationWindowSeconds * 1000 ||
@@ -27,6 +27,14 @@ function observation(sample, threshold, before) {
       !Number.isFinite(requests) || requests < policy.minimumRequests ||
       !Number.isFinite(value) || value < 0 || (value > threshold) !== before) return null;
   return { at, windowStart, scrapedAt, up, scrapes, requests, value };
+}
+
+export function symptomIdentity(kind) {
+  const symptoms = {
+    method: "POST", route: "/api/payments", metric: kind === "error" ? "5xx_per_second" : "p95_seconds",
+    direction: "above_threshold", threshold: kind === "error" ? policy.paymentErrorsPerSecond : policy.paymentP95Seconds,
+  };
+  return { symptoms, fingerprint: digest({ fingerprintVersion, service: SUPPORTED_SERVICE, symptoms }) };
 }
 
 // Called only with the persisted transition and its append-only event, inside move().
@@ -58,7 +66,8 @@ export async function recordVerifiedMemory(tx, row, event, profile) {
       fault.changedAt < original.observedAt || fault.changedAt >= row.dispatchDeadline.getTime() ||
       digest(fault) !== digest(outcome.postFault) || digest(event.details) !== digest(outcome)) return;
 
-  const threshold = kind === "error" ? policy.paymentErrorsPerSecond : policy.paymentP95Seconds;
+  const { symptoms, fingerprint } = symptomIdentity(kind);
+  const { threshold } = symptoms;
   const before = observation(preAction.payments, threshold, true);
   const after = observation(outcome.recovery, threshold, false);
   if (!before || !after || before.at < row.approvedAt.getTime() ||
@@ -71,10 +80,6 @@ export async function recordVerifiedMemory(tx, row, event, profile) {
   const analysis = rca.evidenceAnalysis;
   const recommendation = plan.result.recommendations.find(item => item.actionType === action);
   const sources = [...new Set(recommendation.evidenceReferences.map(ref => ref.source))].sort();
-  const symptoms = {
-    method: "POST", route: "/api/payments", metric: kind === "error" ? "5xx_per_second" : "p95_seconds",
-    direction: "above_threshold", threshold,
-  };
   // Keep model prose, telemetry bodies, labels, actor names and arbitrary JSON out of the projection.
   const content = {
     schemaVersion, fingerprintVersion, service: SUPPORTED_SERVICE, profile, action,
@@ -84,7 +89,6 @@ export async function recordVerifiedMemory(tx, row, event, profile) {
     recovery: { status: "SYMPTOM_BELOW_THRESHOLD", application: "CONFIRMED", changedAt: fault.changedAt, after },
   };
   const contentHash = digest(content);
-  const fingerprint = digest({ fingerprintVersion, service: SUPPORTED_SERVICE, symptoms });
   const memoryId = randomUUID();
   const { count } = await tx.incidentMemory.createMany({
     data: [{

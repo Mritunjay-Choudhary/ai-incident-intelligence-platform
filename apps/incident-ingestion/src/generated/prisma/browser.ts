@@ -102,3 +102,8 @@ export type IncidentMemoryEmbedding = Prisma.IncidentMemoryEmbeddingModel
  *
  */
 export type IncidentMemoryRetrieval = Prisma.IncidentMemoryRetrievalModel
+/**
+ * Model IncidentMemorySearch
+ *
+ */
+export type IncidentMemorySearch = Prisma.IncidentMemorySearchModel
