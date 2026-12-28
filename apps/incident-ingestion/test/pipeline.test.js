@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import test, { after, before } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite/vector";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
@@ -39,7 +40,7 @@ let pool;
 let prisma;
 
 before(async () => {
-  db = await PGlite.create();
+  db = await PGlite.create({ extensions: { vector } });
   const directories = await readdir(migrations, { withFileTypes: true });
   for (const entry of directories.filter((entry) => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
     await db.exec(await readFile(new URL(entry.name + "/migration.sql", migrations), "utf8"));

@@ -1,4 +1,5 @@
 import { digest } from "../analysis/identity.js";
+import { recordVerifiedMemory } from "../memory/verified.js";
 import { isUuid } from "../analysis/process.js";
 import {
   actionFault, approvalDigest, currentCandidate, EXECUTION_POLICY as policy, executionIdentity,
@@ -42,8 +43,12 @@ export function remediationExecutions(prisma, controller, clock = Date.now) {
       data: { ...fields, state, version: { increment: 1 } },
     });
     if (updated.count !== 1) throw new RemediationError("CONCURRENT_CHANGE");
-    await audit(tx, row.id, event, operator, now, details);
-    return load(row.id, tx);
+    const recorded = await audit(tx, row.id, event, operator, now, details);
+    const saved = await load(row.id, tx);
+    if (controller?.memoryEnabled === true && state === "APPLIED") {
+      await recordVerifiedMemory(tx, saved, recorded, controller.profile);
+    }
+    return saved;
   }
 
   function validateFault(row, candidate, fault, now) {
@@ -134,7 +139,12 @@ export function remediationExecutions(prisma, controller, clock = Date.now) {
 
   async function finish(row, operator, state, outcome, event = state) {
     try {
-      return await prisma.$transaction((tx) => move(tx, row, state, operator, clock(), outcome, { outcome }, event));
+      const verifying = controller?.memoryEnabled === true && state === "APPLIED" &&
+        outcome.recovery?.status === "SYMPTOM_BELOW_THRESHOLD";
+      return await prisma.$transaction(
+        (tx) => move(tx, row, state, operator, clock(), outcome, { outcome }, event),
+        verifying ? serializable : undefined,
+      );
     } catch (error) {
       // A concurrent observer may have committed a newer version. An error
       // after commit can also leave this exact transition durably recorded.

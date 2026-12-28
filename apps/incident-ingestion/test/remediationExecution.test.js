@@ -5,6 +5,7 @@ import { readFile, readdir } from "node:fs/promises";
 import test, { after, before } from "node:test";
 import express from "express";
 import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite/vector";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
@@ -12,6 +13,8 @@ import { PrismaClient } from "../dist/generated/prisma/client.js";
 import { createFaultControls, registerRemediationFaultRoutes } from "../../simulator/payment-service/src/faults.js";
 import { remediationFixture } from "../fixtures/remediation.js";
 import { digest } from "../src/analysis/identity.js";
+import { claimEmbedding } from "../src/memory/embeddings.js";
+import { compatibleMemory, recordVerifiedMemory } from "../src/memory/verified.js";
 import { createAccount } from "../src/dashboard/accounts.js";
 import { dashboardRouter } from "../src/dashboard/router.js";
 import { EXECUTION_POLICY } from "../src/remediation/executionPolicy.js";
@@ -26,6 +29,10 @@ const migrationRoot = new URL("../prisma/migrations/", import.meta.url);
 const token = "R".repeat(40);
 const adminToken = "A".repeat(40);
 const env = { PAYMENT_REMEDIATION_TOKEN: token, REMEDIATION_EXECUTION_ENABLED: "true" };
+const memoryEnv = { ...env, INCIDENT_MEMORY_ENABLED: "true" };
+const memories = executionId => prisma.incidentMemory.findMany({
+  where: { executionId }, include: { embeddings: true },
+});
 let db;
 let server;
 let pool;
@@ -42,7 +49,7 @@ before(async () => {
     }
     databaseUrl = native;
   } else {
-    db = await PGlite.create();
+    db = await PGlite.create({ extensions: { vector } });
     const directories = await readdir(migrationRoot, { withFileTypes: true });
     for (const entry of directories.filter((entry) => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
       await db.exec(await readFile(new URL(entry.name + "/migration.sql", migrationRoot), "utf8"));
@@ -172,6 +179,7 @@ test("applies both catalog actions with exact approval and independently verifie
     mock.fixture.now += 90_000;
     const confirmed = await executor.reconcile(row.id, "observer");
     assert.equal(confirmed.outcome.recovery.status, "SYMPTOM_BELOW_THRESHOLD");
+    assert.deepEqual(await memories(row.id), []);
     const status = await executor.status(row.id);
     assert.deepEqual(status.events.map(({ type }) => type), ["REQUESTED", "APPROVED", "EXECUTING", "APPLIED", "RECONCILED"]);
     assert.deepEqual(status.events.map(({ operator }) => operator), ["requester", "owner", "executor", "executor", "observer"]);
@@ -193,6 +201,204 @@ test("applies both catalog actions with exact approval and independently verifie
     const incident = await prisma.incident.findUnique({ where: { id: input.snapshot.incidentId } });
     assert.equal(incident.status, "FIRING");
   }
+});
+
+async function pendingRecovery(name = "http-errors") {
+  const input = await seed(name);
+  const mock = simulatorMock(input.now, input.action, memoryEnv);
+  const { executor, row } = await approved(input, mock);
+  const pending = await executor.execute(row.id, "executor");
+  assert.equal(pending.outcome.recovery.status, "PENDING_WINDOW");
+  assert.deepEqual(await memories(row.id), []);
+  mock.fixture.now += 90_000;
+  return { input, mock, executor, pending };
+}
+
+test("verified memory links both corrections, projects only safe observations and deduplicates by execution", async () => {
+  const fingerprints = [];
+  for (const name of ["http-errors", "latency", "http-errors"]) {
+    const { input, mock, executor, pending } = await pendingRecovery(name);
+    const { id } = pending;
+    const row = await executor.reconcile(id, "observer");
+    const event = (await executor.status(id)).events.at(-1);
+    const saved = await memories(id);
+    assert.equal(saved.length, 1);
+    const [memory] = saved;
+    assert.equal(memory.recoveryEventId, event.id);
+    assert.equal(memory.incidentId, input.snapshot.incidentId);
+    assert.equal(memory.collectionId, input.snapshot.collectionId);
+    assert.equal(memory.evidenceAnalysisId, input.plan.inputState.evidence.id);
+    assert.equal(memory.rootCauseAnalysisId, input.plan.rootCauseAnalysisId);
+    assert.equal(memory.planId, input.plan.id);
+    assert.equal(memory.procedure.action, input.action);
+    assert.equal(memory.recovery.after.requests, 40);
+    assert.ok(memory.findings.before.value > memory.symptoms.threshold);
+    assert.ok(memory.recovery.after.value <= memory.symptoms.threshold);
+    assert.equal(memory.findings.causalStatus, "UNCONFIRMED");
+    assert.doesNotMatch(JSON.stringify(memory, (_, v) => typeof v === "bigint" ? String(v) : v),
+      /Synthetic remediation|requester|observer|Bearer|http:|simulatorInstance|approvalDigest|evidenceMap/);
+    assert.equal(memory.embeddings[0].state, "PENDING");
+    assert.equal(memory.embeddings[0].inputHash, memory.contentHash);
+    fingerprints.push(memory.fingerprint);
+    await Promise.all([1, 2].map(() => prisma.$transaction(tx => recordVerifiedMemory(tx, row, event, "local"))));
+    assert.deepEqual(await memories(id), saved);
+    assert.equal(posts(mock), 1);
+  }
+  assert.equal(fingerprints[0], fingerprints[2]);
+  assert.notEqual(fingerprints[0], fingerprints[1]);
+});
+
+test("recovery rollback leaves no orphan and a fresh reconciler can retry without another dispatch", async () => {
+  const { mock, pending } = await pendingRecovery();
+  const { id } = pending;
+  const crash = {
+    incidentRemediationExecution: prisma.incidentRemediationExecution,
+    $transaction: work => prisma.$transaction(async tx => {
+      await work(tx);
+      assert.equal(await tx.incidentMemoryEmbedding.count({ where: { memory: { executionId: id } } }), 1);
+      throw new Error("interrupted before commit");
+    }),
+  };
+  await assert.rejects(remediationExecutions(crash, mock.client, mock.clock).reconcile(id, "observer"),
+    /interrupted before commit/);
+  assert.deepEqual(await memories(id), []);
+  const restarted = remediationExecutions(prisma, mock.client, mock.clock);
+  const status = await restarted.status(id);
+  assert.equal(status.version, pending.version);
+  assert.equal(status.events.at(-1).type, "APPLIED");
+  await restarted.reconcile(id, "observer");
+  const [memory] = await memories(id);
+  const now = memory.embeddings[0].availableAt;
+  const claims = await Promise.all([1, 2].map(() => claimEmbedding(prisma, memory.id, "local", now)));
+  assert.equal(claims.filter(Boolean).length, 1);
+  const first = claims.find(Boolean);
+  const second = await claimEmbedding(prisma, memory.id, "local", first.leaseExpiresAt);
+  assert.notEqual(second.claimToken, first.claimToken);
+  const third = await claimEmbedding(prisma, memory.id, "local", second.leaseExpiresAt);
+  assert.equal(await claimEmbedding(prisma, memory.id, "local", third.leaseExpiresAt), null);
+  const [after] = await memories(id);
+  assert.equal(after.embeddings[0].state, "FAILED");
+  assert.equal(after.contentHash, memory.contentHash);
+  assert.equal(posts(mock), 1);
+});
+
+test("stale or unsupported evidence and inconsistent traffic cannot promote a verified status alone", async () => {
+  for (const mode of ["stale", "service", "traffic", "window", "threshold", "scrape"]) {
+    const { input, mock, pending } = await pendingRecovery();
+    if (mode === "stale") mock.fixture.now += EXECUTION_POLICY.maximumEvidenceAgeMs;
+    if (mode === "service") await prisma.incident.update({
+      where: { id: input.snapshot.incidentId }, data: { service: "unsupported" },
+    });
+    const client = {
+      ...mock.client,
+      async observePayments(...args) {
+        const sample = await mock.client.observePayments(...args);
+        if (mode === "traffic") sample.requests = 0;
+        if (mode === "window") sample.windowStart = input.now;
+        if (mode === "threshold") sample.value = 5;
+        if (mode === "scrape") sample.scrapedAt = input.now;
+        return sample;
+      },
+    };
+    const row = await remediationExecutions(prisma, client, mock.clock).reconcile(pending.id, "operator");
+    assert.equal(row.outcome.recovery.status, "SYMPTOM_BELOW_THRESHOLD");
+    assert.deepEqual(await memories(row.id), []);
+  }
+});
+
+test("historical rows and retrievals are immutable, incompatible versions and invalidations cannot be claimed", async () => {
+  const { executor, pending } = await pendingRecovery();
+  await executor.reconcile(pending.id, "observer");
+  const [memory] = await memories(pending.id);
+  const { id, embeddings, ...data } = memory;
+  const newer = await prisma.incidentMemory.create({ data: { ...data, schemaVersion: 2 } });
+  const active = () => prisma.incidentMemory.findMany({
+    where: { ...compatibleMemory("local"), executionId: pending.id }, select: { id: true },
+  });
+  assert.deepEqual(await active(), [{ id }]);
+  assert.notEqual(newer.id, id);
+  await prisma.incidentMemoryRetrieval.create({ data: {
+    memoryId: id, queryAnalysisId: memory.evidenceAnalysisId, requestId: randomUUID(),
+    queryHash: digest("synthetic"), retrieverVersion: "fixture", rank: 1, score: 0.9,
+  } });
+  await prisma.incidentMemoryInvalidation.create({ data: { memoryId: id, reason: "OBSOLETE", operator: "owner" } });
+  assert.deepEqual(await active(), []);
+  assert.equal(await claimEmbedding(prisma, id, "local", embeddings[0].availableAt), null);
+  for (const sql of [
+    'UPDATE "IncidentMemory" SET "findings" = NULL WHERE id = $1',
+    'DELETE FROM "IncidentMemory" WHERE id = $1',
+    'DELETE FROM "IncidentMemoryInvalidation" WHERE "memoryId" = $1',
+    'DELETE FROM "IncidentMemoryRetrieval" WHERE "memoryId" = $1',
+  ]) await assert.rejects((db ?? pool).query(sql, [id]), { code: "23514" });
+  const vector = await (db ?? pool).query("SELECT vector_dims('[1,2,3]'::vector) AS dims");
+  assert.equal(vector.rows[0].dims, 3);
+});
+
+test("pgvector upgrade preserves an older execution chain and audit without automatic backfill", async () => {
+  const input = await seed();
+  const mock = simulatorMock(input.now);
+  const executor = remediationExecutions(prisma, mock.client, mock.clock);
+  const row = await executor.request(input.plan.id, input.action, "requester");
+  const client = db ?? await pool.connect();
+  const exec = sql => db ? db.exec(sql) : client.query(sql);
+  const migration = "20261228120000_verified_incident_memory";
+  const directories = (await readdir(migrationRoot, { withFileTypes: true }))
+    .filter(entry => entry.isDirectory() && entry.name <= migration).map(entry => entry.name).sort();
+  const apply = async name => {
+    const sql = await readFile(new URL(name + "/migration.sql", migrationRoot), "utf8");
+    // Keep the entire scratch schema inside one transaction for automatic rollback.
+    await exec(sql.replace(/^BEGIN;\s*/, "").replace(/COMMIT;\s*$/, ""));
+  };
+  const chain = [
+    ["Incident", input.snapshot.incidentId], ["IncidentContext", input.snapshot.collectionId, "collectionId"],
+    ["IncidentEvidenceAnalysis", input.plan.inputState.evidence.id],
+    ["IncidentRootCauseAnalysis", input.plan.rootCauseAnalysisId], ["IncidentRemediationPlan", input.plan.id],
+    ["IncidentRemediationExecution", row.id], ["IncidentRemediationExecutionEvent", row.id, "executionId"],
+  ];
+  async function records() {
+    const results = [];
+    for (const [table] of chain) {
+      results.push((await client.query('SELECT to_jsonb(t) AS record FROM "' + table + '" t')).rows);
+    }
+    return results;
+  }
+  try {
+    await exec("BEGIN; CREATE SCHEMA memory_upgrade; SET LOCAL search_path = memory_upgrade, public");
+    for (const name of directories.filter(name => name < migration)) await apply(name);
+    for (const [table, id, column = "id"] of chain) {
+      await client.query(`INSERT INTO "${table}" SELECT (jsonb_populate_record(NULL::"${table}", to_jsonb(t))).*
+        FROM public."${table}" t WHERE "${column}" = $1`, [id]);
+    }
+    const before = await records();
+    assert.ok(before.every(rows => rows.length === 1));
+    await apply(migration);
+    assert.deepEqual(await records(), before);
+    assert.deepEqual((await client.query('SELECT id FROM "IncidentMemory"')).rows, []);
+  } finally {
+    await exec("ROLLBACK");
+    if (!db) client.release();
+  }
+});
+
+test("resolution after dispatch permits historical verification but never reopens the incident", async () => {
+  const { input, executor, pending } = await pendingRecovery();
+  const incidentId = input.snapshot.incidentId;
+  const resolvedAt = new Date(input.now + 30_000);
+  await prisma.alert.updateMany({
+    where: { incidents: { some: { incidentId } } }, data: { currentStatus: "RESOLVED", endsAt: resolvedAt },
+  });
+  await prisma.incident.update({ where: { id: incidentId }, data: { status: "RESOLVED", resolvedAt } });
+  await executor.reconcile(pending.id, "observer");
+  const [memory] = await memories(pending.id);
+  assert.equal(memory.incidentId, incidentId);
+  assert.equal((await prisma.incident.findUnique({ where: { id: incidentId } })).status, "RESOLVED");
+  const prior = (await executor.status(pending.id)).events.find(event => event.type === "APPLIED");
+  await assert.rejects((db ?? pool).query(`
+    INSERT INTO "IncidentMemory"
+    SELECT (jsonb_populate_record(m, jsonb_build_object(
+      'id', $2::uuid, 'schemaVersion', 2, 'recoveryEventId', $3::bigint))).*
+    FROM "IncidentMemory" m WHERE id = $1
+  `, [memory.id, randomUUID(), String(prior.id)]), { code: "23514", message: "Invalid incident memory origin" });
 });
 
 test("rejects malicious inputs and wrong digests, supports rejection and disables execution by default", async () => {
@@ -369,7 +575,7 @@ test("records timeout, readback failure and crash recovery without replaying the
 
 test("concurrent remediation reconciliation and a lost commit acknowledgement reuse the single audit outcome", async () => {
   const input = await seed();
-  const mock = simulatorMock(input.now);
+  const mock = simulatorMock(input.now, input.action, memoryEnv);
   const { executor, row } = await approved(input, mock);
   await executor.execute(row.id, "executor");
   mock.fixture.now += 90_000;
@@ -398,22 +604,29 @@ test("concurrent remediation reconciliation and a lost commit acknowledgement re
   assert.equal(first.version, second.version);
   assert.equal(first.outcome.recovery.status, "SYMPTOM_BELOW_THRESHOLD");
   assert.equal((await executor.status(row.id)).events.filter(({ type }) => type === "RECONCILED").length, 1);
+  const saved = await memories(row.id);
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].embeddings.length, 1);
+  await executor.reconcile(row.id, "observer");
+  assert.deepEqual(await memories(row.id), saved);
   assert.equal(posts(mock), 1);
 });
 
 test("records no effect only after the unchanged target observes the deadline and no recovery without traffic", async () => {
   const first = await seed();
-  const lost = simulatorMock(first.now);
+  const lost = simulatorMock(first.now, first.action, memoryEnv);
   lost.failures.crash = true;
   const { executor, row } = await approved(first, lost);
   assert.equal((await executor.execute(row.id, "executor")).state, "UNCERTAIN");
   assert.equal((await executor.reconcile(row.id, "observer")).state, "UNCERTAIN");
+  assert.deepEqual(await memories(row.id), []);
   lost.fixture.now += EXECUTION_POLICY.dispatchWindowMs;
   assert.equal((await executor.reconcile(row.id, "observer")).outcome.application, "NOT_APPLIED");
   assert.equal(posts(lost), 1);
+  assert.deepEqual(await memories(row.id), []);
 
   const second = await seed();
-  const mock = simulatorMock(second.now);
+  const mock = simulatorMock(second.now, second.action, memoryEnv);
   const next = await approved(second, mock);
   await next.executor.execute(next.row.id, "executor");
   mock.fixture.now += 90_000;
@@ -424,6 +637,7 @@ test("records no effect only after the unchanged target observes the deadline an
   const result = await next.executor.reconcile(next.row.id, "observer");
   assert.equal(result.state, "APPLIED");
   assert.equal(result.outcome.recovery.status, "INSUFFICIENT_TRAFFIC");
+  assert.deepEqual(await memories(next.row.id), []);
   assert.equal(posts(mock), 1);
 });
 

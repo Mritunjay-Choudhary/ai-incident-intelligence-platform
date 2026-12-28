@@ -2,6 +2,18 @@
 
 ## Current verification status
 
+### Milestone 24.1 — verified incident memory foundation
+
+Private capture defaults to off. Eligible simulator recoveries now persist an immutable, versioned memory and pending embedding with their audit event. Invalidation and retrieval provenance are stored separately. [Architecture](ARCHITECTURE.md#verified-incident-memory) · [Decisions](DECISIONS.md#milestone-241) · [Disposable verification](LOCAL_OPERATIONS.md#local-migration-and-database-verification)
+
+Node 24 ingestion verification passed 247 tests with no skips, including the isolated legacy demo smoke. Disposable PostgreSQL 17.12 with pgvector passed clean migration, zero Prisma drift and a seven-record upgrade. Tests cover both actions, stale and unsupported evidence, insufficient traffic, concurrent reconciliation, duplicate insertion, lost acknowledgement, rollback, restart, embedding lease exhaustion, version exclusion and immutable history. Simulator and Prometheus reads used fixtures. Neon migration and live end-to-end acceptance remain pending.
+
+Remaining phases
+
+1. Select and evaluate an embedding model, implement bounded generation and fenced publication, and test re-embedding and invalidation races.
+2. Evaluate scoped fingerprint and vector retrieval against known incidents, including abstention, cross-profile isolation and recorded retrieval provenance.
+3. Introduce authorized, advisory historical context with source links and human review. Validate privacy, quality, latency and rollout controls before enabling it. Execution still requires independent approval and all live checks.
+
 ### Milestone 23.4 — release preparation and hosted acceptance
 
 All seven hosted acceptance groups passed for the [production portfolio](https://signal-incident-intelligence.vercel.app/). Chrome checked the showcase, deep links, desktop, tablet and mobile layouts, and browser-offline search and replay. The GitHub link resolved, production CSP blocked a fetch, and six read-only API probes returned 404. Release preparation also included Git history and artifact scans, a local standalone build and a loopback browser pass. Preview protection, cross-region performance, fresh private stack and image smoke checks, and final live Gemini evaluation remain pending. [Hosted acceptance report](acceptance/milestone-23-4.md) · [Resume bullets and demo script](PORTFOLIO.md)

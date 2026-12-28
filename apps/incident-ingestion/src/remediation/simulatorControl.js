@@ -9,6 +9,7 @@ const endpoints = Object.freeze({
 
 export function simulatorControl(env = process.env, fetchImpl = globalThis.fetch) {
   const profile = env.REMEDIATION_TARGET_PROFILE ?? "local";
+  const memoryEnabled = env.INCIDENT_MEMORY_ENABLED === "true";
   if (!Object.hasOwn(endpoints, profile)) throw new RemediationError("INVALID_TARGET_PROFILE");
   const { simulator, prometheus } = endpoints[profile];
   const token = env.PAYMENT_REMEDIATION_TOKEN;
@@ -91,11 +92,12 @@ export function simulatorControl(env = process.env, fetchImpl = globalThis.fetch
       else if (value !== null) status = value > threshold ? "SYMPTOM_PRESENT" : "SYMPTOM_BELOW_THRESHOLD";
     }
     return { status, at: now, windowStart, scrapedAt: scrapedAt === null ? null : scrapedAt * 1000,
-      requests, value };
+      requests, value, ...(memoryEnabled && { up, scrapes }) };
   }
 
   return {
     profile, enabled: env.REMEDIATION_EXECUTION_ENABLED === "true",
+    memoryEnabled,
     readFault: (action) => control(action),
     disableFault: (row) => control(row.action, {
       enabled: false, expectedRevision: row.faultRevision, expectedInstance: row.simulatorInstance,

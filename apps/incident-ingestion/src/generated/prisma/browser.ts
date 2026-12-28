@@ -82,3 +82,23 @@ export type IncidentRemediationExecution = Prisma.IncidentRemediationExecutionMo
  * 
  */
 export type IncidentRemediationExecutionEvent = Prisma.IncidentRemediationExecutionEventModel
+/**
+ * Model IncidentMemory
+ *
+ */
+export type IncidentMemory = Prisma.IncidentMemoryModel
+/**
+ * Model IncidentMemoryInvalidation
+ *
+ */
+export type IncidentMemoryInvalidation = Prisma.IncidentMemoryInvalidationModel
+/**
+ * Model IncidentMemoryEmbedding
+ *
+ */
+export type IncidentMemoryEmbedding = Prisma.IncidentMemoryEmbeddingModel
+/**
+ * Model IncidentMemoryRetrieval
+ *
+ */
+export type IncidentMemoryRetrieval = Prisma.IncidentMemoryRetrievalModel

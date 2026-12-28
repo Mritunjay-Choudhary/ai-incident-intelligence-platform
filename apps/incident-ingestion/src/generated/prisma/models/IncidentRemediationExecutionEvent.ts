@@ -220,6 +220,7 @@ export type IncidentRemediationExecutionEventWhereInput = {
   operator?: Prisma.StringFilter<"IncidentRemediationExecutionEvent"> | string
   at?: Prisma.DateTimeFilter<"IncidentRemediationExecutionEvent"> | Date | string
   details?: Prisma.JsonFilter<"IncidentRemediationExecutionEvent">
+  memories?: Prisma.IncidentMemoryListRelationFilter
   execution?: Prisma.XOR<Prisma.IncidentRemediationExecutionScalarRelationFilter, Prisma.IncidentRemediationExecutionWhereInput>
 }
 
@@ -230,6 +231,7 @@ export type IncidentRemediationExecutionEventOrderByWithRelationInput = {
   operator?: Prisma.SortOrder
   at?: Prisma.SortOrder
   details?: Prisma.SortOrder
+  memories?: Prisma.IncidentMemoryOrderByRelationAggregateInput
   execution?: Prisma.IncidentRemediationExecutionOrderByWithRelationInput
 }
 
@@ -243,6 +245,7 @@ export type IncidentRemediationExecutionEventWhereUniqueInput = Prisma.AtLeast<{
   operator?: Prisma.StringFilter<"IncidentRemediationExecutionEvent"> | string
   at?: Prisma.DateTimeFilter<"IncidentRemediationExecutionEvent"> | Date | string
   details?: Prisma.JsonFilter<"IncidentRemediationExecutionEvent">
+  memories?: Prisma.IncidentMemoryListRelationFilter
   execution?: Prisma.XOR<Prisma.IncidentRemediationExecutionScalarRelationFilter, Prisma.IncidentRemediationExecutionWhereInput>
 }, "id">
 
@@ -278,6 +281,7 @@ export type IncidentRemediationExecutionEventCreateInput = {
   operator: string
   at: Date | string
   details: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  memories?: Prisma.IncidentMemoryCreateNestedManyWithoutRecoveryEventInput
   execution: Prisma.IncidentRemediationExecutionCreateNestedOneWithoutEventsInput
 }
 
@@ -288,6 +292,7 @@ export type IncidentRemediationExecutionEventUncheckedCreateInput = {
   operator: string
   at: Date | string
   details: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  memories?: Prisma.IncidentMemoryUncheckedCreateNestedManyWithoutRecoveryEventInput
 }
 
 export type IncidentRemediationExecutionEventUpdateInput = {
@@ -296,6 +301,7 @@ export type IncidentRemediationExecutionEventUpdateInput = {
   operator?: Prisma.StringFieldUpdateOperationsInput | string
   at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  memories?: Prisma.IncidentMemoryUpdateManyWithoutRecoveryEventNestedInput
   execution?: Prisma.IncidentRemediationExecutionUpdateOneRequiredWithoutEventsNestedInput
 }
 
@@ -306,6 +312,7 @@ export type IncidentRemediationExecutionEventUncheckedUpdateInput = {
   operator?: Prisma.StringFieldUpdateOperationsInput | string
   at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  memories?: Prisma.IncidentMemoryUncheckedUpdateManyWithoutRecoveryEventNestedInput
 }
 
 export type IncidentRemediationExecutionEventCreateManyInput = {
@@ -377,6 +384,11 @@ export type IncidentRemediationExecutionEventSumOrderByAggregateInput = {
   id?: Prisma.SortOrder
 }
 
+export type IncidentRemediationExecutionEventScalarRelationFilter = {
+  is?: Prisma.IncidentRemediationExecutionEventWhereInput
+  isNot?: Prisma.IncidentRemediationExecutionEventWhereInput
+}
+
 export type IncidentRemediationExecutionEventCreateNestedManyWithoutExecutionInput = {
   create?: Prisma.XOR<Prisma.IncidentRemediationExecutionEventCreateWithoutExecutionInput, Prisma.IncidentRemediationExecutionEventUncheckedCreateWithoutExecutionInput> | Prisma.IncidentRemediationExecutionEventCreateWithoutExecutionInput[] | Prisma.IncidentRemediationExecutionEventUncheckedCreateWithoutExecutionInput[]
   connectOrCreate?: Prisma.IncidentRemediationExecutionEventCreateOrConnectWithoutExecutionInput | Prisma.IncidentRemediationExecutionEventCreateOrConnectWithoutExecutionInput[]
@@ -427,12 +439,27 @@ export type BigIntFieldUpdateOperationsInput = {
   divide?: bigint | number
 }
 
+export type IncidentRemediationExecutionEventCreateNestedOneWithoutMemoriesInput = {
+  create?: Prisma.XOR<Prisma.IncidentRemediationExecutionEventCreateWithoutMemoriesInput, Prisma.IncidentRemediationExecutionEventUncheckedCreateWithoutMemoriesInput>
+  connectOrCreate?: Prisma.IncidentRemediationExecutionEventCreateOrConnectWithoutMemoriesInput
+  connect?: Prisma.IncidentRemediationExecutionEventWhereUniqueInput
+}
+
+export type IncidentRemediationExecutionEventUpdateOneRequiredWithoutMemoriesNestedInput = {
+  create?: Prisma.XOR<Prisma.IncidentRemediationExecutionEventCreateWithoutMemoriesInput, Prisma.IncidentRemediationExecutionEventUncheckedCreateWithoutMemoriesInput>
+  connectOrCreate?: Prisma.IncidentRemediationExecutionEventCreateOrConnectWithoutMemoriesInput
+  upsert?: Prisma.IncidentRemediationExecutionEventUpsertWithoutMemoriesInput
+  connect?: Prisma.IncidentRemediationExecutionEventWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.IncidentRemediationExecutionEventUpdateToOneWithWhereWithoutMemoriesInput, Prisma.IncidentRemediationExecutionEventUpdateWithoutMemoriesInput>, Prisma.IncidentRemediationExecutionEventUncheckedUpdateWithoutMemoriesInput>
+}
+
 export type IncidentRemediationExecutionEventCreateWithoutExecutionInput = {
   id?: bigint | number
   type: string
   operator: string
   at: Date | string
   details: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  memories?: Prisma.IncidentMemoryCreateNestedManyWithoutRecoveryEventInput
 }
 
 export type IncidentRemediationExecutionEventUncheckedCreateWithoutExecutionInput = {
@@ -441,6 +468,7 @@ export type IncidentRemediationExecutionEventUncheckedCreateWithoutExecutionInpu
   operator: string
   at: Date | string
   details: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  memories?: Prisma.IncidentMemoryUncheckedCreateNestedManyWithoutRecoveryEventInput
 }
 
 export type IncidentRemediationExecutionEventCreateOrConnectWithoutExecutionInput = {
@@ -481,6 +509,58 @@ export type IncidentRemediationExecutionEventScalarWhereInput = {
   details?: Prisma.JsonFilter<"IncidentRemediationExecutionEvent">
 }
 
+export type IncidentRemediationExecutionEventCreateWithoutMemoriesInput = {
+  id?: bigint | number
+  type: string
+  operator: string
+  at: Date | string
+  details: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  execution: Prisma.IncidentRemediationExecutionCreateNestedOneWithoutEventsInput
+}
+
+export type IncidentRemediationExecutionEventUncheckedCreateWithoutMemoriesInput = {
+  id?: bigint | number
+  executionId: string
+  type: string
+  operator: string
+  at: Date | string
+  details: Prisma.JsonNullValueInput | runtime.InputJsonValue
+}
+
+export type IncidentRemediationExecutionEventCreateOrConnectWithoutMemoriesInput = {
+  where: Prisma.IncidentRemediationExecutionEventWhereUniqueInput
+  create: Prisma.XOR<Prisma.IncidentRemediationExecutionEventCreateWithoutMemoriesInput, Prisma.IncidentRemediationExecutionEventUncheckedCreateWithoutMemoriesInput>
+}
+
+export type IncidentRemediationExecutionEventUpsertWithoutMemoriesInput = {
+  update: Prisma.XOR<Prisma.IncidentRemediationExecutionEventUpdateWithoutMemoriesInput, Prisma.IncidentRemediationExecutionEventUncheckedUpdateWithoutMemoriesInput>
+  create: Prisma.XOR<Prisma.IncidentRemediationExecutionEventCreateWithoutMemoriesInput, Prisma.IncidentRemediationExecutionEventUncheckedCreateWithoutMemoriesInput>
+  where?: Prisma.IncidentRemediationExecutionEventWhereInput
+}
+
+export type IncidentRemediationExecutionEventUpdateToOneWithWhereWithoutMemoriesInput = {
+  where?: Prisma.IncidentRemediationExecutionEventWhereInput
+  data: Prisma.XOR<Prisma.IncidentRemediationExecutionEventUpdateWithoutMemoriesInput, Prisma.IncidentRemediationExecutionEventUncheckedUpdateWithoutMemoriesInput>
+}
+
+export type IncidentRemediationExecutionEventUpdateWithoutMemoriesInput = {
+  id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  type?: Prisma.StringFieldUpdateOperationsInput | string
+  operator?: Prisma.StringFieldUpdateOperationsInput | string
+  at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  execution?: Prisma.IncidentRemediationExecutionUpdateOneRequiredWithoutEventsNestedInput
+}
+
+export type IncidentRemediationExecutionEventUncheckedUpdateWithoutMemoriesInput = {
+  id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  executionId?: Prisma.StringFieldUpdateOperationsInput | string
+  type?: Prisma.StringFieldUpdateOperationsInput | string
+  operator?: Prisma.StringFieldUpdateOperationsInput | string
+  at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+}
+
 export type IncidentRemediationExecutionEventCreateManyExecutionInput = {
   id?: bigint | number
   type: string
@@ -495,6 +575,7 @@ export type IncidentRemediationExecutionEventUpdateWithoutExecutionInput = {
   operator?: Prisma.StringFieldUpdateOperationsInput | string
   at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  memories?: Prisma.IncidentMemoryUpdateManyWithoutRecoveryEventNestedInput
 }
 
 export type IncidentRemediationExecutionEventUncheckedUpdateWithoutExecutionInput = {
@@ -503,6 +584,7 @@ export type IncidentRemediationExecutionEventUncheckedUpdateWithoutExecutionInpu
   operator?: Prisma.StringFieldUpdateOperationsInput | string
   at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  memories?: Prisma.IncidentMemoryUncheckedUpdateManyWithoutRecoveryEventNestedInput
 }
 
 export type IncidentRemediationExecutionEventUncheckedUpdateManyWithoutExecutionInput = {
@@ -514,6 +596,35 @@ export type IncidentRemediationExecutionEventUncheckedUpdateManyWithoutExecution
 }
 
 
+/**
+ * Count Type IncidentRemediationExecutionEventCountOutputType
+ */
+
+export type IncidentRemediationExecutionEventCountOutputType = {
+  memories: number
+}
+
+export type IncidentRemediationExecutionEventCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  memories?: boolean | IncidentRemediationExecutionEventCountOutputTypeCountMemoriesArgs
+}
+
+/**
+ * IncidentRemediationExecutionEventCountOutputType without action
+ */
+export type IncidentRemediationExecutionEventCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the IncidentRemediationExecutionEventCountOutputType
+   */
+  select?: Prisma.IncidentRemediationExecutionEventCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * IncidentRemediationExecutionEventCountOutputType without action
+ */
+export type IncidentRemediationExecutionEventCountOutputTypeCountMemoriesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.IncidentMemoryWhereInput
+}
+
 
 export type IncidentRemediationExecutionEventSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -522,7 +633,9 @@ export type IncidentRemediationExecutionEventSelect<ExtArgs extends runtime.Type
   operator?: boolean
   at?: boolean
   details?: boolean
+  memories?: boolean | Prisma.IncidentRemediationExecutionEvent$memoriesArgs<ExtArgs>
   execution?: boolean | Prisma.IncidentRemediationExecutionDefaultArgs<ExtArgs>
+  _count?: boolean | Prisma.IncidentRemediationExecutionEventCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["incidentRemediationExecutionEvent"]>
 
 export type IncidentRemediationExecutionEventSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -556,7 +669,9 @@ export type IncidentRemediationExecutionEventSelectScalar = {
 
 export type IncidentRemediationExecutionEventOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "executionId" | "type" | "operator" | "at" | "details", ExtArgs["result"]["incidentRemediationExecutionEvent"]>
 export type IncidentRemediationExecutionEventInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  memories?: boolean | Prisma.IncidentRemediationExecutionEvent$memoriesArgs<ExtArgs>
   execution?: boolean | Prisma.IncidentRemediationExecutionDefaultArgs<ExtArgs>
+  _count?: boolean | Prisma.IncidentRemediationExecutionEventCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type IncidentRemediationExecutionEventIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   execution?: boolean | Prisma.IncidentRemediationExecutionDefaultArgs<ExtArgs>
@@ -568,6 +683,7 @@ export type IncidentRemediationExecutionEventIncludeUpdateManyAndReturn<ExtArgs 
 export type $IncidentRemediationExecutionEventPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "IncidentRemediationExecutionEvent"
   objects: {
+    memories: Prisma.$IncidentMemoryPayload<ExtArgs>[]
     execution: Prisma.$IncidentRemediationExecutionPayload<ExtArgs>
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
@@ -971,6 +1087,7 @@ readonly fields: IncidentRemediationExecutionEventFieldRefs;
  */
 export interface Prisma__IncidentRemediationExecutionEventClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  memories<T extends Prisma.IncidentRemediationExecutionEvent$memoriesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.IncidentRemediationExecutionEvent$memoriesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IncidentMemoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   execution<T extends Prisma.IncidentRemediationExecutionDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.IncidentRemediationExecutionDefaultArgs<ExtArgs>>): Prisma.Prisma__IncidentRemediationExecutionClient<runtime.Types.Result.GetResult<Prisma.$IncidentRemediationExecutionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -1405,6 +1522,30 @@ export type IncidentRemediationExecutionEventDeleteManyArgs<ExtArgs extends runt
    * Limit how many IncidentRemediationExecutionEvents to delete.
    */
   limit?: number
+}
+
+/**
+ * IncidentRemediationExecutionEvent.memories
+ */
+export type IncidentRemediationExecutionEvent$memoriesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the IncidentMemory
+   */
+  select?: Prisma.IncidentMemorySelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the IncidentMemory
+   */
+  omit?: Prisma.IncidentMemoryOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.IncidentMemoryInclude<ExtArgs> | null
+  where?: Prisma.IncidentMemoryWhereInput
+  orderBy?: Prisma.IncidentMemoryOrderByWithRelationInput | Prisma.IncidentMemoryOrderByWithRelationInput[]
+  cursor?: Prisma.IncidentMemoryWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.IncidentMemoryScalarFieldEnum | Prisma.IncidentMemoryScalarFieldEnum[]
 }
 
 /**

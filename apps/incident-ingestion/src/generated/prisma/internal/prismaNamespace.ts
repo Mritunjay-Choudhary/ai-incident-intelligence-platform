@@ -409,7 +409,11 @@ export const ModelName = {
   IncidentPipelineStage: 'IncidentPipelineStage',
   IncidentRemediationPlan: 'IncidentRemediationPlan',
   IncidentRemediationExecution: 'IncidentRemediationExecution',
-  IncidentRemediationExecutionEvent: 'IncidentRemediationExecutionEvent'
+  IncidentRemediationExecutionEvent: 'IncidentRemediationExecutionEvent',
+  IncidentMemory: 'IncidentMemory',
+  IncidentMemoryInvalidation: 'IncidentMemoryInvalidation',
+  IncidentMemoryEmbedding: 'IncidentMemoryEmbedding',
+  IncidentMemoryRetrieval: 'IncidentMemoryRetrieval'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -425,7 +429,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext" | "incidentEvidenceAnalysis" | "incidentRootCauseAnalysis" | "rcaRequestBudget" | "incidentPipelineStage" | "incidentRemediationPlan" | "incidentRemediationExecution" | "incidentRemediationExecutionEvent"
+    modelProps: "incident" | "alert" | "incidentAlert" | "alertEvent" | "outbox" | "incidentContext" | "incidentEvidenceAnalysis" | "incidentRootCauseAnalysis" | "rcaRequestBudget" | "incidentPipelineStage" | "incidentRemediationPlan" | "incidentRemediationExecution" | "incidentRemediationExecutionEvent" | "incidentMemory" | "incidentMemoryInvalidation" | "incidentMemoryEmbedding" | "incidentMemoryRetrieval"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1391,6 +1395,302 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    IncidentMemory: {
+      payload: Prisma.$IncidentMemoryPayload<ExtArgs>
+      fields: Prisma.IncidentMemoryFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IncidentMemoryFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IncidentMemoryFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryPayload>
+        }
+        findFirst: {
+          args: Prisma.IncidentMemoryFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IncidentMemoryFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryPayload>
+        }
+        findMany: {
+          args: Prisma.IncidentMemoryFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryPayload>[]
+        }
+        create: {
+          args: Prisma.IncidentMemoryCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryPayload>
+        }
+        createMany: {
+          args: Prisma.IncidentMemoryCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IncidentMemoryCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryPayload>[]
+        }
+        delete: {
+          args: Prisma.IncidentMemoryDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryPayload>
+        }
+        update: {
+          args: Prisma.IncidentMemoryUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryPayload>
+        }
+        deleteMany: {
+          args: Prisma.IncidentMemoryDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IncidentMemoryUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IncidentMemoryUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryPayload>[]
+        }
+        upsert: {
+          args: Prisma.IncidentMemoryUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryPayload>
+        }
+        aggregate: {
+          args: Prisma.IncidentMemoryAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIncidentMemory>
+        }
+        groupBy: {
+          args: Prisma.IncidentMemoryGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentMemoryGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IncidentMemoryCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentMemoryCountAggregateOutputType> | number
+        }
+      }
+    }
+    IncidentMemoryInvalidation: {
+      payload: Prisma.$IncidentMemoryInvalidationPayload<ExtArgs>
+      fields: Prisma.IncidentMemoryInvalidationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IncidentMemoryInvalidationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryInvalidationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IncidentMemoryInvalidationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryInvalidationPayload>
+        }
+        findFirst: {
+          args: Prisma.IncidentMemoryInvalidationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryInvalidationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IncidentMemoryInvalidationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryInvalidationPayload>
+        }
+        findMany: {
+          args: Prisma.IncidentMemoryInvalidationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryInvalidationPayload>[]
+        }
+        create: {
+          args: Prisma.IncidentMemoryInvalidationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryInvalidationPayload>
+        }
+        createMany: {
+          args: Prisma.IncidentMemoryInvalidationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IncidentMemoryInvalidationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryInvalidationPayload>[]
+        }
+        delete: {
+          args: Prisma.IncidentMemoryInvalidationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryInvalidationPayload>
+        }
+        update: {
+          args: Prisma.IncidentMemoryInvalidationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryInvalidationPayload>
+        }
+        deleteMany: {
+          args: Prisma.IncidentMemoryInvalidationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IncidentMemoryInvalidationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IncidentMemoryInvalidationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryInvalidationPayload>[]
+        }
+        upsert: {
+          args: Prisma.IncidentMemoryInvalidationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryInvalidationPayload>
+        }
+        aggregate: {
+          args: Prisma.IncidentMemoryInvalidationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIncidentMemoryInvalidation>
+        }
+        groupBy: {
+          args: Prisma.IncidentMemoryInvalidationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentMemoryInvalidationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IncidentMemoryInvalidationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentMemoryInvalidationCountAggregateOutputType> | number
+        }
+      }
+    }
+    IncidentMemoryEmbedding: {
+      payload: Prisma.$IncidentMemoryEmbeddingPayload<ExtArgs>
+      fields: Prisma.IncidentMemoryEmbeddingFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IncidentMemoryEmbeddingFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryEmbeddingPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IncidentMemoryEmbeddingFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryEmbeddingPayload>
+        }
+        findFirst: {
+          args: Prisma.IncidentMemoryEmbeddingFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryEmbeddingPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IncidentMemoryEmbeddingFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryEmbeddingPayload>
+        }
+        findMany: {
+          args: Prisma.IncidentMemoryEmbeddingFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryEmbeddingPayload>[]
+        }
+        create: {
+          args: Prisma.IncidentMemoryEmbeddingCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryEmbeddingPayload>
+        }
+        createMany: {
+          args: Prisma.IncidentMemoryEmbeddingCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IncidentMemoryEmbeddingCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryEmbeddingPayload>[]
+        }
+        delete: {
+          args: Prisma.IncidentMemoryEmbeddingDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryEmbeddingPayload>
+        }
+        update: {
+          args: Prisma.IncidentMemoryEmbeddingUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryEmbeddingPayload>
+        }
+        deleteMany: {
+          args: Prisma.IncidentMemoryEmbeddingDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IncidentMemoryEmbeddingUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IncidentMemoryEmbeddingUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryEmbeddingPayload>[]
+        }
+        upsert: {
+          args: Prisma.IncidentMemoryEmbeddingUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryEmbeddingPayload>
+        }
+        aggregate: {
+          args: Prisma.IncidentMemoryEmbeddingAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIncidentMemoryEmbedding>
+        }
+        groupBy: {
+          args: Prisma.IncidentMemoryEmbeddingGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentMemoryEmbeddingGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IncidentMemoryEmbeddingCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentMemoryEmbeddingCountAggregateOutputType> | number
+        }
+      }
+    }
+    IncidentMemoryRetrieval: {
+      payload: Prisma.$IncidentMemoryRetrievalPayload<ExtArgs>
+      fields: Prisma.IncidentMemoryRetrievalFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IncidentMemoryRetrievalFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryRetrievalPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IncidentMemoryRetrievalFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryRetrievalPayload>
+        }
+        findFirst: {
+          args: Prisma.IncidentMemoryRetrievalFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryRetrievalPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IncidentMemoryRetrievalFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryRetrievalPayload>
+        }
+        findMany: {
+          args: Prisma.IncidentMemoryRetrievalFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryRetrievalPayload>[]
+        }
+        create: {
+          args: Prisma.IncidentMemoryRetrievalCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryRetrievalPayload>
+        }
+        createMany: {
+          args: Prisma.IncidentMemoryRetrievalCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IncidentMemoryRetrievalCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryRetrievalPayload>[]
+        }
+        delete: {
+          args: Prisma.IncidentMemoryRetrievalDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryRetrievalPayload>
+        }
+        update: {
+          args: Prisma.IncidentMemoryRetrievalUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryRetrievalPayload>
+        }
+        deleteMany: {
+          args: Prisma.IncidentMemoryRetrievalDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IncidentMemoryRetrievalUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IncidentMemoryRetrievalUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryRetrievalPayload>[]
+        }
+        upsert: {
+          args: Prisma.IncidentMemoryRetrievalUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncidentMemoryRetrievalPayload>
+        }
+        aggregate: {
+          args: Prisma.IncidentMemoryRetrievalAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIncidentMemoryRetrieval>
+        }
+        groupBy: {
+          args: Prisma.IncidentMemoryRetrievalGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentMemoryRetrievalGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IncidentMemoryRetrievalCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncidentMemoryRetrievalCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -1659,6 +1959,79 @@ export const IncidentRemediationExecutionEventScalarFieldEnum = {
 } as const
 
 export type IncidentRemediationExecutionEventScalarFieldEnum = (typeof IncidentRemediationExecutionEventScalarFieldEnum)[keyof typeof IncidentRemediationExecutionEventScalarFieldEnum]
+
+
+export const IncidentMemoryScalarFieldEnum = {
+  id: 'id',
+  executionId: 'executionId',
+  recoveryEventId: 'recoveryEventId',
+  planId: 'planId',
+  rootCauseAnalysisId: 'rootCauseAnalysisId',
+  evidenceAnalysisId: 'evidenceAnalysisId',
+  collectionId: 'collectionId',
+  incidentId: 'incidentId',
+  schemaVersion: 'schemaVersion',
+  fingerprintVersion: 'fingerprintVersion',
+  fingerprint: 'fingerprint',
+  contentHash: 'contentHash',
+  service: 'service',
+  profile: 'profile',
+  action: 'action',
+  catalogVersion: 'catalogVersion',
+  policyVersion: 'policyVersion',
+  symptoms: 'symptoms',
+  findings: 'findings',
+  procedure: 'procedure',
+  recovery: 'recovery',
+  verifiedAt: 'verifiedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type IncidentMemoryScalarFieldEnum = (typeof IncidentMemoryScalarFieldEnum)[keyof typeof IncidentMemoryScalarFieldEnum]
+
+
+export const IncidentMemoryInvalidationScalarFieldEnum = {
+  memoryId: 'memoryId',
+  reason: 'reason',
+  operator: 'operator',
+  at: 'at'
+} as const
+
+export type IncidentMemoryInvalidationScalarFieldEnum = (typeof IncidentMemoryInvalidationScalarFieldEnum)[keyof typeof IncidentMemoryInvalidationScalarFieldEnum]
+
+
+export const IncidentMemoryEmbeddingScalarFieldEnum = {
+  memoryId: 'memoryId',
+  version: 'version',
+  inputHash: 'inputHash',
+  state: 'state',
+  attempts: 'attempts',
+  availableAt: 'availableAt',
+  claimToken: 'claimToken',
+  leaseExpiresAt: 'leaseExpiresAt',
+  failureCode: 'failureCode',
+  provider: 'provider',
+  model: 'model',
+  dimensions: 'dimensions',
+  updatedAt: 'updatedAt'
+} as const
+
+export type IncidentMemoryEmbeddingScalarFieldEnum = (typeof IncidentMemoryEmbeddingScalarFieldEnum)[keyof typeof IncidentMemoryEmbeddingScalarFieldEnum]
+
+
+export const IncidentMemoryRetrievalScalarFieldEnum = {
+  requestId: 'requestId',
+  memoryId: 'memoryId',
+  queryAnalysisId: 'queryAnalysisId',
+  queryHash: 'queryHash',
+  retrieverVersion: 'retrieverVersion',
+  embeddingVersion: 'embeddingVersion',
+  rank: 'rank',
+  score: 'score',
+  retrievedAt: 'retrievedAt'
+} as const
+
+export type IncidentMemoryRetrievalScalarFieldEnum = (typeof IncidentMemoryRetrievalScalarFieldEnum)[keyof typeof IncidentMemoryRetrievalScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1933,6 +2306,20 @@ export type ListBigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaMod
 
 
 /**
+ * Reference to a field of type 'MemoryEmbeddingState'
+ */
+export type EnumMemoryEmbeddingStateFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'MemoryEmbeddingState'>
+
+
+
+/**
+ * Reference to a field of type 'MemoryEmbeddingState[]'
+ */
+export type ListEnumMemoryEmbeddingStateFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'MemoryEmbeddingState[]'>
+
+
+
+/**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -2109,6 +2496,10 @@ export type GlobalOmitConfig = {
   incidentRemediationPlan?: Prisma.IncidentRemediationPlanOmit
   incidentRemediationExecution?: Prisma.IncidentRemediationExecutionOmit
   incidentRemediationExecutionEvent?: Prisma.IncidentRemediationExecutionEventOmit
+  incidentMemory?: Prisma.IncidentMemoryOmit
+  incidentMemoryInvalidation?: Prisma.IncidentMemoryInvalidationOmit
+  incidentMemoryEmbedding?: Prisma.IncidentMemoryEmbeddingOmit
+  incidentMemoryRetrieval?: Prisma.IncidentMemoryRetrievalOmit
 }
 
 /* Types for Logging */

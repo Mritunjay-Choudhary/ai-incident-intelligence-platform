@@ -17,7 +17,7 @@ x-ingestion: &ingestion
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:pg17
     pull_policy: never
     command: ["postgres", "-c", "track_commit_timestamp=on"]
     environment:

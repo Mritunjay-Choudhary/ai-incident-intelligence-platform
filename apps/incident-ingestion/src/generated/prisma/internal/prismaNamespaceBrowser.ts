@@ -63,7 +63,11 @@ export const ModelName = {
   IncidentPipelineStage: 'IncidentPipelineStage',
   IncidentRemediationPlan: 'IncidentRemediationPlan',
   IncidentRemediationExecution: 'IncidentRemediationExecution',
-  IncidentRemediationExecutionEvent: 'IncidentRemediationExecutionEvent'
+  IncidentRemediationExecutionEvent: 'IncidentRemediationExecutionEvent',
+  IncidentMemory: 'IncidentMemory',
+  IncidentMemoryInvalidation: 'IncidentMemoryInvalidation',
+  IncidentMemoryEmbedding: 'IncidentMemoryEmbedding',
+  IncidentMemoryRetrieval: 'IncidentMemoryRetrieval'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -311,6 +315,79 @@ export const IncidentRemediationExecutionEventScalarFieldEnum = {
 } as const
 
 export type IncidentRemediationExecutionEventScalarFieldEnum = (typeof IncidentRemediationExecutionEventScalarFieldEnum)[keyof typeof IncidentRemediationExecutionEventScalarFieldEnum]
+
+
+export const IncidentMemoryScalarFieldEnum = {
+  id: 'id',
+  executionId: 'executionId',
+  recoveryEventId: 'recoveryEventId',
+  planId: 'planId',
+  rootCauseAnalysisId: 'rootCauseAnalysisId',
+  evidenceAnalysisId: 'evidenceAnalysisId',
+  collectionId: 'collectionId',
+  incidentId: 'incidentId',
+  schemaVersion: 'schemaVersion',
+  fingerprintVersion: 'fingerprintVersion',
+  fingerprint: 'fingerprint',
+  contentHash: 'contentHash',
+  service: 'service',
+  profile: 'profile',
+  action: 'action',
+  catalogVersion: 'catalogVersion',
+  policyVersion: 'policyVersion',
+  symptoms: 'symptoms',
+  findings: 'findings',
+  procedure: 'procedure',
+  recovery: 'recovery',
+  verifiedAt: 'verifiedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type IncidentMemoryScalarFieldEnum = (typeof IncidentMemoryScalarFieldEnum)[keyof typeof IncidentMemoryScalarFieldEnum]
+
+
+export const IncidentMemoryInvalidationScalarFieldEnum = {
+  memoryId: 'memoryId',
+  reason: 'reason',
+  operator: 'operator',
+  at: 'at'
+} as const
+
+export type IncidentMemoryInvalidationScalarFieldEnum = (typeof IncidentMemoryInvalidationScalarFieldEnum)[keyof typeof IncidentMemoryInvalidationScalarFieldEnum]
+
+
+export const IncidentMemoryEmbeddingScalarFieldEnum = {
+  memoryId: 'memoryId',
+  version: 'version',
+  inputHash: 'inputHash',
+  state: 'state',
+  attempts: 'attempts',
+  availableAt: 'availableAt',
+  claimToken: 'claimToken',
+  leaseExpiresAt: 'leaseExpiresAt',
+  failureCode: 'failureCode',
+  provider: 'provider',
+  model: 'model',
+  dimensions: 'dimensions',
+  updatedAt: 'updatedAt'
+} as const
+
+export type IncidentMemoryEmbeddingScalarFieldEnum = (typeof IncidentMemoryEmbeddingScalarFieldEnum)[keyof typeof IncidentMemoryEmbeddingScalarFieldEnum]
+
+
+export const IncidentMemoryRetrievalScalarFieldEnum = {
+  requestId: 'requestId',
+  memoryId: 'memoryId',
+  queryAnalysisId: 'queryAnalysisId',
+  queryHash: 'queryHash',
+  retrieverVersion: 'retrieverVersion',
+  embeddingVersion: 'embeddingVersion',
+  rank: 'rank',
+  score: 'score',
+  retrievedAt: 'retrievedAt'
+} as const
+
+export type IncidentMemoryRetrievalScalarFieldEnum = (typeof IncidentMemoryRetrievalScalarFieldEnum)[keyof typeof IncidentMemoryRetrievalScalarFieldEnum]
 
 
 export const SortOrder = {

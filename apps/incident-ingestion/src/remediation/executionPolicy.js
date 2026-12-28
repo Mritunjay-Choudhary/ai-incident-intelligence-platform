@@ -68,6 +68,16 @@ export function requireBinding(row, profile) {
 }
 
 export async function currentCandidate(tx, planId, action, now) {
+  return validateCandidate(tx, planId, action, now);
+}
+
+// Only recovery may refer to a just-resolved incident. Never use this path
+// for request, approval, preflight or dispatch.
+export async function recoveryCandidate(tx, row, now) {
+  return validateCandidate(tx, row.planId, row.action, now, row.outcome.receipt?.changedAt);
+}
+
+async function validateCandidate(tx, planId, action, now, appliedAt) {
   actionFault(action);
   const plan = await tx.incidentRemediationPlan.findUnique({
     where: { id: planId },
@@ -80,7 +90,9 @@ export async function currentCandidate(tx, planId, action, now) {
   const analysis = rca.evidenceAnalysis;
   const snapshot = analysis.context;
   const { incident } = snapshot;
-  if (incident.status !== "FIRING" || incident.resolvedAt !== null || incident.service !== TARGET) {
+  const resolved = Number.isSafeInteger(appliedAt) && incident.status === "RESOLVED" && incident.resolvedAt !== null &&
+    incident.resolvedAt.getTime() <= now && incident.resolvedAt.getTime() >= appliedAt;
+  if ((!resolved && (incident.status !== "FIRING" || incident.resolvedAt !== null)) || incident.service !== TARGET) {
     throw new RemediationError("INCIDENT_INELIGIBLE");
   }
   const ages = [configuration?.maxEvidenceAgeMs, configuration?.corroborationWindowMs];
@@ -112,7 +124,13 @@ export async function currentCandidate(tx, planId, action, now) {
 
   let rebuilt;
   try {
-    rebuilt = buildRemediationPlan(rca, latestFiring?.startsAt ?? null, now, configuration);
+    let firingAt = latestFiring?.startsAt ?? null;
+    if (resolved) {
+      if (latestFiring) throw new Error();
+      snapshot.incident = { ...incident, status: "FIRING", resolvedAt: null };
+      firingAt = plan.inputState.incident.latestFiringAlertAt;
+    }
+    rebuilt = buildRemediationPlan(rca, firingAt, now, configuration);
     if (plan.executionAllowed !== false || rebuilt.inputHash !== plan.inputHash ||
         rebuilt.engineVersion !== plan.engineVersion || rebuilt.policyVersion !== plan.policyVersion ||
         rebuilt.catalogVersion !== plan.catalogVersion || digest(rebuilt.inputState) !== digest(plan.inputState) ||

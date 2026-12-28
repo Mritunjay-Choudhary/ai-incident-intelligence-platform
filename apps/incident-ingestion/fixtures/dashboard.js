@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite/vector";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
@@ -10,7 +11,7 @@ import { remediationFixture } from "./remediation.js";
 
 // Always create a new in-memory database. No environment or external URLs.
 export async function dashboardFixture({ freshPlan = false } = {}) {
-  const db = await PGlite.create();
+  const db = await PGlite.create({ extensions: { vector } });
   const migrations = new URL("../prisma/migrations/", import.meta.url);
   const dirs = await readdir(migrations, { withFileTypes: true });
   for (const name of dirs.filter(d => d.isDirectory()).map(d => d.name).sort()) {

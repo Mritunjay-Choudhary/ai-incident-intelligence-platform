@@ -340,6 +340,7 @@ export type IncidentRootCauseAnalysisWhereInput = {
   failureCode?: Prisma.StringNullableFilter<"IncidentRootCauseAnalysis"> | string | null
   createdAt?: Prisma.DateTimeFilter<"IncidentRootCauseAnalysis"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"IncidentRootCauseAnalysis"> | Date | string
+  memories?: Prisma.IncidentMemoryListRelationFilter
   evidenceAnalysis?: Prisma.XOR<Prisma.IncidentEvidenceAnalysisScalarRelationFilter, Prisma.IncidentEvidenceAnalysisWhereInput>
   remediationPlans?: Prisma.IncidentRemediationPlanListRelationFilter
 }
@@ -367,6 +368,7 @@ export type IncidentRootCauseAnalysisOrderByWithRelationInput = {
   failureCode?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  memories?: Prisma.IncidentMemoryOrderByRelationAggregateInput
   evidenceAnalysis?: Prisma.IncidentEvidenceAnalysisOrderByWithRelationInput
   remediationPlans?: Prisma.IncidentRemediationPlanOrderByRelationAggregateInput
 }
@@ -397,6 +399,7 @@ export type IncidentRootCauseAnalysisWhereUniqueInput = Prisma.AtLeast<{
   failureCode?: Prisma.StringNullableFilter<"IncidentRootCauseAnalysis"> | string | null
   createdAt?: Prisma.DateTimeFilter<"IncidentRootCauseAnalysis"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"IncidentRootCauseAnalysis"> | Date | string
+  memories?: Prisma.IncidentMemoryListRelationFilter
   evidenceAnalysis?: Prisma.XOR<Prisma.IncidentEvidenceAnalysisScalarRelationFilter, Prisma.IncidentEvidenceAnalysisWhereInput>
   remediationPlans?: Prisma.IncidentRemediationPlanListRelationFilter
 }, "id" | "requestHash">
@@ -481,6 +484,7 @@ export type IncidentRootCauseAnalysisCreateInput = {
   failureCode?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  memories?: Prisma.IncidentMemoryCreateNestedManyWithoutRootCauseAnalysisInput
   evidenceAnalysis: Prisma.IncidentEvidenceAnalysisCreateNestedOneWithoutRootCauseAnalysesInput
   remediationPlans?: Prisma.IncidentRemediationPlanCreateNestedManyWithoutRootCauseAnalysisInput
 }
@@ -508,6 +512,7 @@ export type IncidentRootCauseAnalysisUncheckedCreateInput = {
   failureCode?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  memories?: Prisma.IncidentMemoryUncheckedCreateNestedManyWithoutRootCauseAnalysisInput
   remediationPlans?: Prisma.IncidentRemediationPlanUncheckedCreateNestedManyWithoutRootCauseAnalysisInput
 }
 
@@ -533,6 +538,7 @@ export type IncidentRootCauseAnalysisUpdateInput = {
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  memories?: Prisma.IncidentMemoryUpdateManyWithoutRootCauseAnalysisNestedInput
   evidenceAnalysis?: Prisma.IncidentEvidenceAnalysisUpdateOneRequiredWithoutRootCauseAnalysesNestedInput
   remediationPlans?: Prisma.IncidentRemediationPlanUpdateManyWithoutRootCauseAnalysisNestedInput
 }
@@ -560,6 +566,7 @@ export type IncidentRootCauseAnalysisUncheckedUpdateInput = {
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  memories?: Prisma.IncidentMemoryUncheckedUpdateManyWithoutRootCauseAnalysisNestedInput
   remediationPlans?: Prisma.IncidentRemediationPlanUncheckedUpdateManyWithoutRootCauseAnalysisNestedInput
 }
 
@@ -789,6 +796,20 @@ export type IncidentRootCauseAnalysisUpdateOneRequiredWithoutRemediationPlansNes
   update?: Prisma.XOR<Prisma.XOR<Prisma.IncidentRootCauseAnalysisUpdateToOneWithWhereWithoutRemediationPlansInput, Prisma.IncidentRootCauseAnalysisUpdateWithoutRemediationPlansInput>, Prisma.IncidentRootCauseAnalysisUncheckedUpdateWithoutRemediationPlansInput>
 }
 
+export type IncidentRootCauseAnalysisCreateNestedOneWithoutMemoriesInput = {
+  create?: Prisma.XOR<Prisma.IncidentRootCauseAnalysisCreateWithoutMemoriesInput, Prisma.IncidentRootCauseAnalysisUncheckedCreateWithoutMemoriesInput>
+  connectOrCreate?: Prisma.IncidentRootCauseAnalysisCreateOrConnectWithoutMemoriesInput
+  connect?: Prisma.IncidentRootCauseAnalysisWhereUniqueInput
+}
+
+export type IncidentRootCauseAnalysisUpdateOneRequiredWithoutMemoriesNestedInput = {
+  create?: Prisma.XOR<Prisma.IncidentRootCauseAnalysisCreateWithoutMemoriesInput, Prisma.IncidentRootCauseAnalysisUncheckedCreateWithoutMemoriesInput>
+  connectOrCreate?: Prisma.IncidentRootCauseAnalysisCreateOrConnectWithoutMemoriesInput
+  upsert?: Prisma.IncidentRootCauseAnalysisUpsertWithoutMemoriesInput
+  connect?: Prisma.IncidentRootCauseAnalysisWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.IncidentRootCauseAnalysisUpdateToOneWithWhereWithoutMemoriesInput, Prisma.IncidentRootCauseAnalysisUpdateWithoutMemoriesInput>, Prisma.IncidentRootCauseAnalysisUncheckedUpdateWithoutMemoriesInput>
+}
+
 export type IncidentRootCauseAnalysisCreateWithoutEvidenceAnalysisInput = {
   id?: string
   requestHash: string
@@ -811,6 +832,7 @@ export type IncidentRootCauseAnalysisCreateWithoutEvidenceAnalysisInput = {
   failureCode?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  memories?: Prisma.IncidentMemoryCreateNestedManyWithoutRootCauseAnalysisInput
   remediationPlans?: Prisma.IncidentRemediationPlanCreateNestedManyWithoutRootCauseAnalysisInput
 }
 
@@ -836,6 +858,7 @@ export type IncidentRootCauseAnalysisUncheckedCreateWithoutEvidenceAnalysisInput
   failureCode?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  memories?: Prisma.IncidentMemoryUncheckedCreateNestedManyWithoutRootCauseAnalysisInput
   remediationPlans?: Prisma.IncidentRemediationPlanUncheckedCreateNestedManyWithoutRootCauseAnalysisInput
 }
 
@@ -915,6 +938,7 @@ export type IncidentRootCauseAnalysisCreateWithoutRemediationPlansInput = {
   failureCode?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  memories?: Prisma.IncidentMemoryCreateNestedManyWithoutRootCauseAnalysisInput
   evidenceAnalysis: Prisma.IncidentEvidenceAnalysisCreateNestedOneWithoutRootCauseAnalysesInput
 }
 
@@ -941,6 +965,7 @@ export type IncidentRootCauseAnalysisUncheckedCreateWithoutRemediationPlansInput
   failureCode?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  memories?: Prisma.IncidentMemoryUncheckedCreateNestedManyWithoutRootCauseAnalysisInput
 }
 
 export type IncidentRootCauseAnalysisCreateOrConnectWithoutRemediationPlansInput = {
@@ -981,6 +1006,7 @@ export type IncidentRootCauseAnalysisUpdateWithoutRemediationPlansInput = {
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  memories?: Prisma.IncidentMemoryUpdateManyWithoutRootCauseAnalysisNestedInput
   evidenceAnalysis?: Prisma.IncidentEvidenceAnalysisUpdateOneRequiredWithoutRootCauseAnalysesNestedInput
 }
 
@@ -1007,6 +1033,127 @@ export type IncidentRootCauseAnalysisUncheckedUpdateWithoutRemediationPlansInput
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  memories?: Prisma.IncidentMemoryUncheckedUpdateManyWithoutRootCauseAnalysisNestedInput
+}
+
+export type IncidentRootCauseAnalysisCreateWithoutMemoriesInput = {
+  id?: string
+  requestHash: string
+  provider: string
+  model: string
+  inputVersion: number
+  promptVersion: string
+  schemaVersion: string
+  configuration: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  budget: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  evidenceMap: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  state?: $Enums.RootCauseExecutionState
+  claimToken?: string | null
+  leaseExpiresAt?: Date | string | null
+  reservations?: number
+  attempts?: number
+  automatic?: boolean
+  result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  failureCode?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  evidenceAnalysis: Prisma.IncidentEvidenceAnalysisCreateNestedOneWithoutRootCauseAnalysesInput
+  remediationPlans?: Prisma.IncidentRemediationPlanCreateNestedManyWithoutRootCauseAnalysisInput
+}
+
+export type IncidentRootCauseAnalysisUncheckedCreateWithoutMemoriesInput = {
+  id?: string
+  evidenceAnalysisId: string
+  requestHash: string
+  provider: string
+  model: string
+  inputVersion: number
+  promptVersion: string
+  schemaVersion: string
+  configuration: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  budget: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  evidenceMap: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  state?: $Enums.RootCauseExecutionState
+  claimToken?: string | null
+  leaseExpiresAt?: Date | string | null
+  reservations?: number
+  attempts?: number
+  automatic?: boolean
+  result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  failureCode?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  remediationPlans?: Prisma.IncidentRemediationPlanUncheckedCreateNestedManyWithoutRootCauseAnalysisInput
+}
+
+export type IncidentRootCauseAnalysisCreateOrConnectWithoutMemoriesInput = {
+  where: Prisma.IncidentRootCauseAnalysisWhereUniqueInput
+  create: Prisma.XOR<Prisma.IncidentRootCauseAnalysisCreateWithoutMemoriesInput, Prisma.IncidentRootCauseAnalysisUncheckedCreateWithoutMemoriesInput>
+}
+
+export type IncidentRootCauseAnalysisUpsertWithoutMemoriesInput = {
+  update: Prisma.XOR<Prisma.IncidentRootCauseAnalysisUpdateWithoutMemoriesInput, Prisma.IncidentRootCauseAnalysisUncheckedUpdateWithoutMemoriesInput>
+  create: Prisma.XOR<Prisma.IncidentRootCauseAnalysisCreateWithoutMemoriesInput, Prisma.IncidentRootCauseAnalysisUncheckedCreateWithoutMemoriesInput>
+  where?: Prisma.IncidentRootCauseAnalysisWhereInput
+}
+
+export type IncidentRootCauseAnalysisUpdateToOneWithWhereWithoutMemoriesInput = {
+  where?: Prisma.IncidentRootCauseAnalysisWhereInput
+  data: Prisma.XOR<Prisma.IncidentRootCauseAnalysisUpdateWithoutMemoriesInput, Prisma.IncidentRootCauseAnalysisUncheckedUpdateWithoutMemoriesInput>
+}
+
+export type IncidentRootCauseAnalysisUpdateWithoutMemoriesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  requestHash?: Prisma.StringFieldUpdateOperationsInput | string
+  provider?: Prisma.StringFieldUpdateOperationsInput | string
+  model?: Prisma.StringFieldUpdateOperationsInput | string
+  inputVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  promptVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  schemaVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  configuration?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  budget?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  evidenceMap?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  state?: Prisma.EnumRootCauseExecutionStateFieldUpdateOperationsInput | $Enums.RootCauseExecutionState
+  claimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reservations?: Prisma.IntFieldUpdateOperationsInput | number
+  attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  automatic?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  evidenceAnalysis?: Prisma.IncidentEvidenceAnalysisUpdateOneRequiredWithoutRootCauseAnalysesNestedInput
+  remediationPlans?: Prisma.IncidentRemediationPlanUpdateManyWithoutRootCauseAnalysisNestedInput
+}
+
+export type IncidentRootCauseAnalysisUncheckedUpdateWithoutMemoriesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  evidenceAnalysisId?: Prisma.StringFieldUpdateOperationsInput | string
+  requestHash?: Prisma.StringFieldUpdateOperationsInput | string
+  provider?: Prisma.StringFieldUpdateOperationsInput | string
+  model?: Prisma.StringFieldUpdateOperationsInput | string
+  inputVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  promptVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  schemaVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  configuration?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  budget?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  evidenceMap?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  state?: Prisma.EnumRootCauseExecutionStateFieldUpdateOperationsInput | $Enums.RootCauseExecutionState
+  claimToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reservations?: Prisma.IntFieldUpdateOperationsInput | number
+  attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  automatic?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  usage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  remediationPlans?: Prisma.IncidentRemediationPlanUncheckedUpdateManyWithoutRootCauseAnalysisNestedInput
 }
 
 export type IncidentRootCauseAnalysisCreateManyEvidenceAnalysisInput = {
@@ -1055,6 +1202,7 @@ export type IncidentRootCauseAnalysisUpdateWithoutEvidenceAnalysisInput = {
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  memories?: Prisma.IncidentMemoryUpdateManyWithoutRootCauseAnalysisNestedInput
   remediationPlans?: Prisma.IncidentRemediationPlanUpdateManyWithoutRootCauseAnalysisNestedInput
 }
 
@@ -1080,6 +1228,7 @@ export type IncidentRootCauseAnalysisUncheckedUpdateWithoutEvidenceAnalysisInput
   failureCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  memories?: Prisma.IncidentMemoryUncheckedUpdateManyWithoutRootCauseAnalysisNestedInput
   remediationPlans?: Prisma.IncidentRemediationPlanUncheckedUpdateManyWithoutRootCauseAnalysisNestedInput
 }
 
@@ -1113,10 +1262,12 @@ export type IncidentRootCauseAnalysisUncheckedUpdateManyWithoutEvidenceAnalysisI
  */
 
 export type IncidentRootCauseAnalysisCountOutputType = {
+  memories: number
   remediationPlans: number
 }
 
 export type IncidentRootCauseAnalysisCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  memories?: boolean | IncidentRootCauseAnalysisCountOutputTypeCountMemoriesArgs
   remediationPlans?: boolean | IncidentRootCauseAnalysisCountOutputTypeCountRemediationPlansArgs
 }
 
@@ -1128,6 +1279,13 @@ export type IncidentRootCauseAnalysisCountOutputTypeDefaultArgs<ExtArgs extends 
    * Select specific fields to fetch from the IncidentRootCauseAnalysisCountOutputType
    */
   select?: Prisma.IncidentRootCauseAnalysisCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * IncidentRootCauseAnalysisCountOutputType without action
+ */
+export type IncidentRootCauseAnalysisCountOutputTypeCountMemoriesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.IncidentMemoryWhereInput
 }
 
 /**
@@ -1161,6 +1319,7 @@ export type IncidentRootCauseAnalysisSelect<ExtArgs extends runtime.Types.Extens
   failureCode?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  memories?: boolean | Prisma.IncidentRootCauseAnalysis$memoriesArgs<ExtArgs>
   evidenceAnalysis?: boolean | Prisma.IncidentEvidenceAnalysisDefaultArgs<ExtArgs>
   remediationPlans?: boolean | Prisma.IncidentRootCauseAnalysis$remediationPlansArgs<ExtArgs>
   _count?: boolean | Prisma.IncidentRootCauseAnalysisCountOutputTypeDefaultArgs<ExtArgs>
@@ -1245,6 +1404,7 @@ export type IncidentRootCauseAnalysisSelectScalar = {
 
 export type IncidentRootCauseAnalysisOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "evidenceAnalysisId" | "requestHash" | "provider" | "model" | "inputVersion" | "promptVersion" | "schemaVersion" | "configuration" | "budget" | "evidenceMap" | "state" | "claimToken" | "leaseExpiresAt" | "reservations" | "attempts" | "automatic" | "result" | "usage" | "failureCode" | "createdAt" | "updatedAt", ExtArgs["result"]["incidentRootCauseAnalysis"]>
 export type IncidentRootCauseAnalysisInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  memories?: boolean | Prisma.IncidentRootCauseAnalysis$memoriesArgs<ExtArgs>
   evidenceAnalysis?: boolean | Prisma.IncidentEvidenceAnalysisDefaultArgs<ExtArgs>
   remediationPlans?: boolean | Prisma.IncidentRootCauseAnalysis$remediationPlansArgs<ExtArgs>
   _count?: boolean | Prisma.IncidentRootCauseAnalysisCountOutputTypeDefaultArgs<ExtArgs>
@@ -1259,6 +1419,7 @@ export type IncidentRootCauseAnalysisIncludeUpdateManyAndReturn<ExtArgs extends 
 export type $IncidentRootCauseAnalysisPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "IncidentRootCauseAnalysis"
   objects: {
+    memories: Prisma.$IncidentMemoryPayload<ExtArgs>[]
     evidenceAnalysis: Prisma.$IncidentEvidenceAnalysisPayload<ExtArgs>
     remediationPlans: Prisma.$IncidentRemediationPlanPayload<ExtArgs>[]
   }
@@ -1679,6 +1840,7 @@ readonly fields: IncidentRootCauseAnalysisFieldRefs;
  */
 export interface Prisma__IncidentRootCauseAnalysisClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  memories<T extends Prisma.IncidentRootCauseAnalysis$memoriesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.IncidentRootCauseAnalysis$memoriesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IncidentMemoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   evidenceAnalysis<T extends Prisma.IncidentEvidenceAnalysisDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.IncidentEvidenceAnalysisDefaultArgs<ExtArgs>>): Prisma.Prisma__IncidentEvidenceAnalysisClient<runtime.Types.Result.GetResult<Prisma.$IncidentEvidenceAnalysisPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   remediationPlans<T extends Prisma.IncidentRootCauseAnalysis$remediationPlansArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.IncidentRootCauseAnalysis$remediationPlansArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IncidentRemediationPlanPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
@@ -2130,6 +2292,30 @@ export type IncidentRootCauseAnalysisDeleteManyArgs<ExtArgs extends runtime.Type
    * Limit how many IncidentRootCauseAnalyses to delete.
    */
   limit?: number
+}
+
+/**
+ * IncidentRootCauseAnalysis.memories
+ */
+export type IncidentRootCauseAnalysis$memoriesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the IncidentMemory
+   */
+  select?: Prisma.IncidentMemorySelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the IncidentMemory
+   */
+  omit?: Prisma.IncidentMemoryOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.IncidentMemoryInclude<ExtArgs> | null
+  where?: Prisma.IncidentMemoryWhereInput
+  orderBy?: Prisma.IncidentMemoryOrderByWithRelationInput | Prisma.IncidentMemoryOrderByWithRelationInput[]
+  cursor?: Prisma.IncidentMemoryWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.IncidentMemoryScalarFieldEnum | Prisma.IncidentMemoryScalarFieldEnum[]
 }
 
 /**

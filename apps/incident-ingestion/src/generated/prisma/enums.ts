@@ -109,3 +109,13 @@ export const RemediationExecutionState = {
 } as const
 
 export type RemediationExecutionState = (typeof RemediationExecutionState)[keyof typeof RemediationExecutionState]
+
+
+export const MemoryEmbeddingState = {
+  PENDING: 'PENDING',
+  PROCESSING: 'PROCESSING',
+  READY: 'READY',
+  FAILED: 'FAILED'
+} as const
+
+export type MemoryEmbeddingState = (typeof MemoryEmbeddingState)[keyof typeof MemoryEmbeddingState]

@@ -1,5 +1,12 @@
 # Architecture decisions
 
+## Milestone 24.1
+
+- Keep verified history in the existing Neon database. PostgreSQL can enforce lineage, uniqueness and atomic recovery writes without a second store. Adding pgvector makes extension availability a migration prerequisite for private and disposable databases.
+- Capture at verified recovery. A pending window, simulator acknowledgement or incident resolution alone cannot establish a successful procedure. Revalidate the approved evidence at observation time, accepting the loss of delayed or ambiguous examples to keep historical guidance conservative.
+- Store bounded facts and catalog steps separately from source records. A fingerprint groups similar symptoms, while the execution and schema version identify a historical occurrence. Invalidation is permanent for that version. A replay cannot silently restore trust.
+- Keep vectors outside the immutable record. A pending row survives a worker crash without changing the audit event. Defer dimensionality, indexing and similarity thresholds until a model and evaluation set exist. Future retrieval is advisory and cannot authorize another execution. [Memory architecture](ARCHITECTURE.md#verified-incident-memory)
+
 ## Milestone 22.2
 
 - Keep the collection ID and window immutable and the Redis job ID deterministic. Record publication, repair and processing allowances in PostgreSQL so a Redis restart or retention cleanup cannot reset the retry budget. A successful Redis lookup must confirm absence before repair. Terminal jobs settle the durable state.

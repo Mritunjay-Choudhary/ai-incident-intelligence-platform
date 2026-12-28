@@ -46,6 +46,7 @@ enum ContextSourceStatus {
 }
 
 model Incident {
+  memories IncidentMemory[]
   id         String           @id @default(uuid()) @db.Uuid
   groupKey   String?          @unique
   title      String
@@ -138,6 +139,7 @@ model Outbox {
 }
 
 model IncidentContext {
+  memories IncidentMemory[]
   id             String                @id @default(uuid()) @db.Uuid
   collectionId   String                @unique @db.Uuid
   incidentId     String                @db.Uuid
@@ -166,6 +168,8 @@ model IncidentContext {
 }
 
 model IncidentEvidenceAnalysis {
+  memories IncidentMemory[]
+  memoryRetrievals IncidentMemoryRetrieval[]
   id               String   @id @default(uuid()) @db.Uuid
   collectionId     String   @db.Uuid
   processorVersion String
@@ -190,6 +194,7 @@ enum RootCauseExecutionState {
 }
 
 model IncidentRootCauseAnalysis {
+  memories IncidentMemory[]
   id                 String                  @id @default(uuid()) @db.Uuid
   evidenceAnalysisId String                  @db.Uuid
   requestHash        String                  @unique @db.Char(64)
@@ -268,6 +273,7 @@ model IncidentPipelineStage {
 }
 
 model IncidentRemediationPlan {
+  memories IncidentMemory[]
   id                  String   @id @default(uuid()) @db.Uuid
   rootCauseAnalysisId String   @db.Uuid
   engineVersion       String
@@ -298,6 +304,7 @@ enum RemediationExecutionState {
 }
 
 model IncidentRemediationExecution {
+  memories IncidentMemory[]
   id                String                    @id @db.Char(64)
   planId            String                    @db.Uuid
   planInputHash     String                    @db.Char(64)
@@ -328,6 +335,7 @@ model IncidentRemediationExecution {
 }
 
 model IncidentRemediationExecutionEvent {
+  memories IncidentMemory[]
   id          BigInt   @id @default(autoincrement())
   executionId String   @db.Char(64)
   type        String
@@ -338,4 +346,103 @@ model IncidentRemediationExecutionEvent {
   execution IncidentRemediationExecution @relation(fields: [executionId], references: [id], onDelete: Restrict)
 
   @@index([executionId, id])
+}
+
+model IncidentMemory {
+  id                  String   @id @default(uuid()) @db.Uuid
+  executionId         String   @db.Char(64)
+  recoveryEventId     BigInt
+  planId              String   @db.Uuid
+  rootCauseAnalysisId String   @db.Uuid
+  evidenceAnalysisId  String   @db.Uuid
+  collectionId        String   @db.Uuid
+  incidentId          String   @db.Uuid
+  schemaVersion       Int
+  fingerprintVersion  Int
+  fingerprint         String   @db.Char(64)
+  contentHash         String   @db.Char(64)
+  service             String
+  profile             String
+  action              String
+  catalogVersion      String
+  policyVersion       String
+  symptoms            Json     @db.JsonB
+  findings            Json     @db.JsonB
+  procedure           Json     @db.JsonB
+  recovery            Json     @db.JsonB
+  verifiedAt          DateTime
+  createdAt           DateTime @default(now())
+
+  execution IncidentRemediationExecution @relation(fields: [executionId], references: [id], onDelete: Restrict)
+  recoveryEvent IncidentRemediationExecutionEvent @relation(fields: [recoveryEventId], references: [id], onDelete: Restrict)
+  plan IncidentRemediationPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  rootCauseAnalysis IncidentRootCauseAnalysis @relation(fields: [rootCauseAnalysisId], references: [id], onDelete: Restrict)
+  evidenceAnalysis IncidentEvidenceAnalysis @relation(fields: [evidenceAnalysisId], references: [id], onDelete: Restrict)
+  context IncidentContext @relation(fields: [collectionId], references: [collectionId], onDelete: Restrict)
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+  invalidation IncidentMemoryInvalidation?
+  embeddings IncidentMemoryEmbedding[]
+  retrievals IncidentMemoryRetrieval[]
+
+  @@unique([executionId, schemaVersion])
+  @@index([service, profile, fingerprintVersion, fingerprint], map: "memory_lookup_idx")
+  @@index([incidentId])
+}
+
+model IncidentMemoryInvalidation {
+  memoryId String @id @db.Uuid
+  reason   String @db.VarChar(48)
+  operator String @db.VarChar(64)
+  at       DateTime @default(now())
+  memory   IncidentMemory @relation(fields: [memoryId], references: [id], onDelete: Restrict)
+}
+
+enum MemoryEmbeddingState {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+model IncidentMemoryEmbedding {
+  memoryId       String @db.Uuid
+  version        Int
+  inputHash      String @db.Char(64)
+  state          MemoryEmbeddingState @default(PENDING)
+  attempts       Int @default(0)
+  availableAt    DateTime @default(now())
+  claimToken     String? @db.Uuid
+  leaseExpiresAt DateTime?
+  failureCode    String? @db.VarChar(48)
+  provider       String?
+  model          String?
+  dimensions     Int?
+  embedding      Unsupported("vector")?
+  retrievals     IncidentMemoryRetrieval[]
+  updatedAt      DateTime @updatedAt
+  memory         IncidentMemory @relation(fields: [memoryId], references: [id], onDelete: Restrict)
+
+  @@id([memoryId, version])
+  @@index([state, availableAt])
+  @@index([state, leaseExpiresAt])
+}
+
+model IncidentMemoryRetrieval {
+  requestId          String @db.Uuid
+  memoryId           String @db.Uuid
+  queryAnalysisId    String @db.Uuid
+  queryHash          String @db.Char(64)
+  retrieverVersion   String
+  embeddingVersion   Int?
+  rank               Int
+  score              Float
+  retrievedAt        DateTime @default(now())
+  memory             IncidentMemory @relation(fields: [memoryId], references: [id], onDelete: Restrict)
+  queryAnalysis      IncidentEvidenceAnalysis @relation(fields: [queryAnalysisId], references: [id], onDelete: Restrict)
+  embedding          IncidentMemoryEmbedding? @relation(fields: [memoryId, embeddingVersion], references: [memoryId, version], onDelete: Restrict)
+
+  @@id([requestId, memoryId])
+  @@unique([requestId, rank])
+  @@index([queryAnalysisId])
+  @@index([memoryId])
 }

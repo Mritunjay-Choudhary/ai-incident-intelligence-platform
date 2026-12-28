@@ -120,7 +120,7 @@ The CLI defaults to the `local` profile with fixed loopback addresses on ports 5
 The following creates a disposable PostgreSQL instance. Use a fresh instance for each native verification run, including runs that intentionally leave a reservation uncertain. The migration URL is the named loopback test database.
 
 ```powershell
-docker run --rm --detach --name m20-remediation-db --publish 127.0.0.1:55432:5432 --env POSTGRES_PASSWORD=m20-local-only --env POSTGRES_DB=m20_remediation_test postgres:17-alpine
+docker run --rm --detach --name m20-remediation-db --tmpfs /var/lib/postgresql/data --publish 127.0.0.1:55432:5432 --env POSTGRES_PASSWORD=m20-local-only --env POSTGRES_DB=m20_remediation_test pgvector/pgvector:pg17
 docker exec m20-remediation-db pg_isready -U postgres -d m20_remediation_test
 Set-Location apps/incident-ingestion
 $env:DATABASE_URL = 'postgresql://postgres:m20-local-only@127.0.0.1:55432/m20_remediation_test'
@@ -132,6 +132,8 @@ node --test --test-isolation=none test/remediationExecution.test.js
 ```
 
 Run `pg_isready` again if the container is still starting. The migration command applies all pending migrations to the configured disposable database. The execution migration adds tables, foreign keys, constraints, the active-target index and audit triggers. To run the full suite with in-memory PostgreSQL and mock backends, clear the native test URL and run `npm test`.
+
+The [memory foundation](ARCHITECTURE.md#verified-incident-memory) requires pgvector during migration. Native tests enable capture only on their injected controllers. For manual private verification set `INCIDENT_MEMORY_ENABLED=true` before execution and reconciliation. Check for one memory per execution and schema version and one PENDING embedding after successful traffic verification. The default is off.
 
 ### Manual CLI acceptance
 
