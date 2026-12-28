@@ -137,6 +137,12 @@ The [memory foundation](ARCHITECTURE.md#verified-incident-memory) requires pgvec
 
 ### Local memory operations
 
+The [memory-assisted RCA worker](ARCHITECTURE.md#memory-assisted-rca) is off by default. Upgrade the database through `20261228200000_pipeline_memory_rca` and replace all old workers before enabling retrieval. Keep the same trusted `REMEDIATION_TARGET_PROFILE` on the worker and the execution service. Compose uses `compose` and reads `INCIDENT_MEMORY_ENABLED` from the root environment for both services. Standalone processes default to `local`. Capture can run with automatic RCA off.
+
+Enable worker retrieval only where standard automatic RCA is already authorized. Both `INCIDENT_MEMORY_ENABLED=true` and `AUTO_RCA_ENABLED=true` are required. Similar and unmatched incidents can incur provider charges. Setting the memory flag to false restores direct RCA for new analyses. Admitted calls still reconcile under the original identity. The stock Compose worker uses fingerprints and full-text search without the optional local encoder.
+
+For offline pipeline checks, use the [disposable database setup](#local-migration-and-database-verification) and run `node --test --test-isolation=none test/remediationExecution.test.js test/memoryPrompt.test.js` from the ingestion app after building Prisma. The fixtures use mock RCA, simulator and monitoring providers. They need no provider credentials.
+
 Use Node 24 and the private host running the ingestion CLI. The optional runtime is separate from the ingestion installation and Docker build. From `apps/incident-ingestion` run the following once to install the pinned package and explicitly provision the local weights.
 
 ```powershell

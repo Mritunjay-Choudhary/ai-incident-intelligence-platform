@@ -37,6 +37,7 @@ export type IncidentPipelineStageSumAggregateOutputType = {
 }
 
 export type IncidentPipelineStageMinAggregateOutputType = {
+  rcaRequestHash: string | null
   id: string | null
   incidentId: string | null
   collectionId: string | null
@@ -56,6 +57,7 @@ export type IncidentPipelineStageMinAggregateOutputType = {
 }
 
 export type IncidentPipelineStageMaxAggregateOutputType = {
+  rcaRequestHash: string | null
   id: string | null
   incidentId: string | null
   collectionId: string | null
@@ -75,6 +77,7 @@ export type IncidentPipelineStageMaxAggregateOutputType = {
 }
 
 export type IncidentPipelineStageCountAggregateOutputType = {
+  rcaRequestHash: number
   id: number
   incidentId: number
   collectionId: number
@@ -107,6 +110,7 @@ export type IncidentPipelineStageSumAggregateInputType = {
 }
 
 export type IncidentPipelineStageMinAggregateInputType = {
+  rcaRequestHash?: true
   id?: true
   incidentId?: true
   collectionId?: true
@@ -126,6 +130,7 @@ export type IncidentPipelineStageMinAggregateInputType = {
 }
 
 export type IncidentPipelineStageMaxAggregateInputType = {
+  rcaRequestHash?: true
   id?: true
   incidentId?: true
   collectionId?: true
@@ -145,6 +150,7 @@ export type IncidentPipelineStageMaxAggregateInputType = {
 }
 
 export type IncidentPipelineStageCountAggregateInputType = {
+  rcaRequestHash?: true
   id?: true
   incidentId?: true
   collectionId?: true
@@ -252,6 +258,7 @@ export type IncidentPipelineStageGroupByArgs<ExtArgs extends runtime.Types.Exten
 }
 
 export type IncidentPipelineStageGroupByOutputType = {
+  rcaRequestHash: string | null
   id: string
   incidentId: string
   collectionId: string
@@ -295,6 +302,7 @@ export type IncidentPipelineStageWhereInput = {
   AND?: Prisma.IncidentPipelineStageWhereInput | Prisma.IncidentPipelineStageWhereInput[]
   OR?: Prisma.IncidentPipelineStageWhereInput[]
   NOT?: Prisma.IncidentPipelineStageWhereInput | Prisma.IncidentPipelineStageWhereInput[]
+  rcaRequestHash?: Prisma.StringNullableFilter<"IncidentPipelineStage"> | string | null
   id?: Prisma.StringFilter<"IncidentPipelineStage"> | string
   incidentId?: Prisma.UuidFilter<"IncidentPipelineStage"> | string
   collectionId?: Prisma.UuidFilter<"IncidentPipelineStage"> | string
@@ -317,6 +325,7 @@ export type IncidentPipelineStageWhereInput = {
 }
 
 export type IncidentPipelineStageOrderByWithRelationInput = {
+  rcaRequestHash?: Prisma.SortOrderInput | Prisma.SortOrder
   id?: Prisma.SortOrder
   incidentId?: Prisma.SortOrder
   collectionId?: Prisma.SortOrder
@@ -343,6 +352,7 @@ export type IncidentPipelineStageWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.IncidentPipelineStageWhereInput | Prisma.IncidentPipelineStageWhereInput[]
   OR?: Prisma.IncidentPipelineStageWhereInput[]
   NOT?: Prisma.IncidentPipelineStageWhereInput | Prisma.IncidentPipelineStageWhereInput[]
+  rcaRequestHash?: Prisma.StringNullableFilter<"IncidentPipelineStage"> | string | null
   incidentId?: Prisma.UuidFilter<"IncidentPipelineStage"> | string
   collectionId?: Prisma.UuidFilter<"IncidentPipelineStage"> | string
   kind?: Prisma.EnumIncidentPipelineStageKindFilter<"IncidentPipelineStage"> | $Enums.IncidentPipelineStageKind
@@ -364,6 +374,7 @@ export type IncidentPipelineStageWhereUniqueInput = Prisma.AtLeast<{
 }, "id">
 
 export type IncidentPipelineStageOrderByWithAggregationInput = {
+  rcaRequestHash?: Prisma.SortOrderInput | Prisma.SortOrder
   id?: Prisma.SortOrder
   incidentId?: Prisma.SortOrder
   collectionId?: Prisma.SortOrder
@@ -392,6 +403,7 @@ export type IncidentPipelineStageScalarWhereWithAggregatesInput = {
   AND?: Prisma.IncidentPipelineStageScalarWhereWithAggregatesInput | Prisma.IncidentPipelineStageScalarWhereWithAggregatesInput[]
   OR?: Prisma.IncidentPipelineStageScalarWhereWithAggregatesInput[]
   NOT?: Prisma.IncidentPipelineStageScalarWhereWithAggregatesInput | Prisma.IncidentPipelineStageScalarWhereWithAggregatesInput[]
+  rcaRequestHash?: Prisma.StringNullableWithAggregatesFilter<"IncidentPipelineStage"> | string | null
   id?: Prisma.StringWithAggregatesFilter<"IncidentPipelineStage"> | string
   incidentId?: Prisma.UuidWithAggregatesFilter<"IncidentPipelineStage"> | string
   collectionId?: Prisma.UuidWithAggregatesFilter<"IncidentPipelineStage"> | string
@@ -412,6 +424,7 @@ export type IncidentPipelineStageScalarWhereWithAggregatesInput = {
 }
 
 export type IncidentPipelineStageCreateInput = {
+  rcaRequestHash?: string | null
   id: string
   kind: $Enums.IncidentPipelineStageKind
   state?: $Enums.IncidentPipelineStageState
@@ -432,6 +445,7 @@ export type IncidentPipelineStageCreateInput = {
 }
 
 export type IncidentPipelineStageUncheckedCreateInput = {
+  rcaRequestHash?: string | null
   id: string
   incidentId: string
   collectionId: string
@@ -452,6 +466,7 @@ export type IncidentPipelineStageUncheckedCreateInput = {
 }
 
 export type IncidentPipelineStageUpdateInput = {
+  rcaRequestHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   id?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumIncidentPipelineStageKindFieldUpdateOperationsInput | $Enums.IncidentPipelineStageKind
   state?: Prisma.EnumIncidentPipelineStageStateFieldUpdateOperationsInput | $Enums.IncidentPipelineStageState
@@ -472,6 +487,7 @@ export type IncidentPipelineStageUpdateInput = {
 }
 
 export type IncidentPipelineStageUncheckedUpdateInput = {
+  rcaRequestHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   id?: Prisma.StringFieldUpdateOperationsInput | string
   incidentId?: Prisma.StringFieldUpdateOperationsInput | string
   collectionId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -492,6 +508,7 @@ export type IncidentPipelineStageUncheckedUpdateInput = {
 }
 
 export type IncidentPipelineStageCreateManyInput = {
+  rcaRequestHash?: string | null
   id: string
   incidentId: string
   collectionId: string
@@ -512,6 +529,7 @@ export type IncidentPipelineStageCreateManyInput = {
 }
 
 export type IncidentPipelineStageUpdateManyMutationInput = {
+  rcaRequestHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   id?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumIncidentPipelineStageKindFieldUpdateOperationsInput | $Enums.IncidentPipelineStageKind
   state?: Prisma.EnumIncidentPipelineStageStateFieldUpdateOperationsInput | $Enums.IncidentPipelineStageState
@@ -530,6 +548,7 @@ export type IncidentPipelineStageUpdateManyMutationInput = {
 }
 
 export type IncidentPipelineStageUncheckedUpdateManyInput = {
+  rcaRequestHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   id?: Prisma.StringFieldUpdateOperationsInput | string
   incidentId?: Prisma.StringFieldUpdateOperationsInput | string
   collectionId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -560,6 +579,7 @@ export type IncidentPipelineStageOrderByRelationAggregateInput = {
 }
 
 export type IncidentPipelineStageCountOrderByAggregateInput = {
+  rcaRequestHash?: Prisma.SortOrder
   id?: Prisma.SortOrder
   incidentId?: Prisma.SortOrder
   collectionId?: Prisma.SortOrder
@@ -585,6 +605,7 @@ export type IncidentPipelineStageAvgOrderByAggregateInput = {
 }
 
 export type IncidentPipelineStageMaxOrderByAggregateInput = {
+  rcaRequestHash?: Prisma.SortOrder
   id?: Prisma.SortOrder
   incidentId?: Prisma.SortOrder
   collectionId?: Prisma.SortOrder
@@ -604,6 +625,7 @@ export type IncidentPipelineStageMaxOrderByAggregateInput = {
 }
 
 export type IncidentPipelineStageMinOrderByAggregateInput = {
+  rcaRequestHash?: Prisma.SortOrder
   id?: Prisma.SortOrder
   incidentId?: Prisma.SortOrder
   collectionId?: Prisma.SortOrder
@@ -720,6 +742,7 @@ export type EnumIncidentPipelineStageStateFieldUpdateOperationsInput = {
 }
 
 export type IncidentPipelineStageCreateWithoutIncidentInput = {
+  rcaRequestHash?: string | null
   id: string
   kind: $Enums.IncidentPipelineStageKind
   state?: $Enums.IncidentPipelineStageState
@@ -739,6 +762,7 @@ export type IncidentPipelineStageCreateWithoutIncidentInput = {
 }
 
 export type IncidentPipelineStageUncheckedCreateWithoutIncidentInput = {
+  rcaRequestHash?: string | null
   id: string
   collectionId: string
   kind: $Enums.IncidentPipelineStageKind
@@ -787,6 +811,7 @@ export type IncidentPipelineStageScalarWhereInput = {
   AND?: Prisma.IncidentPipelineStageScalarWhereInput | Prisma.IncidentPipelineStageScalarWhereInput[]
   OR?: Prisma.IncidentPipelineStageScalarWhereInput[]
   NOT?: Prisma.IncidentPipelineStageScalarWhereInput | Prisma.IncidentPipelineStageScalarWhereInput[]
+  rcaRequestHash?: Prisma.StringNullableFilter<"IncidentPipelineStage"> | string | null
   id?: Prisma.StringFilter<"IncidentPipelineStage"> | string
   incidentId?: Prisma.UuidFilter<"IncidentPipelineStage"> | string
   collectionId?: Prisma.UuidFilter<"IncidentPipelineStage"> | string
@@ -807,6 +832,7 @@ export type IncidentPipelineStageScalarWhereInput = {
 }
 
 export type IncidentPipelineStageCreateWithoutContextInput = {
+  rcaRequestHash?: string | null
   id: string
   kind: $Enums.IncidentPipelineStageKind
   state?: $Enums.IncidentPipelineStageState
@@ -826,6 +852,7 @@ export type IncidentPipelineStageCreateWithoutContextInput = {
 }
 
 export type IncidentPipelineStageUncheckedCreateWithoutContextInput = {
+  rcaRequestHash?: string | null
   id: string
   incidentId: string
   kind: $Enums.IncidentPipelineStageKind
@@ -871,6 +898,7 @@ export type IncidentPipelineStageUpdateManyWithWhereWithoutContextInput = {
 }
 
 export type IncidentPipelineStageCreateManyIncidentInput = {
+  rcaRequestHash?: string | null
   id: string
   collectionId: string
   kind: $Enums.IncidentPipelineStageKind
@@ -890,6 +918,7 @@ export type IncidentPipelineStageCreateManyIncidentInput = {
 }
 
 export type IncidentPipelineStageUpdateWithoutIncidentInput = {
+  rcaRequestHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   id?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumIncidentPipelineStageKindFieldUpdateOperationsInput | $Enums.IncidentPipelineStageKind
   state?: Prisma.EnumIncidentPipelineStageStateFieldUpdateOperationsInput | $Enums.IncidentPipelineStageState
@@ -909,6 +938,7 @@ export type IncidentPipelineStageUpdateWithoutIncidentInput = {
 }
 
 export type IncidentPipelineStageUncheckedUpdateWithoutIncidentInput = {
+  rcaRequestHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   id?: Prisma.StringFieldUpdateOperationsInput | string
   collectionId?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumIncidentPipelineStageKindFieldUpdateOperationsInput | $Enums.IncidentPipelineStageKind
@@ -928,6 +958,7 @@ export type IncidentPipelineStageUncheckedUpdateWithoutIncidentInput = {
 }
 
 export type IncidentPipelineStageUncheckedUpdateManyWithoutIncidentInput = {
+  rcaRequestHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   id?: Prisma.StringFieldUpdateOperationsInput | string
   collectionId?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumIncidentPipelineStageKindFieldUpdateOperationsInput | $Enums.IncidentPipelineStageKind
@@ -947,6 +978,7 @@ export type IncidentPipelineStageUncheckedUpdateManyWithoutIncidentInput = {
 }
 
 export type IncidentPipelineStageCreateManyContextInput = {
+  rcaRequestHash?: string | null
   id: string
   incidentId: string
   kind: $Enums.IncidentPipelineStageKind
@@ -966,6 +998,7 @@ export type IncidentPipelineStageCreateManyContextInput = {
 }
 
 export type IncidentPipelineStageUpdateWithoutContextInput = {
+  rcaRequestHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   id?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumIncidentPipelineStageKindFieldUpdateOperationsInput | $Enums.IncidentPipelineStageKind
   state?: Prisma.EnumIncidentPipelineStageStateFieldUpdateOperationsInput | $Enums.IncidentPipelineStageState
@@ -985,6 +1018,7 @@ export type IncidentPipelineStageUpdateWithoutContextInput = {
 }
 
 export type IncidentPipelineStageUncheckedUpdateWithoutContextInput = {
+  rcaRequestHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   id?: Prisma.StringFieldUpdateOperationsInput | string
   incidentId?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumIncidentPipelineStageKindFieldUpdateOperationsInput | $Enums.IncidentPipelineStageKind
@@ -1004,6 +1038,7 @@ export type IncidentPipelineStageUncheckedUpdateWithoutContextInput = {
 }
 
 export type IncidentPipelineStageUncheckedUpdateManyWithoutContextInput = {
+  rcaRequestHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   id?: Prisma.StringFieldUpdateOperationsInput | string
   incidentId?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumIncidentPipelineStageKindFieldUpdateOperationsInput | $Enums.IncidentPipelineStageKind
@@ -1025,6 +1060,7 @@ export type IncidentPipelineStageUncheckedUpdateManyWithoutContextInput = {
 
 
 export type IncidentPipelineStageSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  rcaRequestHash?: boolean
   id?: boolean
   incidentId?: boolean
   collectionId?: boolean
@@ -1047,6 +1083,7 @@ export type IncidentPipelineStageSelect<ExtArgs extends runtime.Types.Extensions
 }, ExtArgs["result"]["incidentPipelineStage"]>
 
 export type IncidentPipelineStageSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  rcaRequestHash?: boolean
   id?: boolean
   incidentId?: boolean
   collectionId?: boolean
@@ -1069,6 +1106,7 @@ export type IncidentPipelineStageSelectCreateManyAndReturn<ExtArgs extends runti
 }, ExtArgs["result"]["incidentPipelineStage"]>
 
 export type IncidentPipelineStageSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  rcaRequestHash?: boolean
   id?: boolean
   incidentId?: boolean
   collectionId?: boolean
@@ -1091,6 +1129,7 @@ export type IncidentPipelineStageSelectUpdateManyAndReturn<ExtArgs extends runti
 }, ExtArgs["result"]["incidentPipelineStage"]>
 
 export type IncidentPipelineStageSelectScalar = {
+  rcaRequestHash?: boolean
   id?: boolean
   incidentId?: boolean
   collectionId?: boolean
@@ -1110,7 +1149,7 @@ export type IncidentPipelineStageSelectScalar = {
   updatedAt?: boolean
 }
 
-export type IncidentPipelineStageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "incidentId" | "collectionId" | "kind" | "state" | "inputId" | "version" | "configuration" | "resultId" | "failureCode" | "availableAt" | "claimToken" | "attempts" | "failureCount" | "recoveredAt" | "createdAt" | "updatedAt", ExtArgs["result"]["incidentPipelineStage"]>
+export type IncidentPipelineStageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"rcaRequestHash" | "id" | "incidentId" | "collectionId" | "kind" | "state" | "inputId" | "version" | "configuration" | "resultId" | "failureCode" | "availableAt" | "claimToken" | "attempts" | "failureCount" | "recoveredAt" | "createdAt" | "updatedAt", ExtArgs["result"]["incidentPipelineStage"]>
 export type IncidentPipelineStageInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   incident?: boolean | Prisma.IncidentDefaultArgs<ExtArgs>
   context?: boolean | Prisma.IncidentContextDefaultArgs<ExtArgs>
@@ -1131,6 +1170,7 @@ export type $IncidentPipelineStagePayload<ExtArgs extends runtime.Types.Extensio
     context: Prisma.$IncidentContextPayload<ExtArgs>
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    rcaRequestHash: string | null
     id: string
     incidentId: string
     collectionId: string
@@ -1231,8 +1271,8 @@ export interface IncidentPipelineStageDelegate<ExtArgs extends runtime.Types.Ext
    * // Get first 10 IncidentPipelineStages
    * const incidentPipelineStages = await prisma.incidentPipelineStage.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const incidentPipelineStageWithIdOnly = await prisma.incidentPipelineStage.findMany({ select: { id: true } })
+   * // Only select the `rcaRequestHash`
+   * const incidentPipelineStageWithRcaRequestHashOnly = await prisma.incidentPipelineStage.findMany({ select: { rcaRequestHash: true } })
    * 
    */
   findMany<T extends IncidentPipelineStageFindManyArgs>(args?: Prisma.SelectSubset<T, IncidentPipelineStageFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IncidentPipelineStagePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -1276,9 +1316,9 @@ export interface IncidentPipelineStageDelegate<ExtArgs extends runtime.Types.Ext
    *   ]
    * })
    * 
-   * // Create many IncidentPipelineStages and only return the `id`
-   * const incidentPipelineStageWithIdOnly = await prisma.incidentPipelineStage.createManyAndReturn({
-   *   select: { id: true },
+   * // Create many IncidentPipelineStages and only return the `rcaRequestHash`
+   * const incidentPipelineStageWithRcaRequestHashOnly = await prisma.incidentPipelineStage.createManyAndReturn({
+   *   select: { rcaRequestHash: true },
    *   data: [
    *     // ... provide data here
    *   ]
@@ -1367,9 +1407,9 @@ export interface IncidentPipelineStageDelegate<ExtArgs extends runtime.Types.Ext
    *   ]
    * })
    * 
-   * // Update zero or more IncidentPipelineStages and only return the `id`
-   * const incidentPipelineStageWithIdOnly = await prisma.incidentPipelineStage.updateManyAndReturn({
-   *   select: { id: true },
+   * // Update zero or more IncidentPipelineStages and only return the `rcaRequestHash`
+   * const incidentPipelineStageWithRcaRequestHashOnly = await prisma.incidentPipelineStage.updateManyAndReturn({
+   *   select: { rcaRequestHash: true },
    *   where: {
    *     // ... provide filter here
    *   },
@@ -1573,6 +1613,7 @@ export interface Prisma__IncidentPipelineStageClient<T, Null = never, ExtArgs ex
  * Fields of the IncidentPipelineStage model
  */
 export interface IncidentPipelineStageFieldRefs {
+  readonly rcaRequestHash: Prisma.FieldRef<"IncidentPipelineStage", 'String'>
   readonly id: Prisma.FieldRef<"IncidentPipelineStage", 'String'>
   readonly incidentId: Prisma.FieldRef<"IncidentPipelineStage", 'String'>
   readonly collectionId: Prisma.FieldRef<"IncidentPipelineStage", 'String'>

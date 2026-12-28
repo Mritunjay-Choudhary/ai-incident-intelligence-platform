@@ -78,7 +78,8 @@ export type RootCauseExecutionState = (typeof RootCauseExecutionState)[keyof typ
 export const IncidentPipelineStageKind = {
   ANALYSIS: 'ANALYSIS',
   RCA: 'RCA',
-  RECOMMENDATION: 'RECOMMENDATION'
+  RECOMMENDATION: 'RECOMMENDATION',
+  RETRIEVAL: 'RETRIEVAL'
 } as const
 
 export type IncidentPipelineStageKind = (typeof IncidentPipelineStageKind)[keyof typeof IncidentPipelineStageKind]

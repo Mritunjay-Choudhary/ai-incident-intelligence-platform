@@ -1,6 +1,7 @@
 import { digest } from "../analysis/identity.js";
 import { ACTION_CATALOG, SUPPORTED_SERVICE } from "./catalog.js";
 import { buildRemediationPlan } from "./engine.js";
+import { validAssessmentSource } from "../rca/memory.js";
 
 const faults = Object.freeze({
   PROPOSE_DISABLE_SIMULATED_ERROR: "error",
@@ -67,17 +68,17 @@ export function requireBinding(row, profile) {
   }
 }
 
-export async function currentCandidate(tx, planId, action, now) {
-  return validateCandidate(tx, planId, action, now);
+export async function currentCandidate(tx, planId, action, now, profile) {
+  return validateCandidate(tx, planId, action, now, profile);
 }
 
 // Only recovery may refer to a just-resolved incident. Never use this path
 // for request, approval, preflight or dispatch.
 export async function recoveryCandidate(tx, row, now) {
-  return validateCandidate(tx, row.planId, row.action, now, row.outcome.receipt?.changedAt);
+  return validateCandidate(tx, row.planId, row.action, now, row.profile, row.outcome.receipt?.changedAt);
 }
 
-async function validateCandidate(tx, planId, action, now, appliedAt) {
+async function validateCandidate(tx, planId, action, now, profile, appliedAt) {
   actionFault(action);
   const plan = await tx.incidentRemediationPlan.findUnique({
     where: { id: planId },
@@ -87,6 +88,9 @@ async function validateCandidate(tx, planId, action, now, appliedAt) {
   });
   if (!plan) throw new RemediationError("PLAN_UNAVAILABLE");
   const { rootCauseAnalysis: rca, configuration } = plan;
+  if ((rca.memoryId && !profile) || !await validAssessmentSource(tx, rca, now, profile)) {
+    throw new RemediationError("PLAN_NO_LONGER_MATCHES_EVIDENCE");
+  }
   const analysis = rca.evidenceAnalysis;
   const snapshot = analysis.context;
   const { incident } = snapshot;

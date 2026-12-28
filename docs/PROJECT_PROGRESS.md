@@ -2,6 +2,14 @@
 
 ## Current verification status
 
+### Milestone 24.3 — RAG-assisted RCA and validated incident memory reuse
+
+Disabled by default. The worker can commit a retrieval decision and schedule RCA atomically. Exact reuse creates a new assessment from current citations. A similar case supplies one bounded historical comparison to the provider. Standard RCA handles abstention and failed searches. Every route retains deterministic recommendation and fresh human approval. [Architecture](ARCHITECTURE.md#memory-assisted-rca) · [Decisions](DECISIONS.md#milestone-243) · [Local checks](LOCAL_OPERATIONS.md#local-memory-operations)
+
+Node 24.21.0 passed 259 ingestion tests with zero skips, including the demo smoke test and offline MiniLM evaluation on disposable PostgreSQL 17 with pgvector. Clean migration and legacy upgrade checks passed with no Prisma drift. The [pipeline fixtures](../apps/incident-ingestion/fixtures/memoryPipeline.js) verified rollback, duplicate workers, stale and conflicting evidence, malicious historical text, model-free exact assessment, profile isolation, revocation before admission and after recommendation, quota deferral and uncertain dispatch recovery. Exact assessment used zero provider calls and zero quota. Assisted assessment used one mocked call and reserved the configured attempt ceiling. Neither created an execution.
+
+The small two-symptom evaluation reproduced 8/8 correct first results, including three below the lexical cutoff, 2/2 corroborated exact matches and 4/4 negative abstentions. Broader held-out evaluation, scale testing and an approved rollout remain open. Verification used mocked RCA and simulator interactions. No remote migration or live AI request was made.
+
 ### Milestone 24.2 — local embeddings and hybrid incident retrieval
 
 Disabled by default. A trusted host can explicitly provision [MiniLM](../apps/incident-ingestion/local-embeddings/README.md), process bounded embedding batches and search verified history by evidence analysis ID. [Architecture](ARCHITECTURE.md#local-embeddings-and-hybrid-retrieval) · [Decisions](DECISIONS.md#milestone-242) · [Reproduction](LOCAL_OPERATIONS.md#local-memory-operations)

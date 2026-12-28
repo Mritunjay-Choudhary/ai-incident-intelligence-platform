@@ -256,6 +256,7 @@ export type IncidentMemoryRetrievalWhereInput = {
   rank?: Prisma.IntFilter<"IncidentMemoryRetrieval"> | number
   score?: Prisma.FloatFilter<"IncidentMemoryRetrieval"> | number
   retrievedAt?: Prisma.DateTimeFilter<"IncidentMemoryRetrieval"> | Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisListRelationFilter
   memory?: Prisma.XOR<Prisma.IncidentMemoryScalarRelationFilter, Prisma.IncidentMemoryWhereInput>
   queryAnalysis?: Prisma.XOR<Prisma.IncidentEvidenceAnalysisScalarRelationFilter, Prisma.IncidentEvidenceAnalysisWhereInput>
   embedding?: Prisma.XOR<Prisma.IncidentMemoryEmbeddingNullableScalarRelationFilter, Prisma.IncidentMemoryEmbeddingWhereInput> | null
@@ -271,6 +272,7 @@ export type IncidentMemoryRetrievalOrderByWithRelationInput = {
   rank?: Prisma.SortOrder
   score?: Prisma.SortOrder
   retrievedAt?: Prisma.SortOrder
+  assessments?: Prisma.IncidentRootCauseAnalysisOrderByRelationAggregateInput
   memory?: Prisma.IncidentMemoryOrderByWithRelationInput
   queryAnalysis?: Prisma.IncidentEvidenceAnalysisOrderByWithRelationInput
   embedding?: Prisma.IncidentMemoryEmbeddingOrderByWithRelationInput
@@ -291,6 +293,7 @@ export type IncidentMemoryRetrievalWhereUniqueInput = Prisma.AtLeast<{
   rank?: Prisma.IntFilter<"IncidentMemoryRetrieval"> | number
   score?: Prisma.FloatFilter<"IncidentMemoryRetrieval"> | number
   retrievedAt?: Prisma.DateTimeFilter<"IncidentMemoryRetrieval"> | Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisListRelationFilter
   memory?: Prisma.XOR<Prisma.IncidentMemoryScalarRelationFilter, Prisma.IncidentMemoryWhereInput>
   queryAnalysis?: Prisma.XOR<Prisma.IncidentEvidenceAnalysisScalarRelationFilter, Prisma.IncidentEvidenceAnalysisWhereInput>
   embedding?: Prisma.XOR<Prisma.IncidentMemoryEmbeddingNullableScalarRelationFilter, Prisma.IncidentMemoryEmbeddingWhereInput> | null
@@ -335,6 +338,7 @@ export type IncidentMemoryRetrievalCreateInput = {
   rank: number
   score: number
   retrievedAt?: Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisCreateNestedManyWithoutMemoryRetrievalInput
   memory: Prisma.IncidentMemoryCreateNestedOneWithoutRetrievalsInput
   queryAnalysis: Prisma.IncidentEvidenceAnalysisCreateNestedOneWithoutMemoryRetrievalsInput
   embedding?: Prisma.IncidentMemoryEmbeddingCreateNestedOneWithoutRetrievalsInput
@@ -350,6 +354,7 @@ export type IncidentMemoryRetrievalUncheckedCreateInput = {
   rank: number
   score: number
   retrievedAt?: Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisUncheckedCreateNestedManyWithoutMemoryRetrievalInput
 }
 
 export type IncidentMemoryRetrievalUpdateInput = {
@@ -359,6 +364,7 @@ export type IncidentMemoryRetrievalUpdateInput = {
   rank?: Prisma.IntFieldUpdateOperationsInput | number
   score?: Prisma.FloatFieldUpdateOperationsInput | number
   retrievedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisUpdateManyWithoutMemoryRetrievalNestedInput
   memory?: Prisma.IncidentMemoryUpdateOneRequiredWithoutRetrievalsNestedInput
   queryAnalysis?: Prisma.IncidentEvidenceAnalysisUpdateOneRequiredWithoutMemoryRetrievalsNestedInput
   embedding?: Prisma.IncidentMemoryEmbeddingUpdateOneWithoutRetrievalsNestedInput
@@ -374,6 +380,7 @@ export type IncidentMemoryRetrievalUncheckedUpdateInput = {
   rank?: Prisma.IntFieldUpdateOperationsInput | number
   score?: Prisma.FloatFieldUpdateOperationsInput | number
   retrievedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisUncheckedUpdateManyWithoutMemoryRetrievalNestedInput
 }
 
 export type IncidentMemoryRetrievalCreateManyInput = {
@@ -417,6 +424,11 @@ export type IncidentMemoryRetrievalListRelationFilter = {
 
 export type IncidentMemoryRetrievalOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
+}
+
+export type IncidentMemoryRetrievalNullableScalarRelationFilter = {
+  is?: Prisma.IncidentMemoryRetrievalWhereInput | null
+  isNot?: Prisma.IncidentMemoryRetrievalWhereInput | null
 }
 
 export type IncidentMemoryRetrievalRequestIdRankCompoundUniqueInput = {
@@ -519,6 +531,22 @@ export type IncidentMemoryRetrievalUncheckedUpdateManyWithoutQueryAnalysisNested
   deleteMany?: Prisma.IncidentMemoryRetrievalScalarWhereInput | Prisma.IncidentMemoryRetrievalScalarWhereInput[]
 }
 
+export type IncidentMemoryRetrievalCreateNestedOneWithoutAssessmentsInput = {
+  create?: Prisma.XOR<Prisma.IncidentMemoryRetrievalCreateWithoutAssessmentsInput, Prisma.IncidentMemoryRetrievalUncheckedCreateWithoutAssessmentsInput>
+  connectOrCreate?: Prisma.IncidentMemoryRetrievalCreateOrConnectWithoutAssessmentsInput
+  connect?: Prisma.IncidentMemoryRetrievalWhereUniqueInput
+}
+
+export type IncidentMemoryRetrievalUpdateOneWithoutAssessmentsNestedInput = {
+  create?: Prisma.XOR<Prisma.IncidentMemoryRetrievalCreateWithoutAssessmentsInput, Prisma.IncidentMemoryRetrievalUncheckedCreateWithoutAssessmentsInput>
+  connectOrCreate?: Prisma.IncidentMemoryRetrievalCreateOrConnectWithoutAssessmentsInput
+  upsert?: Prisma.IncidentMemoryRetrievalUpsertWithoutAssessmentsInput
+  disconnect?: Prisma.IncidentMemoryRetrievalWhereInput | boolean
+  delete?: Prisma.IncidentMemoryRetrievalWhereInput | boolean
+  connect?: Prisma.IncidentMemoryRetrievalWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.IncidentMemoryRetrievalUpdateToOneWithWhereWithoutAssessmentsInput, Prisma.IncidentMemoryRetrievalUpdateWithoutAssessmentsInput>, Prisma.IncidentMemoryRetrievalUncheckedUpdateWithoutAssessmentsInput>
+}
+
 export type IncidentMemoryRetrievalCreateNestedManyWithoutMemoryInput = {
   create?: Prisma.XOR<Prisma.IncidentMemoryRetrievalCreateWithoutMemoryInput, Prisma.IncidentMemoryRetrievalUncheckedCreateWithoutMemoryInput> | Prisma.IncidentMemoryRetrievalCreateWithoutMemoryInput[] | Prisma.IncidentMemoryRetrievalUncheckedCreateWithoutMemoryInput[]
   connectOrCreate?: Prisma.IncidentMemoryRetrievalCreateOrConnectWithoutMemoryInput | Prisma.IncidentMemoryRetrievalCreateOrConnectWithoutMemoryInput[]
@@ -618,6 +646,7 @@ export type IncidentMemoryRetrievalCreateWithoutQueryAnalysisInput = {
   rank: number
   score: number
   retrievedAt?: Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisCreateNestedManyWithoutMemoryRetrievalInput
   memory: Prisma.IncidentMemoryCreateNestedOneWithoutRetrievalsInput
   embedding?: Prisma.IncidentMemoryEmbeddingCreateNestedOneWithoutRetrievalsInput
 }
@@ -631,6 +660,7 @@ export type IncidentMemoryRetrievalUncheckedCreateWithoutQueryAnalysisInput = {
   rank: number
   score: number
   retrievedAt?: Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisUncheckedCreateNestedManyWithoutMemoryRetrievalInput
 }
 
 export type IncidentMemoryRetrievalCreateOrConnectWithoutQueryAnalysisInput = {
@@ -674,6 +704,70 @@ export type IncidentMemoryRetrievalScalarWhereInput = {
   retrievedAt?: Prisma.DateTimeFilter<"IncidentMemoryRetrieval"> | Date | string
 }
 
+export type IncidentMemoryRetrievalCreateWithoutAssessmentsInput = {
+  requestId: string
+  queryHash: string
+  retrieverVersion: string
+  rank: number
+  score: number
+  retrievedAt?: Date | string
+  memory: Prisma.IncidentMemoryCreateNestedOneWithoutRetrievalsInput
+  queryAnalysis: Prisma.IncidentEvidenceAnalysisCreateNestedOneWithoutMemoryRetrievalsInput
+  embedding?: Prisma.IncidentMemoryEmbeddingCreateNestedOneWithoutRetrievalsInput
+}
+
+export type IncidentMemoryRetrievalUncheckedCreateWithoutAssessmentsInput = {
+  requestId: string
+  memoryId: string
+  queryAnalysisId: string
+  queryHash: string
+  retrieverVersion: string
+  embeddingVersion?: number | null
+  rank: number
+  score: number
+  retrievedAt?: Date | string
+}
+
+export type IncidentMemoryRetrievalCreateOrConnectWithoutAssessmentsInput = {
+  where: Prisma.IncidentMemoryRetrievalWhereUniqueInput
+  create: Prisma.XOR<Prisma.IncidentMemoryRetrievalCreateWithoutAssessmentsInput, Prisma.IncidentMemoryRetrievalUncheckedCreateWithoutAssessmentsInput>
+}
+
+export type IncidentMemoryRetrievalUpsertWithoutAssessmentsInput = {
+  update: Prisma.XOR<Prisma.IncidentMemoryRetrievalUpdateWithoutAssessmentsInput, Prisma.IncidentMemoryRetrievalUncheckedUpdateWithoutAssessmentsInput>
+  create: Prisma.XOR<Prisma.IncidentMemoryRetrievalCreateWithoutAssessmentsInput, Prisma.IncidentMemoryRetrievalUncheckedCreateWithoutAssessmentsInput>
+  where?: Prisma.IncidentMemoryRetrievalWhereInput
+}
+
+export type IncidentMemoryRetrievalUpdateToOneWithWhereWithoutAssessmentsInput = {
+  where?: Prisma.IncidentMemoryRetrievalWhereInput
+  data: Prisma.XOR<Prisma.IncidentMemoryRetrievalUpdateWithoutAssessmentsInput, Prisma.IncidentMemoryRetrievalUncheckedUpdateWithoutAssessmentsInput>
+}
+
+export type IncidentMemoryRetrievalUpdateWithoutAssessmentsInput = {
+  requestId?: Prisma.StringFieldUpdateOperationsInput | string
+  queryHash?: Prisma.StringFieldUpdateOperationsInput | string
+  retrieverVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  rank?: Prisma.IntFieldUpdateOperationsInput | number
+  score?: Prisma.FloatFieldUpdateOperationsInput | number
+  retrievedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  memory?: Prisma.IncidentMemoryUpdateOneRequiredWithoutRetrievalsNestedInput
+  queryAnalysis?: Prisma.IncidentEvidenceAnalysisUpdateOneRequiredWithoutMemoryRetrievalsNestedInput
+  embedding?: Prisma.IncidentMemoryEmbeddingUpdateOneWithoutRetrievalsNestedInput
+}
+
+export type IncidentMemoryRetrievalUncheckedUpdateWithoutAssessmentsInput = {
+  requestId?: Prisma.StringFieldUpdateOperationsInput | string
+  memoryId?: Prisma.StringFieldUpdateOperationsInput | string
+  queryAnalysisId?: Prisma.StringFieldUpdateOperationsInput | string
+  queryHash?: Prisma.StringFieldUpdateOperationsInput | string
+  retrieverVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  embeddingVersion?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  rank?: Prisma.IntFieldUpdateOperationsInput | number
+  score?: Prisma.FloatFieldUpdateOperationsInput | number
+  retrievedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
 export type IncidentMemoryRetrievalCreateWithoutMemoryInput = {
   requestId: string
   queryHash: string
@@ -681,6 +775,7 @@ export type IncidentMemoryRetrievalCreateWithoutMemoryInput = {
   rank: number
   score: number
   retrievedAt?: Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisCreateNestedManyWithoutMemoryRetrievalInput
   queryAnalysis: Prisma.IncidentEvidenceAnalysisCreateNestedOneWithoutMemoryRetrievalsInput
   embedding?: Prisma.IncidentMemoryEmbeddingCreateNestedOneWithoutRetrievalsInput
 }
@@ -694,6 +789,7 @@ export type IncidentMemoryRetrievalUncheckedCreateWithoutMemoryInput = {
   rank: number
   score: number
   retrievedAt?: Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisUncheckedCreateNestedManyWithoutMemoryRetrievalInput
 }
 
 export type IncidentMemoryRetrievalCreateOrConnectWithoutMemoryInput = {
@@ -729,6 +825,7 @@ export type IncidentMemoryRetrievalCreateWithoutEmbeddingInput = {
   rank: number
   score: number
   retrievedAt?: Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisCreateNestedManyWithoutMemoryRetrievalInput
   memory: Prisma.IncidentMemoryCreateNestedOneWithoutRetrievalsInput
   queryAnalysis: Prisma.IncidentEvidenceAnalysisCreateNestedOneWithoutMemoryRetrievalsInput
 }
@@ -741,6 +838,7 @@ export type IncidentMemoryRetrievalUncheckedCreateWithoutEmbeddingInput = {
   rank: number
   score: number
   retrievedAt?: Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisUncheckedCreateNestedManyWithoutMemoryRetrievalInput
 }
 
 export type IncidentMemoryRetrievalCreateOrConnectWithoutEmbeddingInput = {
@@ -787,6 +885,7 @@ export type IncidentMemoryRetrievalUpdateWithoutQueryAnalysisInput = {
   rank?: Prisma.IntFieldUpdateOperationsInput | number
   score?: Prisma.FloatFieldUpdateOperationsInput | number
   retrievedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisUpdateManyWithoutMemoryRetrievalNestedInput
   memory?: Prisma.IncidentMemoryUpdateOneRequiredWithoutRetrievalsNestedInput
   embedding?: Prisma.IncidentMemoryEmbeddingUpdateOneWithoutRetrievalsNestedInput
 }
@@ -800,6 +899,7 @@ export type IncidentMemoryRetrievalUncheckedUpdateWithoutQueryAnalysisInput = {
   rank?: Prisma.IntFieldUpdateOperationsInput | number
   score?: Prisma.FloatFieldUpdateOperationsInput | number
   retrievedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisUncheckedUpdateManyWithoutMemoryRetrievalNestedInput
 }
 
 export type IncidentMemoryRetrievalUncheckedUpdateManyWithoutQueryAnalysisInput = {
@@ -831,6 +931,7 @@ export type IncidentMemoryRetrievalUpdateWithoutMemoryInput = {
   rank?: Prisma.IntFieldUpdateOperationsInput | number
   score?: Prisma.FloatFieldUpdateOperationsInput | number
   retrievedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisUpdateManyWithoutMemoryRetrievalNestedInput
   queryAnalysis?: Prisma.IncidentEvidenceAnalysisUpdateOneRequiredWithoutMemoryRetrievalsNestedInput
   embedding?: Prisma.IncidentMemoryEmbeddingUpdateOneWithoutRetrievalsNestedInput
 }
@@ -844,6 +945,7 @@ export type IncidentMemoryRetrievalUncheckedUpdateWithoutMemoryInput = {
   rank?: Prisma.IntFieldUpdateOperationsInput | number
   score?: Prisma.FloatFieldUpdateOperationsInput | number
   retrievedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisUncheckedUpdateManyWithoutMemoryRetrievalNestedInput
 }
 
 export type IncidentMemoryRetrievalUncheckedUpdateManyWithoutMemoryInput = {
@@ -874,6 +976,7 @@ export type IncidentMemoryRetrievalUpdateWithoutEmbeddingInput = {
   rank?: Prisma.IntFieldUpdateOperationsInput | number
   score?: Prisma.FloatFieldUpdateOperationsInput | number
   retrievedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisUpdateManyWithoutMemoryRetrievalNestedInput
   memory?: Prisma.IncidentMemoryUpdateOneRequiredWithoutRetrievalsNestedInput
   queryAnalysis?: Prisma.IncidentEvidenceAnalysisUpdateOneRequiredWithoutMemoryRetrievalsNestedInput
 }
@@ -886,6 +989,7 @@ export type IncidentMemoryRetrievalUncheckedUpdateWithoutEmbeddingInput = {
   rank?: Prisma.IntFieldUpdateOperationsInput | number
   score?: Prisma.FloatFieldUpdateOperationsInput | number
   retrievedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  assessments?: Prisma.IncidentRootCauseAnalysisUncheckedUpdateManyWithoutMemoryRetrievalNestedInput
 }
 
 export type IncidentMemoryRetrievalUncheckedUpdateManyWithoutEmbeddingInput = {
@@ -899,6 +1003,35 @@ export type IncidentMemoryRetrievalUncheckedUpdateManyWithoutEmbeddingInput = {
 }
 
 
+/**
+ * Count Type IncidentMemoryRetrievalCountOutputType
+ */
+
+export type IncidentMemoryRetrievalCountOutputType = {
+  assessments: number
+}
+
+export type IncidentMemoryRetrievalCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  assessments?: boolean | IncidentMemoryRetrievalCountOutputTypeCountAssessmentsArgs
+}
+
+/**
+ * IncidentMemoryRetrievalCountOutputType without action
+ */
+export type IncidentMemoryRetrievalCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the IncidentMemoryRetrievalCountOutputType
+   */
+  select?: Prisma.IncidentMemoryRetrievalCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * IncidentMemoryRetrievalCountOutputType without action
+ */
+export type IncidentMemoryRetrievalCountOutputTypeCountAssessmentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.IncidentRootCauseAnalysisWhereInput
+}
+
 
 export type IncidentMemoryRetrievalSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   requestId?: boolean
@@ -910,9 +1043,11 @@ export type IncidentMemoryRetrievalSelect<ExtArgs extends runtime.Types.Extensio
   rank?: boolean
   score?: boolean
   retrievedAt?: boolean
+  assessments?: boolean | Prisma.IncidentMemoryRetrieval$assessmentsArgs<ExtArgs>
   memory?: boolean | Prisma.IncidentMemoryDefaultArgs<ExtArgs>
   queryAnalysis?: boolean | Prisma.IncidentEvidenceAnalysisDefaultArgs<ExtArgs>
   embedding?: boolean | Prisma.IncidentMemoryRetrieval$embeddingArgs<ExtArgs>
+  _count?: boolean | Prisma.IncidentMemoryRetrievalCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["incidentMemoryRetrieval"]>
 
 export type IncidentMemoryRetrievalSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -959,9 +1094,11 @@ export type IncidentMemoryRetrievalSelectScalar = {
 
 export type IncidentMemoryRetrievalOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"requestId" | "memoryId" | "queryAnalysisId" | "queryHash" | "retrieverVersion" | "embeddingVersion" | "rank" | "score" | "retrievedAt", ExtArgs["result"]["incidentMemoryRetrieval"]>
 export type IncidentMemoryRetrievalInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  assessments?: boolean | Prisma.IncidentMemoryRetrieval$assessmentsArgs<ExtArgs>
   memory?: boolean | Prisma.IncidentMemoryDefaultArgs<ExtArgs>
   queryAnalysis?: boolean | Prisma.IncidentEvidenceAnalysisDefaultArgs<ExtArgs>
   embedding?: boolean | Prisma.IncidentMemoryRetrieval$embeddingArgs<ExtArgs>
+  _count?: boolean | Prisma.IncidentMemoryRetrievalCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type IncidentMemoryRetrievalIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   memory?: boolean | Prisma.IncidentMemoryDefaultArgs<ExtArgs>
@@ -977,6 +1114,7 @@ export type IncidentMemoryRetrievalIncludeUpdateManyAndReturn<ExtArgs extends ru
 export type $IncidentMemoryRetrievalPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "IncidentMemoryRetrieval"
   objects: {
+    assessments: Prisma.$IncidentRootCauseAnalysisPayload<ExtArgs>[]
     memory: Prisma.$IncidentMemoryPayload<ExtArgs>
     queryAnalysis: Prisma.$IncidentEvidenceAnalysisPayload<ExtArgs>
     embedding: Prisma.$IncidentMemoryEmbeddingPayload<ExtArgs> | null
@@ -1385,6 +1523,7 @@ readonly fields: IncidentMemoryRetrievalFieldRefs;
  */
 export interface Prisma__IncidentMemoryRetrievalClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  assessments<T extends Prisma.IncidentMemoryRetrieval$assessmentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.IncidentMemoryRetrieval$assessmentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IncidentRootCauseAnalysisPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   memory<T extends Prisma.IncidentMemoryDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.IncidentMemoryDefaultArgs<ExtArgs>>): Prisma.Prisma__IncidentMemoryClient<runtime.Types.Result.GetResult<Prisma.$IncidentMemoryPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   queryAnalysis<T extends Prisma.IncidentEvidenceAnalysisDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.IncidentEvidenceAnalysisDefaultArgs<ExtArgs>>): Prisma.Prisma__IncidentEvidenceAnalysisClient<runtime.Types.Result.GetResult<Prisma.$IncidentEvidenceAnalysisPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   embedding<T extends Prisma.IncidentMemoryRetrieval$embeddingArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.IncidentMemoryRetrieval$embeddingArgs<ExtArgs>>): Prisma.Prisma__IncidentMemoryEmbeddingClient<runtime.Types.Result.GetResult<Prisma.$IncidentMemoryEmbeddingPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
@@ -1824,6 +1963,30 @@ export type IncidentMemoryRetrievalDeleteManyArgs<ExtArgs extends runtime.Types.
    * Limit how many IncidentMemoryRetrievals to delete.
    */
   limit?: number
+}
+
+/**
+ * IncidentMemoryRetrieval.assessments
+ */
+export type IncidentMemoryRetrieval$assessmentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the IncidentRootCauseAnalysis
+   */
+  select?: Prisma.IncidentRootCauseAnalysisSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the IncidentRootCauseAnalysis
+   */
+  omit?: Prisma.IncidentRootCauseAnalysisOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.IncidentRootCauseAnalysisInclude<ExtArgs> | null
+  where?: Prisma.IncidentRootCauseAnalysisWhereInput
+  orderBy?: Prisma.IncidentRootCauseAnalysisOrderByWithRelationInput | Prisma.IncidentRootCauseAnalysisOrderByWithRelationInput[]
+  cursor?: Prisma.IncidentRootCauseAnalysisWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.IncidentRootCauseAnalysisScalarFieldEnum | Prisma.IncidentRootCauseAnalysisScalarFieldEnum[]
 }
 
 /**

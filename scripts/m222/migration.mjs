@@ -50,7 +50,7 @@ export async function verifyRecoveryUpgrade({ exec, app, db }) {
     await client.query(await readFile(new URL("./migration-fixture.sql", import.meta.url), "utf8"));
 
     const recoveryOutboxFields = ["collectionAttempts", "collectionRepairAttempts", "collectionClaimToken", "collectionLeaseExpiresAt"];
-    const recoveryStageFields = ["failureCount", "recoveredAt"];
+    const recoveryStageFields = ["failureCount", "recoveredAt", "rcaRequestHash"];
     const readRecords = async (excludedOutbox = [], excludedStage = []) => (await client.query(`
       SELECT 'context' AS kind, to_jsonb(context) AS record FROM "IncidentContext" context
       UNION ALL
@@ -87,7 +87,8 @@ export async function verifyRecoveryUpgrade({ exec, app, db }) {
       SELECT
         (SELECT count(*)::int FROM "Outbox" WHERE "collectionAttempts" = 0 AND "collectionRepairAttempts" = 0
           AND "collectionClaimToken" IS NULL AND "collectionLeaseExpiresAt" IS NULL) AS outbox,
-        (SELECT count(*)::int FROM "IncidentPipelineStage" WHERE "failureCount" = 0 AND "recoveredAt" IS NULL) AS stages
+        (SELECT count(*)::int FROM "IncidentPipelineStage" WHERE "failureCount" = 0 AND "recoveredAt" IS NULL
+          AND "rcaRequestHash" IS NULL) AS stages
     `);
     assert.deepEqual(defaults, [{ outbox: 2, stages: 3 }]);
     await prisma("migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema.prisma", "--exit-code");

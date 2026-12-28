@@ -6,7 +6,7 @@ import { conflictingSignals, readSignals, SOURCES } from "../remediation/signals
 import { symptomIdentity } from "./verified.js";
 
 // Query evidence comes from the stored analysis, never from search terms or a caller-supplied fingerprint.
-export async function queryEvidence(tx, id, now) {
+export async function queryEvidence(tx, id, now, includePair = false) {
   const row = await tx.incidentEvidenceAnalysis.findUniqueOrThrow({
     where: { id },
     include: { context: { include: { incident: { select: {
@@ -32,7 +32,9 @@ export async function queryEvidence(tx, id, now) {
   try {
     const rebuilt = processEvidence(context, row.configuration);
     if (row.processorVersion !== rebuilt.processorVersion || row.inputHash !== rebuilt.inputHash ||
-        digest(result) !== digest(rebuilt.result)) return { reason: "EVIDENCE_CHANGED" };
+        digest(result) !== digest(rebuilt.result) || digest(row.aiContext) !== digest(rebuilt.aiContext)) {
+      return { reason: "EVIDENCE_CHANGED" };
+    }
     const signals = readSignals(context, result, row.configuration.slowTraceMs);
     if (signals.missingPointer || signals.scrapesDown.length || conflictingSignals(signals).length ||
         (signals.errors.length && signals.latency.length)) return { reason: "CONFLICTING_EVIDENCE" };
@@ -47,13 +49,21 @@ export async function queryEvidence(tx, id, now) {
     const metrics = observations.filter(item => item.source === "metrics" &&
       item.latestAt >= item.time && item.latestAt <= windowEnd &&
       series.get(item.refs[1])?.overall.latest > symptoms.threshold);
-    const pair = observations.some(item => item.source !== "metrics" &&
-      metrics.some(metric => Math.abs(metric.time - item.time) <= policy.maximumCorroborationMs));
+    let pair;
+    for (const event of observations) {
+      if (event.source === "metrics") continue;
+      const metric = metrics.find(item => Math.abs(item.time - event.time) <= policy.maximumCorroborationMs);
+      if (metric) {
+        pair = [metric, event];
+        break;
+      }
+    }
     const complete = context.status === "COMPLETE" && !result.omittedFindings &&
       SOURCES.every(source => completeCoverage(result.coverage[source])) &&
       !result.limitations.some(code => /unverified_source_window|legacy_evidence_excluded/.test(code));
     return {
-      incidentId, kind, inputHash: row.inputHash, corroborated: pair && complete,
+      incidentId, kind, inputHash: row.inputHash, corroborated: Boolean(pair && complete),
+      ...(includePair && { pair, aiContext: rebuilt.aiContext }),
       fingerprint: metrics.length ? fingerprint : null,
     };
   } catch {

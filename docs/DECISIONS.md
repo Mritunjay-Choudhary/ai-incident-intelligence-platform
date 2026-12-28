@@ -1,5 +1,12 @@
 # Architecture decisions
 
+## Milestone 24.3
+
+- Make retrieval an optional leased stage. Commit the search, hits and successor together so a failed publication is retryable. A negative decision still has a durable identity and keeps the standard RCA path available.
+- Use only the highest ranked compatible memory. A larger context would increase input cost and the opportunity for conflicting or malicious data. Project bounded measurements into the assisted prompt and reserve citation IDs for current observations. [Assessment rules](ARCHITECTURE.md#memory-assisted-rca)
+- Require independent current corroboration and verified historical recovery for provider bypass. Build a new assessment with a deliberately narrow conclusion about symptoms. A previous recovery cannot establish the current cause or confer permission to act.
+- Recheck eligibility before admission and pin the dispatched request hash with its quota reservation. After an ambiguous dispatch a new owner must reconcile the admitted identity. Revocation blocks subsequent use in remediation while preserving the original audit and request charge.
+
 ## Milestone 24.2
 
 - Use an explicitly provisioned Node runtime on the private host. Keeping native inference dependencies out of the Alpine ingestion image preserves startup and the existing worker when models are absent. A short-lived subprocess bounds inference time at the cost of model startup per item.

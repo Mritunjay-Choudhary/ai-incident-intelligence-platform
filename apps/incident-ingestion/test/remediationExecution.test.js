@@ -13,6 +13,9 @@ import { PrismaClient } from "../dist/generated/prisma/client.js";
 import { createFaultControls, registerRemediationFaultRoutes } from "../../simulator/payment-service/src/faults.js";
 import { remediationFixture } from "../fixtures/remediation.js";
 import { evaluateMemory, exerciseJobs, exerciseRetrieval } from "../fixtures/memory.js";
+import {
+  exerciseAssistedRca, exerciseFallback, exerciseReuse, exerciseRevalidation, exerciseUncertainRca,
+} from "../fixtures/memoryPipeline.js";
 import { digest } from "../src/analysis/identity.js";
 import { claimEmbedding } from "../src/memory/embeddings.js";
 import { compatibleMemory, recordVerifiedMemory } from "../src/memory/verified.js";
@@ -177,6 +180,16 @@ test("memory jobs fence duplicate workers, retry failures and recover after inte
   async () => exerciseJobs(prisma, capture));
 test("hybrid search verifies evidence, ranks deterministically and audits failures and exclusions",
   async () => exerciseRetrieval(prisma, capture));
+test("pipeline fences retrieval and reuses only verified history with new current citations and no execution",
+  async () => exerciseReuse(prisma, capture));
+test("pipeline supplies a bounded historical comparison and charges only the assisted provider request",
+  async () => exerciseAssistedRca(prisma, capture));
+test("novel, conflicting and invalidated matches follow the standard provider path",
+  async () => exerciseFallback(prisma, capture));
+test("invalidation and owner loss after RAG dispatch cannot change identity or refund uncertain attempts",
+  async () => exerciseUncertainRca(prisma, capture));
+test("retrieval errors, stale evidence and invalidation at quota admission fall back to fresh RCA",
+  async () => exerciseRevalidation(prisma, capture));
 
 test("applies both catalog actions with exact approval and independently verifies fresh recovery", async () => {
   for (const name of ["http-errors", "latency"]) {

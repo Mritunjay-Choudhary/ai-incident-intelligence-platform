@@ -1921,6 +1921,10 @@ export type IncidentEvidenceAnalysisScalarFieldEnum = (typeof IncidentEvidenceAn
 
 
 export const IncidentRootCauseAnalysisScalarFieldEnum = {
+  assessmentMode: 'assessmentMode',
+  memorySearchId: 'memorySearchId',
+  memoryId: 'memoryId',
+  memoryHash: 'memoryHash',
   id: 'id',
   evidenceAnalysisId: 'evidenceAnalysisId',
   requestHash: 'requestHash',
@@ -1957,6 +1961,7 @@ export type RcaRequestBudgetScalarFieldEnum = (typeof RcaRequestBudgetScalarFiel
 
 
 export const IncidentPipelineStageScalarFieldEnum = {
+  rcaRequestHash: 'rcaRequestHash',
   id: 'id',
   incidentId: 'incidentId',
   collectionId: 'collectionId',

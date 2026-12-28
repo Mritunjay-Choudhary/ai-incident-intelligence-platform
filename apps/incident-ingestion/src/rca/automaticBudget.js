@@ -28,6 +28,12 @@ export async function startAutomaticRca(prisma, where, dispatchMs, attempts, lim
       });
       return { started: false };
     }
+    if (limits.selection && !await limits.validateAdmission(tx)) {
+      const rejected = await table.updateMany({
+        where, data: { state: "FAILED", failureCode: "memory_ineligible", claimToken: null, leaseExpiresAt: null },
+      });
+      return rejected.count ? { deferred: { state: "RETRY_FRESH" } } : { started: false };
+    }
     const now = await databaseNow(tx);
     const day = new Date(Math.floor(now.getTime() / dayMs) * dayMs);
     const active = await table.count({
@@ -57,6 +63,7 @@ export async function startAutomaticRca(prisma, where, dispatchMs, attempts, lim
       data: { state: "IN_FLIGHT", automatic: true, leaseExpiresAt },
     });
     if (!started.count) return { started: false };
+    if (limits.bindDispatch) await limits.bindDispatch(tx, where.requestHash);
     // Reserve the maximum HTTP attempt count before calling the provider. A
     // crash or ambiguous provider outcome never refunds request capacity.
     await tx.rcaRequestBudget.upsert({

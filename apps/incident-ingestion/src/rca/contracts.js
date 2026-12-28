@@ -1,5 +1,7 @@
 export const INPUT_VERSION = 1;
 export const PROMPT_VERSION = "1.2.0";
+export const RAG_PROMPT_VERSION = "rag-1.0.0";
+export const REUSE_PROMPT_VERSION = "reuse-1.0.0";
 export const SCHEMA_VERSION = "1.0.0";
 export const ASSESSMENTS = ["INSUFFICIENT", "OBSERVATIONS", "HYPOTHESES", "SUPPORTED"];
 export const STATES = ["RESERVED", "IN_FLIGHT", "COMPLETED", "FAILED", "UNCERTAIN"];
@@ -23,8 +25,10 @@ export const RCA_SCHEMA = object({
   recommendedInvestigations: list(string, 6, 1),
 });
 
-// buildPrompt(aiContext, { maxInputTokens, countTokens? }) returns
+// buildPrompt(aiContext, { maxInputTokens, countTokens?, history? }) returns
 // { instructions, input (JSON string), evidenceMap, budget }.
+// history is a single historical comparison { kind, before, after, requests }.
+// It is projected separately and never receives an evidence ID.
 // evidenceMap[E1..En] = { path (aiContext pointer), refs (snapshot pointers), source }
 // source is metrics, logs, traces or correlation. Only sent observations get IDs.
 // validateResult(value, prompt) throws on failure and returns the validated object.

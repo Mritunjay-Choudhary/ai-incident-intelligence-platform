@@ -216,6 +216,8 @@ export function buildRemediationPlan(rca, latestFiringAlertAt, now, overrides) {
   const inputState = {
     incident, currentCollection, matchingSources, limitations,
     rca: { id: rca.id, requestHash: rca.requestHash, promptVersion: rca.promptVersion ?? null,
+      ...(rca.memoryId && { assessmentMode: rca.assessmentMode, memorySearchId: rca.memorySearchId,
+        memoryId: rca.memoryId, memoryHash: rca.memoryHash }),
       assessment: rca.result.assessment,
       revision: digest({ result: rca.result, evidenceMap: rca.evidenceMap, budget: rca.budget }) },
     evidence: { id: analysis.id, processorVersion: analysis.processorVersion, inputHash: analysis.inputHash,

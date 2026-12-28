@@ -4,8 +4,10 @@ import { PROCESSOR_VERSION } from "../analysis/contracts.js";
 import { digest } from "../analysis/identity.js";
 import { processCollection } from "../analysis/persistence.js";
 import { fromEnvironment } from "../rca/config.js";
-import { INPUT_VERSION, PROMPT_VERSION, SCHEMA_VERSION } from "../rca/contracts.js";
-import { runRca } from "../rca/execute.js";
+import { INPUT_VERSION, PROMPT_VERSION, RAG_PROMPT_VERSION, REUSE_PROMPT_VERSION, SCHEMA_VERSION } from "../rca/contracts.js";
+import { reconcileDispatch, runRca } from "../rca/execute.js";
+import { reuseAssessment, selectAssessment } from "../rca/memory.js";
+import { retrieveMemory, retrieverVersion } from "../memory/retrieval.js";
 import { createGeminiProvider } from "../rca/gemini.js";
 import { createOpenAIProvider } from "../rca/openai.js";
 import { CATALOG_VERSION, ENGINE_VERSION, POLICY_VERSION } from "../remediation/catalog.js";
@@ -13,6 +15,7 @@ import { recommendRemediation } from "../remediation/persistence.js";
 
 const versions = {
   ANALYSIS: digest({ processor: PROCESSOR_VERSION }),
+  RETRIEVAL: digest({ retrieverVersion, RAG_PROMPT_VERSION, REUSE_PROMPT_VERSION }),
   RCA: digest({ input: INPUT_VERSION, prompt: PROMPT_VERSION, schema: SCHEMA_VERSION }),
   RECOMMENDATION: digest({ engine: ENGINE_VERSION, policy: POLICY_VERSION, catalog: CATALOG_VERSION }),
 };
@@ -36,10 +39,13 @@ export function pipelineConfiguration(env) {
   };
   if (env.AUTO_RCA_ENABLED !== "true") return { ...processing, enabled: false, concurrency: 1 };
   const settings = fromEnvironment(env);
+  const profile = env.REMEDIATION_TARGET_PROFILE ?? "local";
+  const memoryEnabled = env.INCIDENT_MEMORY_ENABLED === "true" && ["local", "compose"].includes(profile);
   const dailyRequestLimit = integer(env.AUTO_RCA_DAILY_REQUEST_LIMIT, 12, 10_000);
   if (dailyRequestLimit < settings.maxAttempts) throw new RangeError("Automatic RCA budget is below the attempt limit");
   return {
     ...processing,
+    ...(memoryEnabled && { memoryEnabled, profile }),
     enabled: true, dailyRequestLimit,
     concurrency: integer(env.AUTO_RCA_CONCURRENCY, 1, 8),
     provider: env.RCA_PROVIDER ?? "openai", settings,
@@ -68,7 +74,7 @@ export async function claimPipelineStage(prisma, signal) {
     `;
     if (!candidate || signal?.aborted) return null;
     // A recovered RCA claim can outlive the provider's bounded dispatch lease.
-    const leaseSeconds = candidate.kind === "RCA" ? 450 : 30;
+    const leaseSeconds = candidate.kind === "RCA" ? 450 : candidate.kind === "RETRIEVAL" ? 60 : 30;
     const claimToken = randomUUID();
     await tx.$executeRaw`
       UPDATE "IncidentPipelineStage"
@@ -94,11 +100,11 @@ async function ownedStage(tx, stage) {
   if (!stage.claimToken) return undefined;
   const [owned] = await tx.$queryRaw`
     WITH locked AS MATERIALIZED (
-      SELECT "availableAt" FROM "IncidentPipelineStage"
+      SELECT "availableAt", "rcaRequestHash" FROM "IncidentPipelineStage"
       WHERE "id" = ${stage.id} AND "state" = 'PROCESSING' AND "claimToken" = ${stage.claimToken}::uuid
       FOR UPDATE
     )
-    SELECT clock_timestamp() AS now FROM locked WHERE "availableAt" > clock_timestamp() AT TIME ZONE 'UTC'
+    SELECT clock_timestamp() AS now, "rcaRequestHash" FROM locked WHERE "availableAt" > clock_timestamp() AT TIME ZONE 'UTC'
   `;
   return owned;
 }
@@ -118,7 +124,7 @@ export async function recoverPipelineStage(prisma, id, expectedAttempts) {
   const now = new Date();
   const { count } = await prisma.incidentPipelineStage.updateMany({
     where: {
-      id, attempts: expectedAttempts, kind: { in: ["ANALYSIS", "RECOMMENDATION"] },
+      id, attempts: expectedAttempts, kind: { in: ["ANALYSIS", "RETRIEVAL", "RECOMMENDATION"] },
       state: "FAILED", claimToken: null, resultId: null, failureCode: "stage_retries_exhausted", recoveredAt: null,
     },
     data: { state: "PENDING", availableAt: now, failureCode: null, failureCount: 0, recoveredAt: now },
@@ -132,21 +138,24 @@ function configuredProvider(name, env) {
     : createOpenAIProvider({ apiKey: env.OPENAI_API_KEY });
 }
 
-async function processRcaStage(prisma, stage, policy, env, providerFactory, exhausted) {
+async function processRetrieval(prisma, stage, policy, clock, exhausted) {
   if (!await ownedStage(prisma, stage)) return;
-  const { provider: name, settings } = stage.configuration;
-  let provider;
-  if (policy.enabled && !exhausted) {
-    try {
-      provider = providerFactory(name, env);
-    } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
-    }
-  }
-  const configured = provider?.name === name;
-  const canDispatch = configured && settings.maxAttempts <= policy.dailyRequestLimit;
-  const row = await runRca(prisma, stage.inputId, configured ? provider : { name }, settings, Date.now, {
-    allowDispatch: canDispatch,
+  const { profile, provider, settings } = stage.configuration;
+  const active = policy.enabled && policy.memoryEnabled && profile === policy.profile;
+  const abstain = exhausted ? "RETRIES_EXHAUSTED" : !active ? "MEMORY_DISABLED" : undefined;
+  await retrieveMemory(prisma, stage.inputId, { enabled: true, profile, clock, topK: 1 }, async (tx, decision) => {
+    // Throw to roll back the search and hits if this owner lost its lease during inference.
+    if (!await ownedStage(tx, stage)) throw new Error("Lost retrieval claim");
+    await finishStage(tx, stage, "COMPLETED", { resultId: decision.requestId });
+    await enqueuePipelineStage(tx, stage, "RCA", stage.inputId, {
+      provider, settings, profile, searchId: decision.requestId, memoryVersion: stage.version,
+    });
+  }, abstain);
+}
+
+async function processRcaStage(prisma, stage, policy, env, providerFactory, exhausted, clock) {
+  const { provider: name, settings, searchId, profile } = stage.configuration;
+  const automation = {
     dailyRequestLimit: policy.dailyRequestLimit,
     concurrency: policy.concurrency,
     ownsStage: (tx) => ownedStage(tx, stage),
@@ -159,7 +168,56 @@ async function processRcaStage(prisma, stage, policy, env, providerFactory, exha
         await enqueuePipelineStage(tx, stage, "RECOMMENDATION", result.id);
       }
     },
-  });
+  };
+  let selection, bound;
+  if (searchId) {
+    const route = await prisma.$transaction(async tx => {
+      const owned = await ownedStage(tx, stage);
+      if (!owned) return null;
+      if (owned.rcaRequestHash) return { bound: owned.rcaRequestHash };
+      if (!policy.enabled || !policy.memoryEnabled || profile !== policy.profile ||
+          stage.configuration.memoryVersion !== versions.RETRIEVAL || exhausted) return {};
+      const selected = await selectAssessment(tx, stage, clock());
+      if (!selected) return {};
+      if (selected.provenance.assessmentMode === "ASSISTED") return { selection: selected };
+      const reused = await reuseAssessment(tx, stage, selected);
+      if (!reused) return {};
+      if (!await ownedStage(tx, stage)) throw new Error("Lost reuse claim");
+      await automation.onTerminal(tx, reused);
+      return null;
+    }, { isolationLevel: "ReadCommitted" });
+    if (!route) return;
+    ({ selection, bound } = route);
+    automation.bindDispatch = async (tx, requestHash) => {
+      const owned = await ownedStage(tx, stage);
+      if (!owned || owned.rcaRequestHash) throw new Error("RCA dispatch already bound or expired");
+      await tx.incidentPipelineStage.update({ where: { id: stage.id }, data: { rcaRequestHash: requestHash } });
+    };
+  } else if (!await ownedStage(prisma, stage)) return;
+
+  let row;
+  if (bound) {
+    row = await reconcileDispatch(prisma, { ...stage, rcaRequestHash: bound }, automation);
+  } else {
+    let provider;
+    if (policy.enabled && !exhausted) {
+      try {
+        provider = providerFactory(name, env);
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+      }
+    }
+    const configured = provider?.name === name;
+    automation.allowDispatch = configured && settings.maxAttempts <= policy.dailyRequestLimit;
+    const run = options => runRca(prisma, stage.inputId, configured ? provider : { name }, settings, Date.now, options);
+    if (selection) {
+      row = await run({ ...automation, selection, validateAdmission: async tx => {
+        const current = await selectAssessment(tx, stage, clock());
+        return current && digest(current) === digest(selection);
+      } });
+    }
+    if (!row || row.state === "RETRY_FRESH") row = await run(automation);
+  }
   if (row.state === "SKIPPED" && (exhausted || policy.enabled)) {
     const failureCode = exhausted ? "stage_retries_exhausted" : "invalid_automatic_rca_configuration";
     await updateOwnedStage(prisma, stage, (tx) => finishStage(tx, stage, "FAILED", { failureCode }));
@@ -190,7 +248,10 @@ function recordStageFailure(prisma, stage, error, maxFailures) {
     const failureCount = stage.failureCount + 1;
     // RCA must inspect its durable reservation after hitting the dispatch
     // budget. Reconciliation uses the same identity with dispatch disabled.
-    if (failureCount >= maxFailures && stage.kind !== "RCA") {
+    // After retrieval exhausts its attempts, allow one publication of a
+    // no-match decision without rerunning search or inference.
+    const publishingFallback = stage.kind === "RETRIEVAL" && failureCount === maxFailures;
+    if (failureCount >= maxFailures && stage.kind !== "RCA" && !publishingFallback) {
       return finishStage(tx, stage, "FAILED", { failureCode: "stage_retries_exhausted", failureCount });
     }
     if (failureCount >= maxFailures + rcaReconciliationFailures && stage.kind === "RCA") {
@@ -203,7 +264,7 @@ function recordStageFailure(prisma, stage, error, maxFailures) {
 }
 
 export async function processPipelineStage(prisma, stage, {
-  policy = pipelineConfiguration(process.env), env = process.env, providerFactory = configuredProvider,
+  policy = pipelineConfiguration(process.env), env = process.env, providerFactory = configuredProvider, clock = Date.now,
 } = {}) {
   const maxFailures = policy.maxFailures ?? defaultMaxFailures;
   const exhausted = stage.failureCount >= maxFailures;
@@ -212,8 +273,12 @@ export async function processPipelineStage(prisma, stage, {
       await updateOwnedStage(prisma, stage, (tx) => finishStage(tx, stage, "FAILED", { failureCode: "processing_version_changed" }));
       return;
     }
+    if (stage.kind === "RETRIEVAL") {
+      await processRetrieval(prisma, stage, policy, clock, exhausted);
+      return;
+    }
     if (stage.kind === "RCA") {
-      await processRcaStage(prisma, stage, policy, env, providerFactory, exhausted);
+      await processRcaStage(prisma, stage, policy, env, providerFactory, exhausted, clock);
       return;
     }
     await prisma.$transaction(async (tx) => {
@@ -223,13 +288,17 @@ export async function processPipelineStage(prisma, stage, {
         return;
       }
       if (stage.kind === "RECOMMENDATION") {
-        const result = await recommendRemediation(prisma, stage.inputId, undefined, Date.now, tx);
+        const result = await recommendRemediation(prisma, stage.inputId, undefined, clock, tx);
         await finishStage(tx, stage, "COMPLETED", { resultId: result.id });
         return;
       }
       const analysis = await processCollection(prisma, stage.collectionId, {}, tx);
       await finishStage(tx, stage, "COMPLETED", { resultId: analysis.id });
       const { provider, settings, enabled } = policy;
+      if (enabled && policy.memoryEnabled && ["local", "compose"].includes(policy.profile)) {
+        await enqueuePipelineStage(tx, stage, "RETRIEVAL", analysis.id, { provider, settings, profile: policy.profile });
+        return;
+      }
       const skipped = { state: "SKIPPED", availableAt: null, failureCode: "automatic_rca_disabled" };
       await enqueuePipelineStage(tx, stage, "RCA", analysis.id, enabled ? { provider, settings } : {},
         enabled ? {} : skipped);

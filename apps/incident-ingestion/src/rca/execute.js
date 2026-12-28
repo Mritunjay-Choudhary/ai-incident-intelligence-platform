@@ -4,7 +4,7 @@ import { digest } from "../analysis/identity.js";
 import { isUuid } from "../analysis/process.js";
 import { databaseNow, lockRcaRequest, startAutomaticRca } from "./automaticBudget.js";
 import { configuration } from "./config.js";
-import { INPUT_VERSION, PROMPT_VERSION, SCHEMA_VERSION, RCA_SCHEMA, ProviderError, tokenUsage } from "./contracts.js";
+import { INPUT_VERSION, PROMPT_VERSION, RAG_PROMPT_VERSION, SCHEMA_VERSION, RCA_SCHEMA, ProviderError, tokenUsage } from "./contracts.js";
 import { buildPrompt, validateResult } from "./prompt.js";
 
 const reservationMs = 30000;
@@ -133,6 +133,23 @@ async function finish(prisma, owner, outcome, clock, automation) {
   return persist({ state: "UNCERTAIN", failureCode: "persistence_unknown", attempts, usage });
 }
 
+// The stage records the admitted identity in the quota transaction. A replacement
+// must observe that identity even if evidence, memory or worker settings changed.
+export async function reconcileDispatch(prisma, stage, automation) {
+  const requestHash = stage.rcaRequestHash;
+  const now = await databaseNow(prisma);
+  await reserve(prisma.incidentRootCauseAnalysis, { requestHash }, () => now.getTime(), false);
+  return prisma.$transaction(async tx => {
+    const publish = await automation.ownsStage(tx);
+    const row = await tx.incidentRootCauseAnalysis.findUniqueOrThrow({ where: { requestHash } });
+    if (row.evidenceAnalysisId !== stage.inputId || row.state === "RESERVED") {
+      throw new Error("Invalid dispatched RCA identity");
+    }
+    if (publish && terminalStates.has(row.state)) await automation.onTerminal(tx, row);
+    return row;
+  });
+}
+
 export async function runRca(prisma, evidenceAnalysisId, provider, options, clock = Date.now, automation) {
   if (!isUuid(evidenceAnalysisId)) throw new TypeError("Expected an evidence analysis UUID");
   const allowDispatch = automation?.allowDispatch !== false;
@@ -151,13 +168,28 @@ export async function runRca(prisma, evidenceAnalysisId, provider, options, cloc
     throw new TypeError("Incompatible evidence analysis");
   }
 
-  const prompt = buildPrompt(aiContext, {
+  const limits = {
     maxInputTokens: settings.maxInputTokens,
     countTokens: settings.tokenizer === "o200k_base" ? countTokens : undefined,
-  });
+  };
+  let prompt = buildPrompt(aiContext, limits);
+  const selection = automation?.selection;
+  if (selection) {
+    if (selection.provenance.assessmentMode !== "ASSISTED" || !automation.validateAdmission ||
+        digest(selection.current.aiContext) !== digest(aiContext)) return { state: "RETRY_FRESH" };
+    try {
+      const assisted = buildPrompt(aiContext, { ...limits, history: selection.history });
+      if (assisted.budget.omittedObservations > prompt.budget.omittedObservations) return { state: "RETRY_FRESH" };
+      prompt = assisted;
+    } catch (error) {
+      if (error instanceof TypeError || error instanceof RangeError) return { state: "RETRY_FRESH" };
+      throw error;
+    }
+  }
   const request = {
     evidenceAnalysisId: row.id, provider: provider.name, model: settings.model,
-    inputVersion: INPUT_VERSION, promptVersion: PROMPT_VERSION, schemaVersion: SCHEMA_VERSION,
+    inputVersion: INPUT_VERSION, promptVersion: selection ? RAG_PROMPT_VERSION : PROMPT_VERSION,
+    schemaVersion: SCHEMA_VERSION, ...selection?.provenance,
     configuration: settings, evidenceMap: prompt.evidenceMap, budget: prompt.budget,
   };
   const requestHash = digest({

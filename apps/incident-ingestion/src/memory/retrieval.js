@@ -5,7 +5,7 @@ import { compatibleMemory, embeddingVersion } from "./verified.js";
 import { queryEvidence } from "./evidence.js";
 import { dimensions, documents, localEmbed, model, origin, provider, trustedKind, vectorLiteral } from "./space.js";
 
-const retrieverVersion = "hybrid-1";
+export const retrieverVersion = "hybrid-1";
 const prompts = {
   error: "Server errors on POST payment requests, rising HTTP 5xx rate",
   latency: "Increased p95 response time on POST payment requests, slow checkout",
@@ -96,13 +96,34 @@ async function decide(tx, scope, query, text, vector, topK) {
 
 export async function retrieveMemory(prisma, queryAnalysisId, {
   enabled = false, profile = "local", topK = 3, description, embed = localEmbed, clock = Date.now,
-} = {}) {
+} = {}, handoff, abstain) {
   if (enabled !== true) return noMatch("DISABLED");
   if (!isUuid(queryAnalysisId) || !Number.isInteger(topK) || topK < 1 || topK > 10 ||
       (description !== undefined && (typeof description !== "string" || !/^[ a-zA-Z0-9.,'-]{1,256}$/.test(description) ||
         !/[a-z]{2}/i.test(description)))) return noMatch("INVALID_QUERY");
   const scope = compatibleMemory(profile);
   const requestId = randomUUID();
+  let publishing = false;
+  async function publish(tx, queryHash, vectorStatus, { candidates, ...result }) {
+    publishing = true;
+    const identity = { requestId, queryAnalysisId, queryHash, retrieverVersion };
+    await tx.incidentMemorySearch.create({ data: {
+      ...identity, profile, embeddingVersion, provider, model, vectorStatus, topK, candidates,
+      classification: result.classification, reason: result.reason,
+    } });
+    if (result.matches.length) await tx.incidentMemoryRetrieval.createMany({
+      data: result.matches.map(({ memoryId, rank, score, cosine }) => ({
+        ...identity, memoryId, rank, score, embeddingVersion: cosine === null ? null : embeddingVersion,
+      })),
+    });
+    const decision = { requestId, ...result, vectorStatus };
+    await handoff?.(tx, decision);
+    return decision;
+  }
+  const fallback = reason => prisma.$transaction(tx => publish(tx,
+    digest({ queryAnalysisId, profile, topK, retrieverVersion, reason }), "NOT_REQUESTED",
+    { ...noMatch(reason), candidates: [] }), transaction);
+  if (abstain && handoff) return fallback(abstain);
   try {
     const initial = await prisma.$transaction(tx => queryEvidence(tx, queryAnalysisId, clock()), transaction);
     const text = description ?? prompts[initial.kind] ?? "";
@@ -124,20 +145,13 @@ export async function retrieveMemory(prisma, queryAnalysisId, {
       const current = await queryEvidence(tx, queryAnalysisId, clock());
       const query = digest(initial) === digest(current) ? current : { reason: "EVIDENCE_CHANGED" };
       const queryHash = digest({ queryAnalysisId, query, text, profile, topK, retrieverVersion });
-      const { candidates, ...result } = await decide(tx, scope, query, text, vector, topK);
-      const identity = { requestId, queryAnalysisId, queryHash, retrieverVersion };
-      await tx.incidentMemorySearch.create({ data: {
-        ...identity, profile, embeddingVersion, provider, model, vectorStatus, topK, candidates,
-        classification: result.classification, reason: result.reason,
-      } });
-      if (result.matches.length) await tx.incidentMemoryRetrieval.createMany({
-        data: result.matches.map(({ memoryId, rank, score, cosine }) => ({
-          ...identity, memoryId, rank, score, embeddingVersion: cosine === null ? null : embeddingVersion,
-        })),
-      });
-      return { requestId, ...result, vectorStatus };
+      return publish(tx, queryHash, vectorStatus, await decide(tx, scope, query, text, vector, topK));
     }, transaction);
   } catch (error) {
+    if (handoff) {
+      if (publishing) throw error;
+      return fallback("RETRIEVAL_FAILED");
+    }
     return noMatch(error?.code === "P2025" ? "ANALYSIS_UNAVAILABLE" : "DATABASE_UNAVAILABLE");
   }
 }

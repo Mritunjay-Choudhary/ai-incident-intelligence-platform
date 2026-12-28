@@ -196,6 +196,11 @@ enum RootCauseExecutionState {
 
 model IncidentRootCauseAnalysis {
   memories IncidentMemory[]
+  assessmentMode     String @default("FRESH")
+  memorySearchId     String? @db.Uuid
+  memoryId           String? @db.Uuid
+  memoryHash         String? @db.Char(64)
+  memoryRetrieval    IncidentMemoryRetrieval? @relation(fields: [memorySearchId, memoryId], references: [requestId, memoryId], onDelete: Restrict)
   id                 String                  @id @default(uuid()) @db.Uuid
   evidenceAnalysisId String                  @db.Uuid
   requestHash        String                  @unique @db.Char(64)
@@ -235,6 +240,7 @@ enum IncidentPipelineStageKind {
   ANALYSIS
   RCA
   RECOMMENDATION
+  RETRIEVAL
 }
 
 enum IncidentPipelineStageState {
@@ -248,6 +254,7 @@ enum IncidentPipelineStageState {
 }
 
 model IncidentPipelineStage {
+  rcaRequestHash String? @db.Char(64)
   id            String                     @id @db.Char(64)
   incidentId    String                     @db.Uuid
   collectionId  String                     @db.Uuid
@@ -429,6 +436,7 @@ model IncidentMemoryEmbedding {
 }
 
 model IncidentMemoryRetrieval {
+  assessments        IncidentRootCauseAnalysis[]
   requestId          String @db.Uuid
   memoryId           String @db.Uuid
   queryAnalysisId    String @db.Uuid

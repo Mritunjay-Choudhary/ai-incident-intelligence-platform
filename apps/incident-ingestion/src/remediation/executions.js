@@ -74,10 +74,10 @@ export function remediationExecutions(prisma, controller, clock = Date.now) {
       requireBinding(existing, controller.profile);
       return existing;
     }
-    await prisma.$transaction((tx) => currentCandidate(tx, planId, action, clock()), serializable);
+    await prisma.$transaction((tx) => currentCandidate(tx, planId, action, clock(), controller.profile), serializable);
     const fault = await controller.readFault(action);
     return prisma.$transaction(async (tx) => {
-      const candidate = await currentCandidate(tx, planId, action, clock());
+      const candidate = await currentCandidate(tx, planId, action, clock(), controller.profile);
       const now = clock();
       const row = {
         id, planId, planInputHash: candidate.plan.inputHash, action, target: TARGET, profile: controller.profile,
@@ -111,7 +111,7 @@ export function remediationExecutions(prisma, controller, clock = Date.now) {
       const current = await load(id, tx);
       if (current.state !== "REQUESTED") return current;
       if (expired(current, clock())) return move(tx, current, "EXPIRED", operator, clock());
-      const candidate = await currentCandidate(tx, current.planId, current.action, clock());
+      const candidate = await currentCandidate(tx, current.planId, current.action, clock(), controller.profile);
       if (candidate.plan.inputHash !== current.planInputHash) throw new RemediationError("PLAN_IDENTITY_CHANGED");
       const now = clock();
       if (expired(current, now)) return move(tx, current, "EXPIRED", operator, now);
@@ -157,7 +157,7 @@ export function remediationExecutions(prisma, controller, clock = Date.now) {
   async function preflight(row, operator) {
     try {
       const candidate = await prisma.$transaction((tx) =>
-        currentCandidate(tx, row.planId, row.action, clock()), serializable);
+        currentCandidate(tx, row.planId, row.action, clock(), controller.profile), serializable);
       if (candidate.plan.inputHash !== row.planInputHash) throw new RemediationError("PLAN_IDENTITY_CHANGED");
       const fault = await controller.readFault(row.action);
       validateFault(row, candidate, fault, clock());
@@ -179,7 +179,7 @@ export function remediationExecutions(prisma, controller, clock = Date.now) {
       let now = clock();
       if (expired(current, now)) return { row: await move(tx, current, "EXPIRED", operator, now) };
       try {
-        const candidate = await currentCandidate(tx, current.planId, current.action, now);
+        const candidate = await currentCandidate(tx, current.planId, current.action, now, controller.profile);
         now = clock();
         if (expired(current, now)) return { row: await move(tx, current, "EXPIRED", operator, now) };
         if (candidate.plan.inputHash !== current.planInputHash) throw new RemediationError("PLAN_IDENTITY_CHANGED");

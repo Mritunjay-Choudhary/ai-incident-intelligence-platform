@@ -108,6 +108,8 @@ services:
     environment:
       REDIS_URL: redis://redis:6379
       DATABASE_POOL_MAX: ${WORKER_DATABASE_POOL_MAX:-6}
+      INCIDENT_MEMORY_ENABLED: ${INCIDENT_MEMORY_ENABLED:-false}
+      REMEDIATION_TARGET_PROFILE: compose
       WORKER_HEALTH_HOST: 0.0.0.0
       WORKER_HEALTH_PORT: 3003
       PROMETHEUS_URL: http://prometheus:9090
