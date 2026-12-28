@@ -2,6 +2,12 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mockProvider, PROMPT_VERSION, ProviderError, RAG_PROMPT_VERSION, REUSE_PROMPT_VERSION } from "../src/rca/contracts.js";
 import { buildPrompt } from "../src/rca/prompt.js";
+import { persistAlertmanagerPayload } from "../src/services/alertPersistence.js";
+import { processContextCollectionJob } from "../src/workers/contextJobProcessor.js";
+import { contextCollectionJobId } from "../src/queue/contextQueue.js";
+import { runEmbeddingBatch } from "../src/memory/embeddings.js";
+import { localEmbed } from "../src/memory/space.js";
+import { remediationFixture } from "./remediation.js";
 import { remediationExecutions } from "../src/remediation/executions.js";
 import { RemediationError } from "../src/remediation/executionPolicy.js";
 import { claimPipelineStage, enqueuePipelineStage, processPipelineStage } from "../src/workers/pipelineStages.js";
@@ -46,10 +52,14 @@ async function pipeline(db, { name = "http-errors", weak = false, generate } = {
   } });
   const context = await db.incidentContext.create({ data: snapshot });
   await enqueuePipelineStage(db, context, "ANALYSIS", context.id);
+  return driver(db, context, generate, Date.parse(snapshot.windowEnd) + 120_000);
+}
+
+async function driver(db, context, generate, now) {
   const calls = [];
   let factories = 0;
   const options = {
-    policy, clock: () => Date.parse(snapshot.windowEnd) + 120_000,
+    policy, clock: () => now,
     providerFactory() {
       factories++;
       return mockProvider(request => {
@@ -94,6 +104,116 @@ async function pipeline(db, { name = "http-errors", weak = false, generate } = {
     return plan;
   }
   return { analysisId, calls, claim, options, retrieve, assess, recommend, stage, factories: () => factories };
+}
+
+// Deliver twice at both persistence boundaries. Redis transport and remote telemetry
+// are substituted. The Outbox, collection claim, merge and finalization are real.
+async function ingest(db, snapshot, generate) {
+  const groupKey = randomUUID();
+  const labels = { alertname: "PaymentSignal", service: "payment-service", severity: "high" };
+  const payload = {
+    groupKey, commonLabels: labels, commonAnnotations: {}, groupLabels: {}, truncatedAlerts: 0,
+    alerts: [{ labels, annotations: {}, fingerprint: randomUUID(), status: "firing",
+      startsAt: snapshot.incident.startedAt, endsAt: "0001-01-01T00:00:00Z" }],
+  };
+  for (let i = 0; i < 2; i++) await persistAlertmanagerPayload(payload, db);
+  const incident = await db.incident.findUniqueOrThrow({ where: { groupKey } });
+  const collectionId = incident.initialContextCollectionId;
+  assert.equal(await db.outbox.count({ where: { incidentId: incident.id } }), 1);
+  const job = { id: contextCollectionJobId(collectionId), data: { incidentId: incident.id, collectionId } };
+  let reads = 0;
+  const source = key => async () => {
+    reads++;
+    return { status: snapshot[key + "Status"], data: snapshot[key + "Data"], error: null };
+  };
+  for (let i = 0; i < 2; i++) await processContextCollectionJob(job, {
+    prismaClient: db, durable: true, capturedAt: new Date(snapshot.capturedAt), logger: { info() {} },
+    env: { PROMETHEUS_BASELINE_MS: "60000" },
+    collectMetrics: source("metrics"), collectLogs: source("logs"), collectTraces: source("traces"),
+  });
+  assert.equal(reads, 3);
+  const context = await db.incidentContext.findUniqueOrThrow({ where: { collectionId } });
+  assert.ok(context.finalizedAt);
+  return driver(db, context, generate, Date.parse(snapshot.windowEnd));
+}
+
+export async function evaluateLifecycle(db, simulator) {
+  const samples = [];
+  const elapsed = start => Math.round((performance.now() - start) * 10) / 10;
+  async function measure(label, snapshot, mode, generate) {
+    const p = await ingest(db, snapshot, generate);
+    const searchStart = performance.now();
+    const search = await p.retrieve();
+    const retrievalMs = elapsed(searchStart);
+    const rcaStart = performance.now();
+    const report = await p.assess();
+    const rcaMs = elapsed(rcaStart);
+    assert.equal(report.assessmentMode, mode);
+    assert.equal(p.calls.length, mode === "REUSED" ? 0 : 1);
+    assert.equal(p.factories(), p.calls.length);
+    const request = p.calls[0];
+    if (request) assert.equal(Boolean(JSON.parse(request.input).historicalContext), mode === "ASSISTED");
+    if (label !== "initial") assert.equal(search.vectorStatus, "READY");
+    const promptBytes = request ? Buffer.byteLength(request.instructions + request.input + JSON.stringify(request.schema)) : 0;
+    samples.push({ label, mode, retrievalMs, rcaMs, calls: p.calls.length, promptBytes });
+    return { report, plan: await p.recommend(), now: p.options.clock() };
+  }
+
+  const initial = await measure("initial", rcaSnapshot("http-errors"), "FRESH",
+    () => ({ attempts: 1, value: remediationFixture("http-errors").rca.result }));
+  const mock = simulator(initial.now);
+  const executor = remediationExecutions(db, mock.client, mock.clock);
+  const action = "PROPOSE_DISABLE_SIMULATED_ERROR";
+  const request = await executor.request(initial.plan.id, action, "operator");
+  await executor.approve(request.id, request.approvalDigest, "reviewer");
+  const applied = await executor.execute(request.id, "operator");
+  assert.equal(applied.outcome.recovery.status, "PENDING_WINDOW");
+  const where = { executionId: request.id };
+  assert.equal(await db.incidentMemory.count({ where }), 0);
+  mock.fixture.now += 90_000;
+  const recovered = await executor.reconcile(request.id, "observer");
+  assert.equal(recovered.outcome.recovery.status, "SYMPTOM_BELOW_THRESHOLD");
+  assert.equal(mock.calls.filter(method => method === "POST").length, 1);
+  const [memory] = await db.incidentMemory.findMany({ where });
+  assert.equal(memory.rootCauseAnalysisId, initial.report.id);
+  assert.equal(memory.evidenceAnalysisId, initial.report.evidenceAnalysisId);
+  let inferenceMs;
+  const start = performance.now();
+  const batch = await runEmbeddingBatch(db, { enabled: true, limit: 1, embed: async text => {
+    const began = performance.now();
+    const vector = await localEmbed(text);
+    inferenceMs = elapsed(began);
+    return vector;
+  } });
+  const jobMs = elapsed(start);
+  assert.equal(batch.ready, 1);
+  const next = await measure("recurrence", currentSnapshot("http-errors"), "REUSED");
+  assert.equal(next.report.memoryId, memory.id);
+  assert.notEqual(next.report.evidenceAnalysisId, initial.report.evidenceAnalysisId);
+  assert.notEqual(next.plan.id, initial.plan.id);
+  const weak = currentSnapshot("http-errors");
+  weak.metricsData.queries = [];
+  weak.metricsStatus = "EMPTY";
+  const assisted = await measure("similar", weak, "ASSISTED");
+  assert.equal(assisted.report.memoryId, memory.id);
+  await measure("novel", currentSnapshot("latency"), "FRESH");
+
+  const fresh = simulator(next.now);
+  const control = remediationExecutions(db, fresh.client, fresh.clock);
+  const pending = await control.request(next.plan.id, action, "operator");
+  for (const field of ["id", "approvalDigest", "faultRevision", "simulatorInstance"]) {
+    assert.notEqual(pending[field], request[field]);
+  }
+  assert.equal(pending.approvedBy, null);
+  assert.equal((await control.execute(pending.id, "operator")).state, "REQUESTED");
+  await assert.rejects(control.approve(pending.id, request.approvalDigest, "reviewer"),
+    { code: "APPROVAL_DIGEST_MISMATCH" });
+  await assert.rejects(control.approve(pending.id, pending.approvalDigest, "operator"), { code: "SELF_APPROVAL" });
+  assert.equal((await control.approve(pending.id, pending.approvalDigest, "reviewer")).state, "APPROVED");
+  await invalidate(db, memory);
+  assert.equal((await control.execute(pending.id, "operator")).state, "BLOCKED");
+  assert.equal(fresh.calls.includes("POST"), false);
+  console.log("Lifecycle evaluation", JSON.stringify({ inferenceMs, jobMs, samples }));
 }
 
 export async function exerciseReuse(db, capture) {
@@ -185,6 +305,51 @@ export async function exerciseAssistedRca(db, capture) {
   assert.deepEqual(Object.keys(rca.evidenceMap).sort(), observations.map(item => item.id).sort());
   const plan = await p.recommend();
   assert.ok(plan.result.recommendations.every(item => item.kind !== "CONDITIONAL_CORRECTION"));
+  await invalidate(db, memory);
+}
+
+export async function exerciseMemoryFencing(db, capture) {
+  const memory = await capture("http-errors");
+  const p = await pipeline(db);
+  const lost = await p.claim("RETRIEVAL");
+  await db.incidentPipelineStage.update({ where: { id: lost.id }, data: { availableAt: new Date(0) } });
+  const replacement = await p.claim("RETRIEVAL");
+  assert.notEqual(lost.claimToken, replacement.claimToken);
+  assert.equal(replacement.failureCount, 1);
+  await Promise.all([lost, replacement].map(owner => processPipelineStage(db, owner, p.options)));
+  const [search] = await db.incidentMemorySearch.findMany({ where: { queryAnalysisId: p.analysisId } });
+  assert.equal(search.classification, "EXACT_MATCH");
+  assert.equal((await p.stage("RETRIEVAL")).resultId, search.requestId);
+  assert.equal(await db.incidentMemorySearch.count({ where: { queryAnalysisId: p.analysisId } }), 1);
+  // Simulate a policy change after search, before assessment.
+  await db.incidentRemediationPlan.update({ where: { id: memory.planId }, data: { policyVersion: "retired" } });
+  const report = await p.assess();
+  assert.equal(report.assessmentMode, "FRESH");
+  assert.equal(p.calls.length, 1);
+  assert.equal(JSON.parse(p.calls[0].input).historicalContext, undefined);
+  await p.recommend();
+  await invalidate(db, memory);
+}
+
+export async function exerciseForeignCitation(db, capture) {
+  const memory = await capture("http-errors");
+  const p = await pipeline(db, { weak: true, generate: () => {
+    // Echo a real historical answer whose metric citation does not exist in
+    // this logs-only incident. Normal output validation must reject the claim.
+    return { attempts: 1, value: remediationFixture("http-errors").rca.result };
+  } });
+  assert.equal((await p.retrieve()).classification, "SIMILAR_MATCH");
+  const before = await budget(db);
+  const stage = await p.claim("RCA");
+  await processPipelineStage(db, stage, p.options);
+  assert.equal(p.calls.length, 1);
+  assert.equal(await budget(db), before + policy.settings.maxAttempts);
+  const saved = await p.stage("RCA");
+  assert.equal(saved.state, "FAILED");
+  assert.equal(saved.failureCode, "invalid_output");
+  assert.equal(await db.incidentPipelineStage.count({
+    where: { collectionId: stage.collectionId, kind: "RECOMMENDATION" },
+  }), 0);
   await invalidate(db, memory);
 }
 

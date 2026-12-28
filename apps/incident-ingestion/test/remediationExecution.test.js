@@ -14,7 +14,8 @@ import { createFaultControls, registerRemediationFaultRoutes } from "../../simul
 import { remediationFixture } from "../fixtures/remediation.js";
 import { evaluateMemory, exerciseJobs, exerciseRetrieval } from "../fixtures/memory.js";
 import {
-  exerciseAssistedRca, exerciseFallback, exerciseReuse, exerciseRevalidation, exerciseUncertainRca,
+  evaluateLifecycle, exerciseAssistedRca, exerciseFallback, exerciseForeignCitation, exerciseMemoryFencing,
+  exerciseReuse, exerciseRevalidation, exerciseUncertainRca,
 } from "../fixtures/memoryPipeline.js";
 import { digest } from "../src/analysis/identity.js";
 import { claimEmbedding } from "../src/memory/embeddings.js";
@@ -127,7 +128,7 @@ function simulatorMock(initial, action = errorAction, settings = env) {
       } else if (query.startsWith("min_over_time(")) value = 1;
       else if (query.startsWith("count_over_time(")) value = 4;
       else if (query.startsWith("sum(increase(")) value = fixture.traffic;
-      else if (query.startsWith("sum(rate(")) value = enabled ? fixture.errors : 0;
+      else if (query.startsWith("sum(rate(")) value = enabled ? fixture.errors : fixture.residualErrors ?? 0;
       else if (query.startsWith("histogram_quantile(")) value = enabled ? fixture.delay : 0.2;
       else assert.fail("Unexpected Prometheus expression");
       return Response.json({ status: "success", data: { resultType: "vector", result: [{ value: [now, String(value)] }] } });
@@ -175,6 +176,8 @@ async function capture(name) {
 
 if (process.env.MEMORY_EVALUATE === "true") {
   test("offline MiniLM retrieval evaluation", async () => evaluateMemory(prisma, capture));
+  test("offline incident lifecycle from duplicate alerts to recovery, embedding and a new approval",
+    async () => evaluateLifecycle(prisma, now => simulatorMock(now, errorAction, memoryEnv)));
 }
 test("memory jobs fence duplicate workers, retry failures and recover after interrupted publication",
   async () => exerciseJobs(prisma, capture));
@@ -190,6 +193,10 @@ test("invalidation and owner loss after RAG dispatch cannot change identity or r
   async () => exerciseUncertainRca(prisma, capture));
 test("retrieval errors, stale evidence and invalidation at quota admission fall back to fresh RCA",
   async () => exerciseRevalidation(prisma, capture));
+test("a crashed retrieval owner cannot publish and an obsolete plan cannot justify reuse",
+  async () => exerciseMemoryFencing(prisma, capture));
+test("an assisted provider returning historical citations incurs quota but cannot produce a plan",
+  async () => exerciseForeignCitation(prisma, capture));
 
 test("applies both catalog actions with exact approval and independently verifies fresh recovery", async () => {
   for (const name of ["http-errors", "latency"]) {
@@ -310,6 +317,17 @@ test("recovery rollback leaves no orphan and a fresh reconciler can retry withou
   assert.equal(posts(mock), 1);
 });
 
+test("a confirmed change with continuing errors under traffic does not create memory or an embedding", async () => {
+  const { executor, mock, pending } = await pendingRecovery();
+  mock.fixture.residualErrors = 1.5;
+  const result = await executor.reconcile(pending.id, "observer");
+  assert.equal(result.outcome.application, "CONFIRMED");
+  assert.equal(result.outcome.recovery.status, "SYMPTOM_PRESENT");
+  assert.ok(result.outcome.recovery.requests >= EXECUTION_POLICY.minimumRequests);
+  assert.deepEqual(await memories(pending.id), []);
+  assert.equal(await prisma.incidentMemoryEmbedding.count({ where: { memory: { executionId: pending.id } } }), 0);
+});
+
 test("stale or unsupported evidence and inconsistent traffic cannot promote a verified status alone", async () => {
   for (const mode of ["stale", "service", "traffic", "window", "threshold", "scrape"]) {
     const { input, mock, pending } = await pendingRecovery();
@@ -371,7 +389,7 @@ test("pgvector upgrade preserves an older execution chain and audit without auto
   const exec = sql => db ? db.exec(sql) : client.query(sql);
   const migration = "20261228120000_verified_incident_memory";
   const directories = (await readdir(migrationRoot, { withFileTypes: true }))
-    .filter(entry => entry.isDirectory() && entry.name <= migration).map(entry => entry.name).sort();
+    .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
   const apply = async name => {
     const sql = await readFile(new URL(name + "/migration.sql", migrationRoot), "utf8");
     // Keep the entire scratch schema inside one transaction for automatic rollback.
@@ -401,6 +419,15 @@ test("pgvector upgrade preserves an older execution chain and audit without auto
     assert.ok(before.every(rows => rows.length === 1));
     await apply(migration);
     assert.deepEqual(await records(), before);
+    for (const name of directories.filter(name => name > migration)) await apply(name);
+    const upgraded = await records();
+    const rca = chain.findIndex(([table]) => table === "IncidentRootCauseAnalysis");
+    const expected = structuredClone(before);
+    Object.assign(expected[rca][0].record, {
+      assessmentMode: "FRESH", memorySearchId: null, memoryId: null, memoryHash: null,
+    });
+    assert.deepEqual(upgraded, expected);
+    assert.deepEqual((await client.query('SELECT "requestId" FROM "IncidentMemorySearch"')).rows, []);
     assert.deepEqual((await client.query('SELECT id FROM "IncidentMemory"')).rows, []);
   } finally {
     await exec("ROLLBACK");

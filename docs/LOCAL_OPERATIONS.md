@@ -153,13 +153,15 @@ npm --prefix local-embeddings run verify
 
 Only installation and provisioning need network access to the registry and model repository. Protect the provisioned files from modification. [Runtime, licenses and offline transfer](../apps/incident-ingestion/local-embeddings/README.md)
 
-For disposable acceptance, use a fresh instance from [local database verification](#local-migration-and-database-verification). After setting the loopback URLs and applying the migrations there, run the following **instead of** the original native test command. The fixture creates synthetic incidents, exercises both authorized simulator corrections with mock telemetry and runs real inference locally.
+For disposable acceptance, use a fresh instance from [local database verification](#local-migration-and-database-verification). After setting the loopback URLs and applying the migrations there, run the following **instead of** the original native test command. The fixture creates synthetic incidents, exercises both authorized simulator corrections with mock telemetry and runs real inference locally. Use a fresh database for each run. With the optional model already provisioned, the evaluation requires no downloads, external inference, provider keys or live simulator.
 
 ```powershell
 $env:MEMORY_EVALUATE = 'true'
 node --test --test-isolation=none test/remediationExecution.test.js
 Remove-Item Env:MEMORY_EVALUATE
 ```
+
+To include the evaluation in the full ingestion regression, substitute `npm test` for the Node command above. For the optional access-control smoke test, first prepare the [separate demo database](../deployment/demo/README.md#disposable-postgresql-verification) and set its loopback port. The output includes `Corpus embedding`, `Independent evaluation` and `Lifecycle evaluation` summaries. [Measurement boundaries and results](acceptance/milestone-24-4.md)
 
 For a migrated private database, set `INCIDENT_MEMORY_ENABLED=true` on the trusted host and select the same `REMEDIATION_TARGET_PROFILE` used at capture. Use `npm run memory -- embed` to handle up to eight due jobs. Repeat to drain additional work or retry after the backoff or lease expires. If the model is unavailable, restore the verified installation before polling again. No service starts an embedding loop automatically.
 

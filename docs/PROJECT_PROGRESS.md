@@ -2,6 +2,12 @@
 
 ## Current verification status
 
+### Milestone 24.4 — incident memory reliability, security and evaluation
+
+The [verification report](acceptance/milestone-24-4.md) covers duplicate ingestion through confirmed recovery, offline embeddings, recurrence, assisted RCA, fresh fallback and approval after reuse. The retriever now excludes stale plan and RCA versions before allocating ranks. No migration is needed for this change. [Decisions](DECISIONS.md#milestone-244) · [Reproduction](LOCAL_OPERATIONS.md#local-memory-operations)
+
+All 263 ingestion tests passed on native disposable PostgreSQL with pgvector, including the offline evaluation and access-control smoke check. All 24 independent cases matched their expected classification and first result. There were zero unsafe exact matches in 20 ineligible cases and 10/10 required abstentions. The recurring incident used zero provider calls. The two-symptom corpus and mocked provider limit generalization. Memory remains opt-in pending broader evaluation and separate rollout approval.
+
 ### Milestone 24.3 — RAG-assisted RCA and validated incident memory reuse
 
 Disabled by default. The worker can commit a retrieval decision and schedule RCA atomically. Exact reuse creates a new assessment from current citations. A similar case supplies one bounded historical comparison to the provider. Standard RCA handles abstention and failed searches. Every route retains deterministic recommendation and fresh human approval. [Architecture](ARCHITECTURE.md#memory-assisted-rca) · [Decisions](DECISIONS.md#milestone-243) · [Local checks](LOCAL_OPERATIONS.md#local-memory-operations)

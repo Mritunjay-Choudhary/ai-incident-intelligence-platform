@@ -4,7 +4,7 @@ import { queryEvidence } from "../memory/evidence.js";
 import { retrieverVersion } from "../memory/retrieval.js";
 import { dimensions, model, origin, provider, trustedKind } from "../memory/space.js";
 import { compatibleMemory, embeddingVersion } from "../memory/verified.js";
-import { ENGINE_VERSION, POLICY_VERSION } from "../remediation/catalog.js";
+import { CATALOG_VERSION, ENGINE_VERSION, POLICY_VERSION } from "../remediation/catalog.js";
 import { configuration } from "./config.js";
 import { INPUT_VERSION, RAG_PROMPT_VERSION, REUSE_PROMPT_VERSION, SCHEMA_VERSION } from "./contracts.js";
 import { buildPrompt, buildReuseResult } from "./prompt.js";
@@ -28,7 +28,8 @@ async function source(tx, analysisId, searchId, profile, now) {
   await tx.$queryRaw`SELECT id FROM "IncidentMemory" WHERE id = ${hit.memoryId}::uuid FOR UPDATE`;
   const memory = await tx.incidentMemory.findFirst({
     where: { id: hit.memoryId, ...compatibleMemory(search.profile),
-      plan: { engineVersion: ENGINE_VERSION, policyVersion: POLICY_VERSION, executionAllowed: false },
+      plan: { engineVersion: ENGINE_VERSION, policyVersion: POLICY_VERSION,
+        catalogVersion: CATALOG_VERSION, executionAllowed: false },
       rootCauseAnalysis: { state: "COMPLETED", inputVersion: INPUT_VERSION, schemaVersion: SCHEMA_VERSION },
     },
     include: origin,

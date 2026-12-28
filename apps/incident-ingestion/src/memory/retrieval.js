@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { digest } from "../analysis/identity.js";
+import { ENGINE_VERSION, POLICY_VERSION } from "../remediation/catalog.js";
+import { INPUT_VERSION, SCHEMA_VERSION } from "../rca/contracts.js";
 import { isUuid } from "../analysis/process.js";
 import { compatibleMemory, embeddingVersion } from "./verified.js";
 import { queryEvidence } from "./evidence.js";
@@ -29,12 +31,19 @@ async function shortlist(tx, scope, query, text, vector) {
           WHEN m."schemaVersion" <> ${scope.schemaVersion} OR m."fingerprintVersion" <> ${scope.fingerprintVersion}
             OR m."policyVersion" <> ${scope.policyVersion} OR m."catalogVersion" <> ${scope.catalogVersion}
             THEN 'INCOMPATIBLE_VERSION'
+          WHEN p."engineVersion" <> ${ENGINE_VERSION} OR p."policyVersion" <> ${POLICY_VERSION}
+            OR p."catalogVersion" <> m."catalogVersion" OR p."executionAllowed"
+            OR r."inputVersion" <> ${INPUT_VERSION} OR r."schemaVersion" <> ${SCHEMA_VERSION}
+            THEN 'INCOMPATIBLE_ORIGIN'
+          WHEN r.state <> 'COMPLETED' THEN 'UNVERIFIED'
           WHEN m."incidentId" = ${query.incidentId}::uuid THEN 'SELF_MATCH'
           WHEN e.version IS NULL OR e."inputHash" <> m."contentHash" OR
             (e.state = 'READY' AND (e.provider <> ${provider} OR e.model <> ${model} OR e.dimensions <> ${dimensions}))
             THEN 'INCOMPATIBLE_EMBEDDING'
         END AS excluded
       FROM "IncidentMemory" m
+      JOIN "IncidentRemediationPlan" p ON p.id = m."planId"
+      JOIN "IncidentRootCauseAnalysis" r ON r.id = m."rootCauseAnalysisId"
       LEFT JOIN "IncidentMemoryInvalidation" i ON i."memoryId" = m.id
       LEFT JOIN "IncidentMemoryEmbedding" e ON e."memoryId" = m.id AND e.version = ${embeddingVersion}
       WHERE m.service = ${scope.service} AND m.profile = ${scope.profile}

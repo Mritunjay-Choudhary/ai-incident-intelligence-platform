@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Milestone 24.4
+
+- Check origin compatibility before allocating ranks and again when consuming a result. The single-hit worker could otherwise fall back to fresh RCA when a retired plan displaced a compatible alternative. Retain the exclusion reason for review.
+- Keep evaluation labels independent of retrieval. The [24 new scenarios](../apps/incident-ingestion/fixtures/memoryCases.js) construct telemetry directly and label expected abstentions, comparison-only results and corroborated recurrences. Record wrong exact reuse independently of overall accuracy.
+- Measure the real local encoder, PostgreSQL search and durable stages. Report provider calls and payload sizes at the mock boundary. A simulated response cannot predict provider latency, billed tokens or production savings. [Verification](acceptance/milestone-24-4.md)
+
 ## Milestone 24.3
 
 - Make retrieval an optional leased stage. Commit the search, hits and successor together so a failed publication is retryable. A negative decision still has a durable identity and keeps the standard RCA path available.

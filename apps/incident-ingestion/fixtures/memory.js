@@ -3,7 +3,9 @@ import { randomUUID } from "node:crypto";
 import { processCollection } from "../src/analysis/persistence.js";
 import { runEmbeddingBatch } from "../src/memory/embeddings.js";
 import { retrieveMemory } from "../src/memory/retrieval.js";
-import { documents } from "../src/memory/space.js";
+import { documents, localEmbed } from "../src/memory/space.js";
+import { POLICY_VERSION } from "../src/remediation/catalog.js";
+import { memoryCases } from "./memoryCases.js";
 import { rcaSnapshot } from "./rca.js";
 
 const enabled = { enabled: true };
@@ -15,8 +17,8 @@ const invalidate = (db, memory) => db.incidentMemoryInvalidation.create({
   data: { memoryId: memory.id, reason: "OBSOLETE", operator: "fixture" },
 });
 
-async function queryFixture(db, name, weak = false) {
-  const { incident, ...snapshot } = rcaSnapshot(name);
+async function queryFixture(db, input, weak = false) {
+  const { incident, ...snapshot } = typeof input === "string" ? rcaSnapshot(input) : input;
   incident.id = snapshot.incidentId = randomUUID();
   snapshot.collectionId = randomUUID();
   if (weak) {
@@ -125,6 +127,16 @@ export async function exerciseRetrieval(db, capture) {
   assert.equal((await query({ ...mock, clock: () => Date.UTC(2030, 0) })).reason, "INELIGIBLE_INCIDENT");
   const conflict = await queryFixture(db, "contradictory");
   assert.equal((await conflict(mock)).reason, "CONFLICTING_EVIDENCE");
+  // An obsolete plan must not consume the only available rank.
+  const firstMemory = ordered[0] === a.id ? a : b;
+  const plan = await db.incidentRemediationPlan.update({
+    where: { id: firstMemory.planId }, data: { policyVersion: "obsolete" },
+  });
+  const compatible = await query({ ...mock, topK: 1 });
+  assert.equal(compatible.matches[0].memoryId, ordered[1]);
+  const audited = await db.incidentMemorySearch.findUniqueOrThrow({ where: { requestId: compatible.requestId } });
+  assert.ok(audited.candidates.some(c => c.id === firstMemory.id && c.rejection === "INCOMPATIBLE_ORIGIN"));
+  await db.incidentRemediationPlan.update({ where: { id: plan.id }, data: { policyVersion: POLICY_VERSION } });
   const revoked = await query({ embed: async () => {
     await invalidate(db, a);
     return unit(0);
@@ -140,12 +152,76 @@ export async function exerciseRetrieval(db, capture) {
   await invalidate(db, other);
 }
 
+function latency(times) {
+  const sorted = times.toSorted((a, b) => a - b);
+  const percentile = p => Math.round(sorted[Math.ceil(p * times.length) - 1] * 10) / 10;
+  return { n: times.length, p50Ms: percentile(0.5), p95Ms: percentile(0.95) };
+}
+
+async function evaluateIndependentCases(db, corpus) {
+  const groups = {};
+  const misses = [];
+  const times = [], vectorTimes = [], abstentionTimes = [];
+  let unsafe = 0, exact = 0, abstained = 0, expectedAbstentions = 0, correctAbstentions = 0;
+  const cases = memoryCases();
+  assert.equal(new Set(cases.map(c => c.id)).size, cases.length);
+  for (const { id, group, snapshot, description, expected, kind } of cases) {
+    const query = await queryFixture(db, snapshot);
+    const start = performance.now();
+    const result = await query({ description, topK: 1 });
+    const elapsed = performance.now() - start;
+    times.push(elapsed);
+    assert.ok(result.requestId, id);
+    assert.ok(["READY", "NOT_REQUESTED"].includes(result.vectorStatus), id);
+    (result.vectorStatus === "READY" ? vectorTimes : abstentionTimes).push(elapsed);
+    const top = result.matches[0];
+    const match = result.classification === expected && top?.memoryId === corpus[kind]?.id;
+    const counts = groups[group] ??= { total: 0, correct: 0 };
+    counts.total++;
+    if (match) counts.correct++;
+    else misses.push({ id, expected, actual: result.classification });
+    if (expected === "NO_MATCH") expectedAbstentions++;
+    if (result.classification === "NO_MATCH") {
+      abstained++;
+      if (expected === "NO_MATCH") correctAbstentions++;
+    }
+    if (result.classification === "EXACT_MATCH" || top?.reuseEligible) {
+      exact++;
+      if (!match || expected !== "EXACT_MATCH") unsafe++;
+    }
+    if (group === "paraphrase") {
+      assert.equal(result.vectorStatus, "READY");
+      const audit = await db.incidentMemorySearch.findUniqueOrThrow({ where: { requestId: result.requestId } });
+      const candidate = audit.candidates.find(c => c.id === corpus[kind].id);
+      assert.equal(candidate.fingerprint, false);
+      assert.ok(Number.isFinite(candidate.cosine));
+    }
+  }
+  console.log("Independent evaluation", JSON.stringify({
+    groups, misses, unsafe, exact, abstained, expectedAbstentions, correctAbstentions,
+    retrieval: latency(times), vector: latency(vectorTimes), withoutInference: latency(abstentionTimes),
+  }));
+  assert.equal(unsafe, 0);
+  assert.equal(correctAbstentions, expectedAbstentions);
+  for (const group of ["positive", "negative", "ambiguous", "paraphrase"]) {
+    assert.equal(groups[group].correct, groups[group].total, group);
+  }
+}
+
 export async function evaluateMemory(db, capture) {
   const empty = await queryFixture(db, "latency");
   assert.equal((await empty()).reason, "EMPTY_MEMORY");
   const errors = await capture("http-errors");
   const latency = await capture("latency");
-  const batch = await runEmbeddingBatch(db, enabled);
+  const inferenceMs = [];
+  const batchStart = performance.now();
+  const batch = await runEmbeddingBatch(db, { ...enabled, embed: async text => {
+    const start = performance.now();
+    const vector = await localEmbed(text);
+    inferenceMs.push(Math.round((performance.now() - start) * 10) / 10);
+    return vector;
+  } });
+  console.log("Corpus embedding", JSON.stringify({ inferenceMs, batchMs: Math.round(performance.now() - batchStart) }));
   assert.equal(batch.ready, 2, JSON.stringify(batch));
   const cases = [
     [errors, "Customers can't complete purchases because the server keeps failing"],
@@ -195,6 +271,7 @@ export async function evaluateMemory(db, capture) {
   assert.ok(vectorOnly > 0);
   assert.equal(abstained, negatives.length);
   assert.equal(hits, cases.length);
+  await evaluateIndependentCases(db, { error: errors, latency });
   await invalidate(db, errors);
   await invalidate(db, latency);
 }
