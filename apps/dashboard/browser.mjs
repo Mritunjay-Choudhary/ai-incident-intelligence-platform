@@ -78,6 +78,10 @@ try {
     dashboard = managed
     await page.goto(origin + '/plans')
     await login('viewer')
+    await page.getByRole('link', { name: 'Incident Memory', exact: true }).click()
+    await page.getByText('No verified recoveries on this page').waitFor()
+    await page.getByText('LLM calls avoided', { exact: true }).waitFor()
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Remediation' }).click()
     await page.getByText(data.plan.id, { exact: true }).waitFor()
     assert.equal(await button('Request execution').count(), 0)
     const other = await page.context().newPage()

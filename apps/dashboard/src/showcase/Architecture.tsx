@@ -17,7 +17,9 @@ const components = {
   loki: { name: 'Loki', role: 'Log store', icon: Database, detail: 'Holds structured logs separate from incident state. The worker stores bounded extracts in PostgreSQL.' },
   jaeger: { name: 'Jaeger', role: 'Trace store', icon: Database, detail: 'Receives simulator spans through OTLP and provides trace evidence to the context processor.' },
   pipeline: { name: 'Pipeline processor', role: 'Worker process', icon: FlowIcon, detail: 'Claims downstream stages from PostgreSQL for deterministic analysis, validated RCA and policy-bound recommendations. Automatic provider calls are opt-in.' },
-  provider: { name: 'Gemini / RCA provider', role: 'Optional external service', icon: Server, detail: 'Receives projected evidence only when enabled for the private worker. The worker validates structured output and citations before storing an assessment.' },
+  provider: { name: 'Gemini / RCA provider', role: 'Optional external service', icon: Server, detail: 'The private worker sends projected evidence and, for similar matches, a bounded historical comparison. The worker validates output against current citations. Exact reuse skips this call.' },
+  memory: { name: 'Incident memory', role: 'PostgreSQL + pgvector', icon: Database, detail: 'Holds verified recoveries and their source links. Fingerprints, full-text scores and cosine similarity rank candidates. A separate evidence and policy check determines whether reuse is safe.' },
+  encoder: { name: 'Local MiniLM', role: 'Private host', icon: FlowIcon, detail: 'Transformers.js converts a sanitized symptom into a 384-dimensional vector. A leased job can retry independently of recovery. If the model is missing, fingerprint and text search remain available.' },
   workspace: { name: 'Connected dashboard', role: 'Private workspace', icon: Server, detail: 'Uses the same-origin proxy to read incident evidence and lets authenticated users act according to their assigned roles.' },
   remediation: { name: 'Remediation service', role: 'Ingestion process', icon: Server, detail: 'Binds a separate approval to the reviewed plan and revision. Dispatches a guarded simulator action and records the outcome or uncertainty in PostgreSQL.' },
 } satisfies Record<string, Component>
@@ -47,6 +49,18 @@ const views = [
       ['collector', 'Query logs', 'loki'],
       ['collector', 'Query traces', 'jaeger'],
       ['collector', 'Commit evidence', 'postgres'],
+    ],
+  },
+  {
+    label: 'Memory',
+    edges: [
+      ['remediation', 'Verified recovery', 'memory'],
+      ['memory', 'Embedding job', 'encoder'],
+      ['encoder', 'Store vector', 'memory'],
+      ['pipeline', 'Current symptoms', 'memory'],
+      ['memory', 'Ranked candidate', 'pipeline'],
+      ['pipeline', 'Decision + next stage', 'postgres'],
+      ['pipeline', 'Fresh or assisted RCA', 'provider'],
     ],
   },
   {
@@ -120,12 +134,12 @@ const workflow = [
   { title: 'Outbox', actor: 'PostgreSQL', detail: 'The first eligible collection is recorded with the incident in one transaction. A leased dispatcher claims the durable record and publishes outside that transaction.' },
   { title: 'BullMQ', actor: 'Redis + context worker', detail: 'A deterministic job ID binds delivery to the collection. A retry after an unconfirmed publish reuses that ID. The reconciler repairs delivery only after confirming the job is absent.' },
   { title: 'Evidence collection', actor: 'Context worker + telemetry stores', detail: 'Prometheus metrics, Loki logs and Jaeger traces are gathered for one reserved window. Independent source failures preserve usable partial evidence.' },
-  { title: 'Analysis', actor: 'Pipeline worker', detail: 'Deterministic rules turn stored observations into findings and limitations. The collection revision stays attached so later consumers know which snapshot was used.' },
-  { title: 'RCA', actor: 'Pipeline worker + optional provider', detail: 'An enabled run checks the budget before dispatch and validates the structured assessment against its evidence references. The portfolio displays mocked results.' },
+  { title: 'Analysis', actor: 'Pipeline worker + optional retrieval', detail: 'Rules turn stored observations into findings. When enabled, a retrieval stage compares fingerprints, full text and vectors. PostgreSQL saves the decision and schedules RCA together.' },
+  { title: 'RCA', actor: 'Pipeline worker + optional provider', detail: 'Revalidated exact matches get a new assessment without a provider call. Similar cases add sanitized history to the prompt. No match or a failed search uses fresh RCA. Provider calls reserve quota, and citations must resolve to current evidence.' },
   { title: 'Recommendation', actor: 'Versioned policy + catalog', detail: 'A persisted RCA feeds the policy engine, which ranks investigations and may surface an eligible simulator correction for human review.' },
   { title: 'Approval', actor: 'Operator + separate approver', detail: 'An operator requests a correction. A different approver reviews the exact plan and fault revision, then records an approval with an expiry.' },
   { title: 'Execution', actor: 'Remediation service + simulator', detail: 'A separate operator confirmation rechecks eligibility and reserves the target before attempting the scoped fault disable. A missing acknowledgement can leave the outcome uncertain.' },
-  { title: 'Recovery', actor: 'Simulator + Prometheus + audit', detail: 'Read-only reconciliation checks the receipt and observes payment traffic in a post-action window. Recovery, missing telemetry and an ongoing symptom are distinct audit outcomes.' },
+  { title: 'Recovery', actor: 'Simulator + Prometheus + audit', detail: 'Reconciliation checks the receipt and verifies recovery under traffic. With memory enabled, the worker records an eligible recovery and queues a separate local embedding job. An uncertain change or an ongoing symptom cannot create a trusted case.' },
 ]
 
 export function Workflow() {

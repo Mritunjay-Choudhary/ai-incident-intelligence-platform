@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import { registerEvidence } from "./evidence.js";
 import { registerHistory } from "./history.js";
+import { registerMemory } from "./memory.js";
 import { registerManagement } from "./management.js";
 import { registerSessions } from "./session.js";
 import { simulatorControl } from "../remediation/simulatorControl.js";
@@ -167,6 +168,7 @@ export function dashboardRouter(prisma, {
   });
   registerEvidence(router, prisma);
   registerHistory(router, prisma, clock);
+  registerMemory(router, prisma);
   router.use(missing);
   router.use(dashboardError);
   return router;

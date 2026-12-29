@@ -2,6 +2,14 @@
 
 ## Current verification status
 
+### Milestone 24.5 — Incident Memory dashboard and RAG portfolio showcase
+
+The connected and offline dashboards share a searchable `/memory` page and an incident Memory tab. Search decisions, exclusions, scores and the completed assessment route appear separately. Plans and reports link to historical records while citations resolve against the current incident. The dedicated [read-only API](ARCHITECTURE.md#connected-dashboard) requires dashboard authorization. No new migration or write permission is needed.
+
+The [portfolio walkthrough](PORTFOLIO.md#incident-memory-walkthrough) compares first occurrence, reuse, assisted RCA and novel incidents. Its records and call counts are simulated. Verification cards report the earlier [24.4 local measurements and limitations](acceptance/milestone-24-4.md). The Vercel build uses a static rewrite for `/memory` and retains the browser connection ban.
+
+Local checks passed with exit code 0. All 265 backend tests passed on disposable PostgreSQL with pgvector, including local embeddings and the separate read-only demo database check. Prisma reported no drift. All 61 frontend tests and seven configuration and mock tests passed. Both production builds and Chrome suites passed, including nine axe checks, mobile layouts, offline search, deep links, CSP enforcement and private-marker scanning. No remote migration, live provider call or deployment was performed. Hosted acceptance of this revision remains pending.
+
 ### Milestone 24.4 — incident memory reliability, security and evaluation
 
 The [verification report](acceptance/milestone-24-4.md) covers duplicate ingestion through confirmed recovery, offline embeddings, recurrence, assisted RCA, fresh fallback and approval after reuse. The retriever now excludes stale plan and RCA versions before allocating ranks. No migration is needed for this change. [Decisions](DECISIONS.md#milestone-244) · [Reproduction](LOCAL_OPERATIONS.md#local-memory-operations)

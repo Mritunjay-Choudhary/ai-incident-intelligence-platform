@@ -8,12 +8,14 @@ import { Button } from '../components/ui/button'
 import { Architecture, Workflow } from './Architecture'
 import { Engineering, Verification } from './Engineering'
 import { GuidedIncident } from './GuidedIncident'
+import { MemoryReplay } from './MemoryReplay'
 import './showcase.css'
 
 const links = [
   ['architecture', 'Architecture'],
   ['workflow', 'Workflow'],
   ['replay', 'Replay'],
+  ['memory-replay', 'Memory'],
   ['verification', 'Verification'],
 ]
 
@@ -21,18 +23,19 @@ const milestones = [
   { icon: RadioTower, title: 'Detect', description: 'An HTTP 5xx alert opens a checkout incident.' },
   { icon: ScanLine, title: 'Investigate', description: 'Metrics, logs and traces share one evidence window.' },
   { icon: ClipboardCheck, title: 'Approve', description: 'An independent reviewer authorizes the scoped change.' },
-  { icon: CircleCheck, title: 'Verify', description: 'Post-action traffic shows the error rate recovered.' },
+  { icon: CircleCheck, title: 'Verify', description: 'Recovery under traffic qualifies the case for memory.' },
 ]
 
 const capabilities = [
   { icon: ScanLine, title: 'Collect context', description: 'Group alert deliveries and collect metrics, logs and traces around the incident.' },
-  { icon: WorkflowIcon, title: 'Build an explanation', description: 'Analyze evidence, validate RCA citations and turn supported findings into recommendations.' },
+  { icon: WorkflowIcon, title: 'Compare prior incidents', description: 'Search verified recoveries, then check each explanation against fresh metrics, logs and traces.' },
   { icon: BookOpenCheck, title: 'Control remediation', description: 'Require approval, verify recovery and preserve an audit trail for simulator changes.' },
 ]
 
 const stack = [
   ['Application', 'React, TypeScript, Vite, Node.js, Express'],
-  ['Processing & storage', 'BullMQ, Redis, PostgreSQL, Prisma'],
+  ['Processing & storage', 'BullMQ, Redis, PostgreSQL with pgvector, Prisma'],
+  ['Incident memory', 'Transformers.js, MiniLM, ONNX Runtime, PostgreSQL full-text search'],
   ['Observability', 'Prometheus, Alertmanager, Alloy, Loki, Jaeger, OpenTelemetry'],
   ['Runtime', 'Docker Compose for private operation, Vercel for the static demo'],
 ]
@@ -63,13 +66,14 @@ export default function Showcase({ themeControl }: { themeControl: ReactNode }) 
         <div className="showcase-intro">
           <span className="showcase-label">Incident intelligence & response</span>
           <h1 id="project-heading">From alert to<br className="showcase-title-break" /> verified recovery.</h1>
-          <p>When checkout fails, responders must piece together alerts, dashboards and logs before acting. Signal links evidence to a single incident and guides the response through human approval and a recovery check.</p>
+          <p>When checkout fails again, what can the team safely reuse? Signal compares current evidence with verified recoveries. Each new action still needs independent human approval.</p>
           <div className="showcase-actions">
             <Button asChild className="h-11 px-4"><Link to="/dashboard">Open dashboard <ArrowRight size={18} /></Link></Button>
             {repositoryUrl && <Button asChild className="h-11 px-4" variant="outline">
               <a href={repositoryUrl} target="_blank" rel="noreferrer"><GitBranch size={17} /> GitHub <ArrowUpRight size={15} /></a>
             </Button>}
             <a className="action-link" href="#replay">Start guided replay</a>
+            <a className="action-link" href="#memory-replay">Compare repeat incidents</a>
           </div>
         </div>
         <div className="showcase-hero-visual">
@@ -105,6 +109,7 @@ export default function Showcase({ themeControl }: { themeControl: ReactNode }) 
       <Architecture />
       <Workflow />
       <GuidedIncident />
+      <MemoryReplay />
       <Engineering />
       <Verification />
     </main>

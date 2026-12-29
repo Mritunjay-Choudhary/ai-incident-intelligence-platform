@@ -13,6 +13,8 @@ interface RecordBase {
   incidentTitle: string
 }
 export interface Plan extends RecordBase {
+  assessmentMode?: string
+  memoryId?: string | null
   rootCauseAnalysisId: string
   engineVersion: string
   policyVersion: string
@@ -67,6 +69,13 @@ function PlanDetails({ item, stale }: { item: Plan; stale: boolean }) {
           <dt>RCA report</dt>
           <dd className="mono">{item.rootCauseAnalysisId}</dd>
         </div>
+        {item.assessmentMode && <div>
+          <dt>Assessment source</dt>
+          <dd><Link className="action-link" to={'/incidents/' + item.incidentId + '/memory'}>
+            {item.assessmentMode === 'REUSED' ? 'Verified reuse' : item.assessmentMode === 'ASSISTED' ? 'Memory-assisted RCA' : 'Fresh RCA'}
+          </Link></dd>
+          {item.memoryId && <dd><Link className="action-link" to={'/memory?q=' + encodeURIComponent(item.memoryId)}>View historical record</Link></dd>}
+        </div>}
       </dl>
       {item.recommendations.length === 0 ? (
         <p className="muted">No recommendations</p>
@@ -198,7 +207,7 @@ export function History({ view, incidentId }: { view: View; incidentId?: string 
       {import.meta.env.MODE === 'demo' && <p className="muted">
         {selected === 'plans'
           ? 'Example recommendations from synthetic test scenarios using mocked RCA.'
-          : 'Sanitized history from isolated simulator tests.'}
+          : 'Sanitized simulator history and illustrative memory scenarios. All actions here are simulated.'}
       </p>}
       {import.meta.env.MODE === 'demo' && !incidentId && view === 'executions' && <Replay />}
       {executionId && (

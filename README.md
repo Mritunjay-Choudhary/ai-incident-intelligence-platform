@@ -9,6 +9,7 @@ Signal turns payment-service alerts into evidence-backed incident investigations
 - Investigate incidents with linked alerts, a timeline, telemetry snapshots and expandable evidence citations.
 - Preserve successful evidence when one collector fails. Show partial results, retry progress and uncertainty alongside complete results.
 - Produce deterministic findings, validate optional RCA output against evidence, and generate policy-bound recommendations.
+- Search Incident Memory for traffic-verified recoveries. Inspect why a current incident used fresh RCA, a historical comparison or a validated assessment with zero LLM calls.
 - Require independent approval and separate execution confirmation for a simulator correction. Reconcile uncertain outcomes by checking receipts and recovery signals.
 
 ## Architecture
@@ -28,7 +29,9 @@ flowchart LR
         Loki --> Worker
         Jaeger --> Worker
         Worker -->|snapshots + stage handoff| PG
-        PG --> Pipeline["Analysis, RCA, recommendation"]
+        PG --> Pipeline["Analysis, optional retrieval, RCA, recommendation"]
+        PG -->|verified memories| Encoder["Local MiniLM worker"]
+        Encoder -->|384-dimensional vectors| PG
         Pipeline -->|stored results| PG
         UI["Connected dashboard"] --> Proxy["Same-origin proxy"] --> API
     end
@@ -43,10 +46,13 @@ flowchart LR
 ```mermaid
 flowchart LR
     A["Alert detected"] --> B["Persist incident and Outbox"] --> C["Dispatch and collect evidence"]
-    C --> D["Analyze, validate RCA, recommend"]
+    C --> H["Analyze current evidence"]
+    H --> I["Optional hybrid retrieval"]
+    I --> D["Fresh, assisted or reused assessment and deterministic recommendation"]
     D --> E["Request and approve independently"]
     E --> F["Confirm and dispatch scoped action"]
     F --> G["Reconcile receipt and check recovery"]
+    G -->|verified under traffic| M["Persist memory and queue local embedding"]
 ```
 
 Retries reuse deterministic job and collection IDs. PostgreSQL leases and claim tokens fence stale workers, and stage results commit with their successors. Fault execution is opt-in and requires separate confirmation after approval. Reconciliation checks evidence of application and recovery without resending the change. [Design and trade-offs](docs/ARCHITECTURE.md#worker-operation-and-recovery) | [Simulator remediation](docs/ARCHITECTURE.md#human-approved-simulator-remediation)
@@ -57,6 +63,7 @@ Retries reuse deterministic job and collection IDs. PostgreSQL leases and claim 
 | --- | --- |
 | Dashboard | React, TypeScript, Vite, TanStack Query, Recharts, Tailwind |
 | API and workers | Node.js, Express, Prisma, PostgreSQL, BullMQ, Redis |
+| Incident memory | PostgreSQL full-text search, pgvector cosine similarity, Transformers.js and local MiniLM |
 | Observability | Prometheus, Alertmanager, Grafana Alloy, Loki, Jaeger, OpenTelemetry |
 | Runtime | Docker Compose for the private stack, Vercel for the static portfolio |
 
@@ -71,7 +78,7 @@ npm run build:demo
 npm run preview:demo
 ```
 
-Open the loopback URL printed by Vite. The showcase starts at `/` and the dashboard is at `/dashboard`. Follow the checkout replay, inspect the latency and partial-evidence cases, then use the dashboard to browse reports and audit history.
+Open the loopback URL printed by Vite. The showcase starts at `/` and the dashboard is at `/dashboard`. Use **Incident memory replay** to compare four simulated decisions. Open `/memory`, search for `5xx`, then choose **Exact reuse** or **Similar match**. Follow the current citations and compare them with the separate historical record.
 
 The demo uses curated test evidence, reconstructed timestamps and samples, and mocked RCA. The replay's approvals and executions are temporary browser interactions. The build needs no backend, database, provider key or credentials. [Vercel configuration and preview checks](docs/DEPLOYMENT.md#vercel-release-steps)
 
@@ -89,6 +96,10 @@ docker compose --profile dashboard up -d --build
 Open [the connected dashboard](http://127.0.0.1:5173). External RCA and remediation writes are opt-in. Use the [private operations guide](docs/LOCAL_OPERATIONS.md) for database setup, dashboard accounts, recovery commands and isolated remediation checks.
 
 ## Verified results and limitations
+
+The [local 24.4 evaluation](docs/acceptance/milestone-24-4.md) classified 24/24 controlled cases correctly, with 10 required abstentions and zero unsafe exact matches among 20 ineligible cases. Median retrieval was 1.13 seconds across two payment symptom families. The encoder and database ran locally. Mocked provider calls cannot establish production latency or savings.
+
+The connected dashboard reads existing records through [authorized read-only endpoints](docs/ARCHITECTURE.md#connected-dashboard). Capture and automated retrieval remain [opt-in](docs/LOCAL_OPERATIONS.md#local-memory-operations). The memory showcase has been tested locally. The release results below describe the earlier hosted version.
 
 | Check | Release result |
 | --- | --- |

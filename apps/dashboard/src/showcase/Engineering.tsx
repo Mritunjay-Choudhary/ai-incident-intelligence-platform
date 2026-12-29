@@ -26,13 +26,25 @@ const safeguards = [
     summary: 'A separate reviewer approves the operator’s proposed action.',
     details: 'Viewers can read, operators request and explicitly confirm execution, and independent approvers review or reject the request. Approval binds the exact plan, target revision and expiry. State transitions and append-only audit events commit together.',
   },
+  {
+    icon: Database,
+    title: 'Memory eligibility',
+    summary: 'A familiar symptom still needs independent confirmation.',
+    details: 'A stored case requires confirmed execution and a full recovery window with traffic. Signal excludes incompatible and invalidated cases before ranking and rechecks eligibility before use. Replacing a worker after provider dispatch preserves the original request identity.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Untrusted history',
+    summary: 'Historical context has no citation IDs or authority to execute.',
+    details: 'The assisted prompt includes a metric name, before and after values, traffic count and fixed recovery labels. It excludes historical instructions and approvals. The worker discards the comparison if it would displace a current observation.',
+  },
 ]
 
-// Documented baselines from PROJECT_PROGRESS.md for milestones 22.2.6 and 23.1.
+// Local measurements from docs/acceptance/milestone-24-4.md.
 const verifiedResults = [
-  { value: '22.862 s', label: 'Outbox to recommendations', note: 'Isolated Compose smoke test using an offline RCA fixture.' },
-  { value: '240', label: 'Ingestion tests passed', note: 'Vercel-only demo milestone. One optional legacy PostgreSQL smoke test was skipped.' },
-  { value: '50', label: 'Dashboard tests passed', note: 'Vercel-only demo milestone. Both production builds and Chrome suites also passed.' },
+  { value: '24/24', label: 'Correct retrieval decisions', note: 'Four exact matches, ten similar matches and all ten required abstentions. All eight paraphrases found the expected case.' },
+  { value: '0/20', label: 'Unsafe exact matches', note: 'None of the ineligible scenarios qualified for reuse. The verified recurrence needed zero mock LLM calls.' },
+  { value: '1.13 s', label: 'Median local retrieval', note: 'The 95th percentile was 1.26 s across 24 searches. Sixteen included local inference and eight abstained before inference.' },
 ]
 
 export function Engineering() {
@@ -64,7 +76,7 @@ export function Verification() {
     <section id="verification" className="showcase-section" aria-labelledby="verification-title">
       <header className="showcase-section-header">
         <h2 id="verification-title">Verification</h2>
-        <p>Documented results from earlier milestones in controlled environments.</p>
+        <p>Milestone 24.4 · A local evaluation with PostgreSQL, pgvector and MiniLM. The corpus held one verified payment error case and one latency case.</p>
       </header>
       <dl className="engineering-results">
         {verifiedResults.map(({ value, label, note }) => (
@@ -80,12 +92,13 @@ export function Verification() {
       <div className="engineering-verification-notes">
         <div>
           <h3>Failure cases exercised</h3>
-          <p>Eight native reliability scenarios covered Redis outages, lost acknowledgements, worker crashes, PostgreSQL interruption and bounded retries. Browser checks exercised independent approval, uncertain execution and receipt reconciliation.</p>
+          <p>All 263 ingestion tests passed on disposable PostgreSQL. Checks included worker lease loss, interrupted writes, misleading similarity, stale policies, historical prompt injection, invalidation after approval and uncertain dispatch.</p>
         </div>
         <div>
           <h3>Outstanding limitations</h3>
           <ul>
-            <li>Hosted Vercel behavior remains unverified.</li>
+            <li>These controlled results cover two symptom families. The provider, simulator and telemetry were mocked. Production accuracy, latency and cost remain unmeasured.</li>
+            <li>The memory showcase has been checked locally. Hosted verification is pending.</li>
             <li>Final live Gemini evaluation is deferred. The portfolio uses mocked RCA, curated test records and reconstructed samples.</li>
             <li>The first capture fixes the evidence window, so late telemetry can be absent. A simulator restart can erase the receipt needed to confirm an uncertain execution.</li>
           </ul>

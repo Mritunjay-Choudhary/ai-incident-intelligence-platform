@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CirclePlay,
   ClipboardList,
+  Library,
   LayoutGrid,
   Menu,
   Moon,
@@ -19,6 +20,7 @@ import {
 import { Button } from './components/ui/button'
 import { Overview, Explorer, Detail } from './Incidents'
 import { History } from './History'
+import { MemoryLibrary } from './Memory'
 import { Account, useSession } from './Session'
 import { Review } from './Review'
 import { demoMode } from './api'
@@ -28,6 +30,7 @@ const Showcase = import.meta.env.MODE === 'demo' ? lazy(() => import('./showcase
 const sections = [
   { to: overviewPath, name: 'Overview', icon: LayoutGrid },
   { to: '/incidents', name: 'Incidents', icon: RadioTower },
+  { to: '/memory', name: 'Incident Memory', icon: Library },
   { to: '/plans', name: 'Remediation', icon: ClipboardList },
   { to: '/executions', name: 'Executions', icon: CirclePlay },
   { to: '/audit', name: 'Audit history', icon: BookOpenCheck },
@@ -44,7 +47,7 @@ function Sidebar({ close }: { close?: () => void }) {
       <nav aria-label="Main">
         {sections.map(({ to, name, icon: Icon }, i) => (
           <div key={to}>
-            {(i === 0 || i === 2) && (
+            {(i === 0 || i === 3) && (
               <div className="nav-label">{i === 0 ? 'Monitoring' : 'Response'}</div>
             )}
             <NavLink end={i === 0} onClick={close} to={to}>
@@ -162,6 +165,7 @@ export function App() {
           <Routes>
             <Route path={overviewPath} element={<Overview />} />
             <Route path="/incidents" element={<Explorer />} />
+            <Route path="/memory" element={<MemoryLibrary />} />
             <Route path="/incidents/:id/:tab?" element={<Detail />} />
             {import.meta.env.MODE !== 'demo' && user && <Route path="/executions/:id" element={<Review />} />}
             {(['plans', 'executions', 'audit'] as const).map((view) => (

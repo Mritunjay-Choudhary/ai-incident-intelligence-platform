@@ -2,6 +2,7 @@ import { Fetch } from './Reference'
 
 const stageLabels = {
   ANALYSIS: 'Evidence analysis',
+  RETRIEVAL: 'Memory retrieval',
   RCA: 'RCA generation',
   RECOMMENDATION: 'Remediation recommendation',
 } as const
@@ -52,6 +53,7 @@ export function Pipeline({ path }: { path: string }) {
         </dd>
       </div>
       {(Object.entries(stageLabels) as [Stage, string][]).map(([key, label]) =>
+        key === 'RETRIEVAL' && !stages[key] ? null :
         <div key={key}>
           <dt>{label}</dt>
           <dd><StatusLabels status={stages[key]} /></dd>

@@ -18,6 +18,7 @@ function planView(row, now) {
   const { limitations, recommendations } = row.result ?? {};
   return {
     ...link(row), id: row.id, rootCauseAnalysisId: row.rootCauseAnalysisId,
+    assessmentMode: row.rootCauseAnalysis.assessmentMode, memoryId: row.rootCauseAnalysis.memoryId,
     engineVersion: safeText(row.engineVersion), catalogVersion: safeText(row.catalogVersion),
     policyVersion: safeText(row.policyVersion), createdAt: row.createdAt,
     limitations: Array.isArray(limitations) ? limitations.slice(0, 32).map(code) : [],
@@ -69,7 +70,8 @@ export function registerHistory(router, prisma, clock) {
     });
   }
   register("/plans", prisma.incidentRemediationPlan, {
-    rootCauseAnalysis, id: true, rootCauseAnalysisId: true, engineVersion: true, catalogVersion: true,
+    rootCauseAnalysis: { select: { ...rootCauseAnalysis.select, assessmentMode: true, memoryId: true } },
+    id: true, rootCauseAnalysisId: true, engineVersion: true, catalogVersion: true,
     policyVersion: true, createdAt: true, result: true,
   }, "createdAt", plan => plan, row => planView(row, clock()));
   register("/executions", prisma.incidentRemediationExecution, {
@@ -101,7 +103,7 @@ function timeline(prisma, id, { skip, take }) {
       SELECT a.id, a."createdAt", a."processorVersion" FROM "IncidentEvidenceAnalysis" a
       JOIN snapshots s USING ("collectionId")
     ), reports AS (
-      SELECT r.id, r."createdAt", r."promptVersion" FROM "IncidentRootCauseAnalysis" r
+      SELECT r.id, r."createdAt", r."promptVersion", r."assessmentMode" FROM "IncidentRootCauseAnalysis" r
       JOIN analyses a ON a.id = r."evidenceAnalysisId"
     ), plans AS (
       SELECT p.id, p."createdAt", p."engineVersion" FROM "IncidentRemediationPlan" p
@@ -114,7 +116,13 @@ function timeline(prisma, id, { skip, take }) {
         JOIN "IncidentAlert" l ON l."alertId" = a.id JOIN focus f ON f.id = l."incidentId"
       UNION ALL SELECT 'snapshot-' || id, "capturedAt", 'CONTEXT', 'Evidence snapshot · ' || status FROM snapshots
       UNION ALL SELECT 'analysis-' || id, "createdAt", 'ANALYSIS', 'Evidence processor · ' || "processorVersion" FROM analyses
-      UNION ALL SELECT 'report-' || id, "createdAt", 'RCA', 'RCA request · ' || "promptVersion" FROM reports
+      UNION ALL SELECT 'search-' || s."requestId", s."createdAt", 'RETRIEVAL', 'Memory search · ' || s.classification
+        FROM "IncidentMemorySearch" s JOIN analyses a ON a.id = s."queryAnalysisId"
+      UNION ALL SELECT 'report-' || id, "createdAt", 'RCA', 'RCA · ' || "assessmentMode" || ' · ' || "promptVersion" FROM reports
+      UNION ALL SELECT 'memory-' || m.id, m."verifiedAt", 'MEMORY', 'Verified recovery recorded in incident memory'
+        FROM "IncidentMemory" m JOIN focus f ON f.id = m."incidentId"
+      UNION ALL SELECT 'invalid-' || m.id, i.at, 'MEMORY', 'Incident memory invalidated'
+        FROM "IncidentMemory" m JOIN focus f ON f.id = m."incidentId" JOIN "IncidentMemoryInvalidation" i ON i."memoryId" = m.id
       UNION ALL SELECT 'plan-' || id, "createdAt", 'PLAN', 'Remediation plan · ' || "engineVersion" FROM plans
       UNION ALL SELECT 'event-' || e.id, e.at, 'EXECUTION', e.type || ' · ' || x.action
         FROM "IncidentRemediationExecutionEvent" e JOIN "IncidentRemediationExecution" x ON x.id = e."executionId"

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from './components/ui/button'
 import type { Page } from './api'
@@ -102,7 +103,8 @@ function Signals({ path, source }: { path: string; source: Source }) {
 }
 
 type Analysis = { id: string; collectionId: string; createdAt: string; processorVersion: string }
-type Report = Analysis & { evidenceAnalysisId: string; state: string; promptVersion: string; schemaVersion: string }
+type Report = Analysis & { evidenceAnalysisId: string; state: string; promptVersion: string; schemaVersion: string
+  assessmentMode?: string; memoryId?: string | null }
 type FindingSet = Analysis & {
   stale: boolean | null; findings: {source:string;code:string}[]; limitations:string[]; truncated:boolean
 }
@@ -147,6 +149,11 @@ function AnalysisHistory({ base }: { base:string }) {
           const path = base + '/reports/' + report.id
           return <Fetch<Assessment> path={path}>{item => <>
             <Revision item={item} />
+            {item.assessmentMode && <div className="flex flex-wrap gap-3">
+              <strong>{item.assessmentMode === 'REUSED' ? 'Verified reuse' : item.assessmentMode === 'ASSISTED' ? 'Memory-assisted RCA' : 'Fresh RCA'}</strong>
+              <Link className="action-link" to={base + '/memory'}>Retrieval history</Link>
+              {item.memoryId && <Link className="action-link" to={'/memory?q=' + encodeURIComponent(item.memoryId)}>Historical source</Link>}
+            </div>}
             <div className="muted">Analysis {item.evidenceAnalysisId} · Schema {item.schemaVersion}</div>
             {item.result ? <>
               <section className="ev-note"><strong>{item.result.assessment}</strong><p>{item.result.summary}</p></section>

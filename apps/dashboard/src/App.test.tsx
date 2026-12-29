@@ -12,6 +12,17 @@ afterEach(() => {
   localStorage.clear()
 })
 
+it('keeps exact searches separate from completed bypasses on connected memory reads', async () => {
+  const get = show('/memory', {
+    page: 1, total: 0, limit: 8, items: [],
+    stats: { active: 0, invalidated: 0, exact: 7, similar: 4, none: 2, avoided: 3 },
+  })
+  expect(await screen.findByText('No verified recoveries on this page')).toBeVisible()
+  expect(screen.getByText('LLM calls avoided').parentElement).toHaveTextContent('3')
+  expect(screen.getByText('Retrieval outcomes · 13 searches')).toBeVisible()
+  expect(get.mock.calls[0][0]).toBe('/api/v1/dashboard/memory?page=1&limit=8')
+})
+
 it('polls active incident views once per minute and stops after unmount', async () => {
   vi.useFakeTimers()
   const records = { items: [], page: 1, limit: 15, total: 0 }

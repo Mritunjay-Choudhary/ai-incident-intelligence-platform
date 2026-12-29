@@ -57,6 +57,24 @@ describe("dashboard HTTP with disposable embedded PostgreSQL", () => {
     assert.equal(result.recent.find(row => row.status === "RESOLVED").title, "[redacted]");
   });
 
+  test("memory reads require authorization, reject writes and bound query inputs", async () => {
+    for (const path of ["/memory", incident + "/memory"]) {
+      await get(path, 403, { headers: {} });
+      await get(path, 405, { method: "POST" });
+    }
+    await get("/incidents/bad/memory", 400);
+    await get("/incidents/" + randomUUID() + "/memory", 404);
+    await get(incident + "/memory?q=x", 400);
+    for (const arg of ["limit=51", "page=0", "q=x&q=y", "q=%00", "q=" + "x".repeat(101), "unknown=x"]) {
+      await get("/memory?" + arg, 400);
+    }
+    assert.deepEqual(await get("/memory?q=%25"), {
+      items: [], total: 0, page: 1, limit: 20,
+      stats: { active: 0, invalidated: 0, exact: 0, similar: 0, none: 0, avoided: 0 },
+    });
+    assert.deepEqual(await get(incident + "/memory"), { searches: [] });
+  });
+
   test("bounded pagination, tie breaks, literal search, filters and enum ordering", async () => {
     for (const arg of ["limit=51", "page=0", "page=1.5", "status=invalid", "order=random", "sort=title",
       "severity=HIGH&severity=LOW", "q=%00", "extra=x"]) await get("/incidents?" + arg, 400);

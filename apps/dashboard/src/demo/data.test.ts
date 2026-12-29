@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import type { Page } from '../api'
 import type { Metric, Trace } from '../evidence/Signals'
-import { audit, executions, featuredIncidents, incidents, plans, records } from './data'
+import { audit, executions, featuredIncidents, incidents, memories, memoryExamples, plans, records, searches } from './data'
+import type { MemoryPage, Search } from '../memoryTypes'
 import { demoReader } from './reader'
 
 type Context = { collectionId: string; status: string; windowStart: string; windowEnd: string }
@@ -72,9 +73,59 @@ it('keeps remediation history joined to its demo plan, execution and incident', 
 })
 
 it('uses synthetic identifiers and omits backend connection and credential fields', () => {
-  const fixture = JSON.stringify({ incidents, records, plans, executions, audit })
+  const fixture = JSON.stringify({ incidents, records, plans, executions, audit, memories, searches: [...searches.values()] })
   const uuids = fixture.match(/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/gi) ?? []
   expect(uuids).not.toHaveLength(0)
   expect(uuids.every(id => /^23010000-0000-4000-8000-0+\d{1,2}$/.test(id))).toBe(true)
   expect(fixture).not.toMatch(/(?:https?|postgres(?:ql)?|redis):\/\/|"(?:authorization|csrfToken|password|apiKey)":|Bearer /i)
+})
+
+it('filters verified history locally without changing global statistics or mutating the corpus', async () => {
+  const page = await read<MemoryPage>('/memory?limit=1&q=5xx')
+  expect(page.total).toBe(2)
+  expect(page.items).toHaveLength(1)
+  expect(page.stats).toEqual({ active: 2, invalidated: 1, exact: 1, similar: 1, none: 2, avoided: 1 })
+  expect(await read('/memory?q=5xx&limit=1&page=2')).toMatchObject({ items: [{ invalidated: true }] })
+  const [first] = page.items
+  first.sources.length = 0
+  expect(await read('/memory?q=' + first.id)).toMatchObject({
+    total: 1, items: [{ metric: '5xx_per_second', sources: ['metrics', 'traces'] }],
+  })
+  for (const suffix of ['?limit=51', '?page=0', '?q=' + 'x'.repeat(101), '?q=a&q=b', '/embed']) {
+    await expect(read('/memory' + suffix)).rejects.toThrow()
+  }
+})
+
+it('joins simulated decisions to plans, timeline, verified recoveries and current citations', async () => {
+  const { items } = await read<MemoryPage>('/memory')
+  for (const memory of items) {
+    expect(executions.find(row => row.incidentId === memory.incidentId)).toMatchObject({
+      action: memory.action, recovery: 'SYMPTOM_BELOW_THRESHOLD', updatedAt: memory.verifiedAt,
+    })
+    if (memory.threshold == null) throw new Error('Missing simulated threshold')
+    expect(memory.before).toBeGreaterThan(memory.threshold)
+    expect(memory.after).toBeLessThanOrEqual(memory.threshold)
+  }
+  for (const { id } of memoryExamples) {
+    const path = '/incidents/' + id
+    const { searches: [search] } = await read<{ searches: Search[] }>(path + '/memory')
+    expect(plans.find(plan => plan.incidentId === id)).toMatchObject({ assessmentMode: search.mode, memoryId: search.memoryId })
+    expect((await read<Page<{ type: string }>>(path + '/timeline')).items).toContainEqual(
+      expect.objectContaining({ type: 'RETRIEVAL', at: search.createdAt }),
+    )
+    if (search.memoryId) {
+      const origin = items.find(item => item.id === search.memoryId)!
+      expect(origin.incidentId).not.toBe(id)
+      expect(origin.verifiedAt < search.createdAt).toBe(true)
+      expect(origin.invalidated).toBe(false)
+      expect(executions.some(item => item.incidentId === id)).toBe(false)
+    }
+    const { items: [report] } = await read<Page<Report>>(path + '/reports')
+    for (const claim of [...report.result.symptoms, ...report.result.supportedConclusions]) {
+      for (const ref of claim.evidenceIds) {
+        expect(await read(path + '/reports/' + report.id + '/citations/' + ref)).toMatchObject({ status: 'RESOLVED' })
+      }
+    }
+  }
+  expect(await read(partial + '/memory')).toEqual({ searches: [] })
 })

@@ -14,6 +14,7 @@ import { demoMode, useApi, type Incident, type Page } from './api'
 import { Badge, Empty, Pages, Result, time } from './shared'
 import { Button } from './components/ui/button'
 import { History } from './History'
+import { MemoryDecisions } from './Memory'
 import { featuredIncidents } from './demo/data'
 
 const ActivityChart = lazy(() => import('./ActivityChart'))
@@ -293,6 +294,8 @@ function LinkedRecords({ id, timeline }: { id: string; timeline: boolean }) {
                     <div>
                       <Badge value={item.type} />
                       <p className="mt-1">{item.description}</p>
+                      {item.type === 'RETRIEVAL' && <Link className="action-link" to={'/incidents/' + id + '/memory'}>Inspect matches</Link>}
+                      {item.type === 'MEMORY' && <Link className="action-link" to={'/memory?q=' + id}>View memory records</Link>}
                     </div>
                   </>
                 ) : (
@@ -324,6 +327,7 @@ const tabs = {
   logs: 'Logs',
   traces: 'Traces',
   analysis: demoMode ? 'RCA & pipeline' : 'AI analysis',
+  memory: 'Memory',
   remediation: 'Remediation',
   timeline: 'Timeline',
 }
@@ -391,6 +395,8 @@ export function Detail() {
                 </section>
               ) : tab === 'alerts' || tab === 'timeline' ? (
                 <LinkedRecords id={id} timeline={tab === 'timeline'} />
+              ) : tab === 'memory' ? (
+                <MemoryDecisions id={id} />
               ) : tab === 'remediation' ? (
                 <History view="plans" incidentId={id} />
               ) : tab === 'analysis' || tab === 'metrics' || tab === 'traces' || tab === 'logs' ? (

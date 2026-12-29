@@ -1,18 +1,43 @@
 import type { DashboardReader } from '../dataAccess'
 import type { Incident, Page } from '../api'
 import type { Summary } from '../Incidents'
-import { activityEnd, audit, executions, incidents, plans, records } from './data'
+import { activityEnd, audit, executions, incidents, memories, plans, records, searches } from './data'
 
 const severityOrder = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
 const activeStatuses = ['OPEN', 'FIRING', 'ACKNOWLEDGED']
 const incidentById = new Map(incidents.map(incident => [incident.id, incident]))
 
-function paginate<T>(items: readonly T[], params: URLSearchParams): Page<T> {
+function paginate<T>(items: readonly T[], params: URLSearchParams, maxPage = 1000): Page<T> {
   const page = Number(params.get('page') ?? 1)
   const limit = Number(params.get('limit') ?? 20)
-  if (!Number.isSafeInteger(page) || page < 1 || page > 1000 ||
+  if (!Number.isSafeInteger(page) || page < 1 || page > maxPage ||
       !Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new Error('400')
   return { items: items.slice((page - 1) * limit, page * limit), page, limit, total: items.length }
+}
+
+function listMemory(params: URLSearchParams) {
+  for (const [key, value] of params) {
+    if (!['page', 'limit', 'q'].includes(key) || params.getAll(key).length > 1 ||
+      !value.trim() || value.length > 100 || /[\x00-\x1f\x7f]/.test(value) ||
+      (key !== 'q' && !/^[1-9]\d*$/.test(value))) throw new Error('400')
+  }
+  if (Number(params.get('limit')) > 50) throw new Error('400')
+  const term = params.get('q')?.trim().toLowerCase() ?? ''
+  const items = memories.filter(row => [
+    row.id, row.incidentId, 'payment-service', row.action, row.action.replaceAll('_', ' '),
+    row.metric, '/api/payments', ...row.sources,
+  ].join(' ').toLowerCase().includes(term))
+  const decisions = [...searches.values()]
+  const count = (classification: string) => decisions.filter(row => row.classification === classification).length
+  const invalidated = memories.filter(row => row.invalidated).length
+  return {
+    ...paginate(items, params, 10000),
+    stats: {
+      active: memories.length - invalidated, invalidated, exact: count('EXACT_MATCH'),
+      similar: count('SIMILAR_MATCH'), none: count('NO_MATCH'),
+      avoided: decisions.filter(row => row.mode === 'REUSED').length,
+    },
+  }
 }
 
 function listIncidents(params: URLSearchParams) {
@@ -79,6 +104,7 @@ function read(path: string) {
   const [pathname, query] = path.split('?', 2)
   const params = new URLSearchParams(query)
   if (pathname === '/overview') return overview()
+  if (pathname === '/memory') return listMemory(params)
   if (pathname === '/incidents') return listIncidents(params)
   const incidentId = params.get('incidentId')
   const executionId = params.get('executionId')
@@ -93,6 +119,11 @@ function read(path: string) {
   if (!match || !incident) throw new Error('404')
   const section = match[2]
   if (!section) return incident
+  if (section === 'memory') {
+    if (params.size) throw new Error('400')
+    const search = searches.get(incident.id)
+    return { searches: search ? [search] : [] }
+  }
   const key = '/incidents/' + incident.id + '/' + section
   const value = Object.hasOwn(records, key) ? records[key] : undefined
   if (['alerts', 'timeline', 'contexts', 'analyses', 'reports'].includes(section)) {

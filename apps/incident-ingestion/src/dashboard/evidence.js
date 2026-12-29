@@ -169,6 +169,7 @@ function sourcePage(snapshot, source, { level, q }, pagination) {
 
 const analysisMeta = { id: true, collectionId: true, createdAt: true, processorVersion: true };
 const reportMeta = {
+  assessmentMode: true, memoryId: true,
   id: true, evidenceAnalysisId: true, createdAt: true, state: true, promptVersion: true, schemaVersion: true,
 };
 const context = { select: {
@@ -184,6 +185,7 @@ function metadata(row) {
     id, createdAt, collectionId, processorVersion: safeText(processorVersion, 48),
     ...(evidenceAnalysisId && {
       evidenceAnalysisId, state, promptVersion: safeText(promptVersion, 48), schemaVersion: safeText(schemaVersion, 48),
+      assessmentMode: row.assessmentMode, memoryId: row.memoryId,
     }),
   };
 }

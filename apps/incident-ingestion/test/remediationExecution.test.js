@@ -198,6 +198,53 @@ test("a crashed retrieval owner cannot publish and an obsolete plan cannot justi
 test("an assisted provider returning historical citations incurs quota but cannot produce a plan",
   async () => exerciseForeignCitation(prisma, capture));
 
+test("memory reads distinguish matching from reuse and expose only bounded historical facts", async t => {
+  const app = express();
+  app.use(dashboardRouter(prisma, { token: adminToken, users: "", mutationsEnabled: false, requireAccounts: false }));
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const read = async path => {
+    const response = await fetch("http://127.0.0.1:" + server.address().port + path,
+      { headers: { authorization: "Bearer " + adminToken } });
+    assert.equal(response.status, 200, path);
+    const body = await response.text();
+    assert.doesNotMatch(body, /claimToken|contentHash|queryHash|approvalDigest|simulatorInstance|operator|INJECTION_CANARY/);
+    return JSON.parse(body);
+  };
+  const initial = await read("/memory");
+  await exerciseReuse(prisma, capture);
+  const page = await read("/memory?q=5XX&limit=8");
+  assert.ok(page.items.length && page.items.length <= 8);
+  assert.equal(page.stats.avoided, initial.stats.avoided + 1);
+  assert.equal(page.stats.exact, initial.stats.exact + 1);
+  assert.equal(page.stats.invalidated, initial.stats.invalidated + 1);
+  const reused = await prisma.incidentRootCauseAnalysis.findFirstOrThrow({
+    where: { assessmentMode: "REUSED" }, orderBy: { createdAt: "desc" },
+    select: { memoryId: true, evidenceAnalysis: { select: { context: { select: { incidentId: true } } } } },
+  });
+  const incidentId = reused.evidenceAnalysis.context.incidentId;
+  const path = "/incidents/" + incidentId;
+  const [memory] = (await read("/memory?q=" + reused.memoryId)).items;
+  assert.equal(memory.invalidated, true);
+  assert.equal(memory.metric, "5xx_per_second");
+  assert.ok(memory.before > memory.threshold && memory.after <= memory.threshold && memory.requests > 0);
+  assert.ok(memory.validation.length && memory.sources.includes("logs"));
+  const [search] = (await read(path + "/memory")).searches;
+  assert.equal(search.mode, "REUSED");
+  assert.equal(search.memoryId, memory.id);
+  const [report] = (await read(path + "/reports")).items;
+  assert.equal(report.assessmentMode, "REUSED");
+  assert.equal(report.memoryId, memory.id);
+  assert.ok(search.candidates.some(c => c.id === memory.id && c.fingerprint && c.score > 0));
+  assert.ok((await read(path + "/timeline")).items.some(item => item.type === "RETRIEVAL"));
+  const [plan] = (await read("/plans?incidentId=" + incidentId)).items;
+  assert.equal(plan.assessmentMode, "REUSED");
+  assert.equal(plan.memoryId, memory.id);
+  assert.equal((await read("/incidents/" + memory.incidentId + "/memory")).searches.length, 0);
+  assert.equal((await read("/memory?q=%25")).total, 0);
+});
+
 test("applies both catalog actions with exact approval and independently verifies fresh recovery", async () => {
   for (const name of ["http-errors", "latency"]) {
     const input = await seed(name);

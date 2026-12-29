@@ -5,6 +5,7 @@
   "outputDirectory": "dist-demo",
   "rewrites": [
     { "source": "/dashboard", "destination": "/index.html" },
+    { "source": "/memory", "destination": "/index.html" },
     { "source": "/incidents", "destination": "/index.html" },
     { "source": "/incidents/:path*", "destination": "/index.html" },
     { "source": "/plans", "destination": "/index.html" },

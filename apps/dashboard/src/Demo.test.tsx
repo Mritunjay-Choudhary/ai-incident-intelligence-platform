@@ -67,6 +67,20 @@ it('restricts the optional source link to a plain HTTPS GitHub repository', () =
   ]) expect(githubRepositoryUrl(value)).toBeUndefined()
 })
 
+it('traces similar history to current citations and a separate source offline', async () => {
+  show('/memory')
+  expect(await screen.findByText('3 records')).toBeVisible()
+  fireEvent.click(screen.getByRole('link', { name: 'Similar match' }))
+  expect(await screen.findByText(/Assisted RCA ·/)).toBeVisible()
+  expect(screen.getByText('0.960')).toBeVisible()
+  expect(screen.getByText(/Reuse denied/)).toBeVisible()
+  fireEvent.click(screen.getByRole('link', { name: 'Review current citations' }))
+  expect(await screen.findByText('Memory-assisted RCA')).toBeVisible()
+  fireEvent.click(screen.getByRole('link', { name: 'Historical source' }))
+  expect(await screen.findByText(/1 record matching/)).toBeVisible()
+  expect(screen.getByText('Payment p95 latency')).toBeVisible()
+})
+
 it('paginates and searches incident records while offline', async () => {
   show('/incidents')
   expect(await screen.findByRole('link', { name: 'Checkout HTTP 500 errors' })).toBeVisible()

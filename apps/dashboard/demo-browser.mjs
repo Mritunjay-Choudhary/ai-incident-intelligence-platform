@@ -26,7 +26,7 @@ const config = JSON.parse(await readFile(new URL('./vercel.json', import.meta.ur
 assert.equal(config.buildCommand, 'npm run build:demo')
 assert.equal(config.outputDirectory, 'dist-demo')
 assert.deepEqual(config.rewrites.map(({ source }) => source).sort(), [
-  '/audit', '/dashboard', '/executions', '/incidents', '/incidents/:path*', '/plans',
+  '/audit', '/dashboard', '/executions', '/incidents', '/incidents/:path*', '/memory', '/plans',
 ])
 assert.ok(config.rewrites.every(rewrite => rewrite.destination === '/index.html'))
 assert.equal(config.headers.length, 1)
@@ -125,6 +125,9 @@ try {
   await architecture.getByText('Job delivery', { exact: true }).waitFor()
   await page.setViewportSize({ width: 768, height: 1024 })
   await checkLayout('tablet architecture, dark')
+  await architecture.getByRole('button', { name: 'Memory', exact: true }).click()
+  await architecture.getByRole('button', { name: 'Incident memory' }).first().click()
+  await architecture.getByText(/Fingerprints, full-text scores/).waitFor()
   await architecture.getByRole('button', { name: 'Respond', exact: true }).click()
   await architecture.getByRole('button', { name: 'Gemini / RCA provider' }).click()
   await architecture.getByText('Optional external service', { exact: true }).waitFor()
@@ -142,6 +145,11 @@ try {
   await workflow.getByRole('button', { name: 'Approval', exact: true }).click()
   await workflow.getByText('Step 9 of 11', { exact: true }).waitFor()
 
+  const comparison = page.getByRole('region', { name: 'Incident memory replay' })
+  for (const [name, outcome] of [['Recurrence', 'Validated reuse'], ['Similar symptoms', 'RAG-assisted RCA'], ['Novel incident', 'Fresh RCA']]) {
+    await comparison.getByRole('button', { name }).click()
+    await comparison.getByRole('heading', { name: outcome }).waitFor()
+  }
   const guide = page.getByRole('region', { name: 'Guided incident replay' })
   await guide.getByText('HighPaymentServiceErrorRate', { exact: true }).waitFor()
   await guide.getByRole('button', { name: 'Next step' }).click()
@@ -170,6 +178,18 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.locator('.recharts-surface').first().waitFor()
   await checkLayout('mobile dashboard chart, dark')
+  await page.goto(origin + '/memory')
+  await page.getByText('3 records', { exact: true }).waitFor()
+  await checkLayout('mobile memory library, dark')
+  await page.getByLabel('Search knowledge records').fill('5xx')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await page.getByText(/2 records matching/).waitFor()
+  await page.getByRole('link', { name: 'Exact reuse' }).click()
+  await page.reload()
+  await page.getByText(/Verified reuse ·/).waitFor()
+  await page.getByText(/Excluded · invalidated/).waitFor()
+  await checkLayout('mobile reuse, dark')
+  await page.goto(origin + '/dashboard')
   await page.getByRole('link', { name: 'Payment latency and recovery' }).click()
   await page.getByRole('heading', { name: 'Prometheus metrics' }).waitFor()
   await page.getByText('Sample values').click()
@@ -202,7 +222,7 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), tab)
   }
   await page.goto(origin + '/plans')
-  await page.getByText('PROPOSE_DISABLE_SIMULATED_ERROR', { exact: true }).waitFor()
+  await page.getByText('PROPOSE_DISABLE_SIMULATED_ERROR', { exact: true }).first().waitFor()
   assert.equal(await page.getByRole('button', { name: /Request execution|Confirm execution|Sign in|Approve/ }).count(), 0)
   await page.goto(origin + '/incidents/23010000-0000-4000-8000-000000000003/analysis')
   await page.getByText('Partial evidence', { exact: true }).waitFor()

@@ -2,6 +2,8 @@
 
 ## Resume bullets
 
+- Built a searchable incident memory dashboard backed by PostgreSQL and pgvector. Verified 24/24 controlled retrieval decisions across two payment symptoms with zero unsafe exact matches in 20 ineligible scenarios. [Evaluation limits](acceptance/milestone-24-4.md)
+
 - Built a Node.js incident intelligence platform and React/TypeScript dashboard that turn Alertmanager notifications into persisted incidents and correlate Prometheus metrics, Loki logs, and Jaeger traces in a shared evidence window.
 - Implemented a transactional PostgreSQL Outbox and BullMQ delivery with deterministic job IDs, lease fencing, and bounded retries that preserve successful evidence during partial failures.
 - Designed an audited simulator remediation workflow with independent approval, explicit execution confirmation, and receipt-based reconciliation for uncertain outcomes.
@@ -10,6 +12,15 @@
 Optional quantified bullet for an engineering-focused resume:
 
 - Verified alert processing through two persisted recommendations in 22.862 seconds from Outbox creation in an isolated Compose smoke test using an offline RCA fixture. The same run confirmed that replayed jobs preserved the existing artifacts. [Verification](PROJECT_PROGRESS.md#milestone-2226--final-reliability-acceptance)
+
+## Incident memory walkthrough
+
+Use the [local portfolio build](../README.md#run-the-portfolio-demo) for this extension. The hosted release predates the local memory changes.
+
+1. In **Incident memory replay**, compare **First occurrence** and **Recurrence**. Explain why verified recovery and new corroboration permit a new assessment without calling the provider. The replay uses simulated calls.
+2. Select **Similar symptoms** and **Novel incident**. The former supplies a small comparison to the provider. The latter omits history entirely. Both require fresh analysis of current evidence.
+3. Follow **Explore incident memory**, search for `5xx` and inspect the invalidated record. Open **Exact reuse** to see a high-scoring excluded candidate alongside the selected one. Follow **Review current citations**, then **Historical source** to explain the separate evidence chains.
+4. Open **Similar match**. A cosine of 0.96 in this simulated example cannot replace independent corroboration. Show the remediation plan and the fresh approval requirement. Close with the measured local results in **Verification** and their two-symptom scope.
 
 ## 75-second project demo
 

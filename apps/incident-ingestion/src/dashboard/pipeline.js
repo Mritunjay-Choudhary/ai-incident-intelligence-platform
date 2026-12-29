@@ -103,6 +103,8 @@ export function readPipeline(prisma, incidentId) {
       const analysis = await readStage("ANALYSIS");
       if (analysis) stages.ANALYSIS = analysis;
       if (analysis?.state === "COMPLETED" && analysis.resultId) {
+        const retrieval = await readStage("RETRIEVAL", analysis.resultId);
+        if (retrieval) stages.RETRIEVAL = retrieval;
         const rca = await readStage("RCA", analysis.resultId);
         if (rca) stages.RCA = rca;
         if (rca?.state === "COMPLETED" && rca.resultId) {

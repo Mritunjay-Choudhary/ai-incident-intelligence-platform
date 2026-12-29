@@ -186,7 +186,7 @@
 .showcase-footer p { color: var(--muted-foreground); }
 .showcase-stack summary { font-weight: 650; }
 .showcase-stack dl {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin-top: 14px;
 }
 .showcase-stack dt { font-weight: 650; }
@@ -241,6 +241,22 @@
   font-size: 12px;
   font-weight: 650;
 }
+.memory-decision {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(120px, .48fr);
+  gap: 18px;
+  align-items: start;
+}
+.memory-decision h3 { margin-block: 4px; font-size: 17px; }
+.memory-decision p { color: var(--muted-foreground); }
+.memory-calls {
+  background: color-mix(in srgb, var(--primary) 8%, var(--card));
+  padding: 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.memory-calls strong { display: block; color: var(--primary); font-size: 32px; line-height: 1.2; }
 .guide-record {
   padding: 11px 13px;
   background: var(--muted);
@@ -261,11 +277,14 @@
 }
 .showcase-footer-inner { flex-wrap: wrap; }
 @media (max-width: 800px) {
+  .memory-decision { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .memory-calls { display: flex; align-items: center; gap: 10px; }
   .showcase-hero { grid-template-columns: minmax(0, 1fr); }
   .showcase-title-break { display: none; }
   .showcase-stack dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
+  .memory-steps button { overflow-wrap: anywhere; padding-inline: 6px; }
   .showcase-bar { position: static; }
   .showcase-bar-inner {
     display: grid;
