@@ -92,13 +92,15 @@ export function Verification() {
       <div className="engineering-verification-notes">
         <div>
           <h3>Failure cases exercised</h3>
-          <p>All 263 ingestion tests passed on disposable PostgreSQL. Checks included worker lease loss, interrupted writes, misleading similarity, stale policies, historical prompt injection, invalidation after approval and uncertain dispatch.</p>
+          <p>All 265 ingestion tests passed on disposable PostgreSQL. Checks included worker lease loss, interrupted writes, misleading similarity, stale policies, historical prompt injection, invalidation after approval and uncertain dispatch.</p>
+          <h3>Milestone 24.6 · Simulator acceptance</h3>
+          <p>Real payment traffic, metrics, logs and traces confirmed recovery in an isolated simulator. A repeat latency spike with a matching trace required zero mock provider calls and a new approval. Slow traces without a metric increase triggered one assisted call.</p>
         </div>
         <div>
           <h3>Outstanding limitations</h3>
           <ul>
-            <li>These controlled results cover two symptom families. The provider, simulator and telemetry were mocked. Production accuracy, latency and cost remain unmeasured.</li>
-            <li>The memory showcase has been checked locally. Hosted verification is pending.</li>
+            <li>The 24.4 evaluation used two symptom families with mocked telemetry and simulator responses. Production accuracy, latency and cost remain unmeasured.</li>
+            <li>The public replay uses bundled examples. It has no connection to the private incident database.</li>
             <li>Final live Gemini evaluation is deferred. The portfolio uses mocked RCA, curated test records and reconstructed samples.</li>
             <li>The first capture fixes the evidence window, so late telemetry can be absent. A simulator restart can erase the receipt needed to confirm an uncertain execution.</li>
           </ul>

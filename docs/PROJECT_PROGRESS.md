@@ -2,6 +2,12 @@
 
 ## Current verification status
 
+### Milestone 24.6 — Incident memory release
+
+The [acceptance report](acceptance/milestone-24-6.md) records four decisions from isolated simulator traffic. Corroborated latency recurrence required zero provider invocations and a new approval. All 336 automated tests passed, along with both Chrome suites, both production builds and nine accessibility checks.
+
+The two reviewed Neon migrations were deployed. All 14 checksums matched the applied files, Prisma reported no drift and 154 pre-existing application rows passed the integrity comparison. Private capture is enabled locally. Automatic external RCA stays off. The static portfolio remains independent of private services. [Recovery and disable procedure](LOCAL_OPERATIONS.md#memory-release-recovery)
+
 ### Milestone 24.5 — Incident Memory dashboard and RAG portfolio showcase
 
 The connected and offline dashboards share a searchable `/memory` page and an incident Memory tab. Search decisions, exclusions, scores and the completed assessment route appear separately. Plans and reports link to historical records while citations resolve against the current incident. The dedicated [read-only API](ARCHITECTURE.md#connected-dashboard) requires dashboard authorization. No new migration or write permission is needed.

@@ -2,7 +2,7 @@
 
 Signal turns payment-service alerts into evidence-backed incident investigations. It collects metrics, logs and traces around the same incident window and links findings to their sources. A separate, human-approved workflow can disable a scoped fault in an isolated payment simulator and record the outcome.
 
-[Hosted demo](https://signal-incident-intelligence.vercel.app/) | [Run locally](#run-the-portfolio-demo) | [Architecture](docs/ARCHITECTURE.md) | [Release acceptance](docs/acceptance/milestone-23-4.md) | [Demo script and resume bullets](docs/PORTFOLIO.md)
+[Hosted demo](https://signal-incident-intelligence.vercel.app/) | [Incident Memory](https://signal-incident-intelligence.vercel.app/memory) | [Run locally](#run-the-portfolio-demo) | [Architecture](docs/ARCHITECTURE.md) | [Release acceptance](docs/acceptance/milestone-24-6.md) | [Demo script and resume bullets](docs/PORTFOLIO.md)
 
 ## What Signal does
 
@@ -30,7 +30,12 @@ flowchart LR
         Jaeger --> Worker
         Worker -->|snapshots + stage handoff| PG
         PG --> Pipeline["Analysis, optional retrieval, RCA, recommendation"]
-        PG -->|verified memories| Encoder["Local MiniLM worker"]
+        Pipeline --> Policy["Policy and fresh human approval"]
+        Policy -->|scoped correction| Pay
+        Pay --> Receipt["Receipt and traffic-backed recovery"]
+        Prom --> Receipt
+        Receipt -->|verified memory and pending job| PG
+        PG -->|due jobs| Encoder["Host MiniLM batch"]
         Encoder -->|384-dimensional vectors| PG
         Pipeline -->|stored results| PG
         UI["Connected dashboard"] --> Proxy["Same-origin proxy"] --> API
@@ -99,14 +104,14 @@ Open [the connected dashboard](http://127.0.0.1:5173). External RCA and remediat
 
 The [local 24.4 evaluation](docs/acceptance/milestone-24-4.md) classified 24/24 controlled cases correctly, with 10 required abstentions and zero unsafe exact matches among 20 ineligible cases. Median retrieval was 1.13 seconds across two payment symptom families. The encoder and database ran locally. Mocked provider calls cannot establish production latency or savings.
 
-The connected dashboard reads existing records through [authorized read-only endpoints](docs/ARCHITECTURE.md#connected-dashboard). Capture and automated retrieval remain [opt-in](docs/LOCAL_OPERATIONS.md#local-memory-operations). The memory showcase has been tested locally. The release results below describe the earlier hosted version.
+The connected dashboard reads existing records through [authorized read-only endpoints](docs/ARCHITECTURE.md#connected-dashboard). Capture and automated retrieval remain [opt-in](docs/LOCAL_OPERATIONS.md#local-memory-operations). In the [24.6 simulator run](docs/acceptance/milestone-24-6.md), a corroborated recurrence used zero mock provider calls. A fresh approval was still required. The public replay uses simulated records.
 
 | Check | Release result |
 | --- | --- |
-| Hosted portfolio | All seven acceptance groups passed, covering deep links, desktop, tablet and mobile layouts, GitHub navigation, HTTPS headers and CSP. The loaded dashboard supported search, pagination and replay offline. Six read-only API probes returned 404. |
-| Automated regression | 56 dashboard, 241 ingestion, 3 simulator, and 7 configuration and fixture tests passed |
-| Browser | Standalone and connected Chrome suites passed. Seven axe scans passed across tested viewport and theme states. |
-| Database and build | Disposable PostgreSQL 17.12 reader smoke, Prisma validation, both dashboard production builds and both Compose configuration checks passed |
-| Release security | Redacted secret scans, four npm lockfile audits and local static-bundle, routing and CSP checks passed |
+| Hosted portfolio | [Original hosted acceptance](docs/acceptance/milestone-23-4.md) covered offline replay, deep links, HTTPS headers and CSP. |
+| Automated regression | 61 dashboard, 265 ingestion, 3 simulator and 7 configuration and fixture tests passed |
+| Browser | Standalone and connected Chrome suites passed, including nine axe scans across viewport and theme states. |
+| Database and build | Clean install and upgrade passed. Neon reached 14 migrations with 154 historical rows preserved. Both production builds and Compose checks passed. |
+| Release security | Redacted secret scans, five npm lockfile audits and local static bundle, routing and CSP checks passed |
 
 Initial hosted loads require access to Vercel to download the static assets. Preview deployment protection, hosted performance across regions, a fresh live private Compose smoke and container-image scans remain outside the verified scope. Final live Gemini evaluation remains deferred. The public demo uses mocked RCA, and the private remediation catalog is scoped to the payment simulator. [Local acceptance details](docs/acceptance/milestone-23-3.md) | [Project progress](docs/PROJECT_PROGRESS.md)

@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Milestone 24.6
+
+- Compare the actual SQL bytes against the migration ledger before checking normalized line endings. The applied 24.1 file used mixed endings. Its working copy matched the stored checksum and its normalized content matched Git. Preserve the applied SQL in the recovery archive and leave migration history unchanged.
+- Measure the recurrence against a clean baseline. A slow trace can arrive while rolling p95 is falling. In that case the provider receives a comparison and policy still requires fresh evidence. [Simulator results](acceptance/milestone-24-6.md)
+- Keep the public release static and the local model explicit. Enabling capture does not authorize paid inference. The operator runs embedding batches separately and can disable capture without changing the schema.
+
 ## Milestone 24.4
 
 - Check origin compatibility before allocating ranks and again when consuming a result. The single-hit worker could otherwise fall back to fresh RCA when a retired plan displaced a compatible alternative. Retain the exclusion reason for review.

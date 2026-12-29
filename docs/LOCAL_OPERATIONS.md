@@ -135,6 +135,14 @@ Run `pg_isready` again if the container is still starting. The migration command
 
 The [memory foundation](ARCHITECTURE.md#verified-incident-memory) requires pgvector during migration. Native tests enable capture only on their injected controllers. For manual private verification set `INCIDENT_MEMORY_ENABLED=true` before execution and reconciliation. Check for one memory per execution and schema version and one PENDING embedding after successful traffic verification. The default is off.
 
+### Memory release recovery
+
+Before deployment, verify the direct and pooled targets, TLS identities, migration ledger, extension and absence of active writers. Save an encrypted recovery point outside Git. Compare canonical hashes of all original columns by table after deployment, along with Prisma status and the schema diff. [24.6 verification](acceptance/milestone-24-6.md)
+
+To disable memory, set `INCIDENT_MEMORY_ENABLED=false` in both private environment files, pause host embedding batches and replace the ingestion and context worker processes with the updated configuration. Leave automatic RCA off unless separately authorized. Inspect in-flight reservations and uncertain executions before retrying. Preserve all audit records and queued embeddings.
+
+The 24.6 snapshot under `%LOCALAPPDATA%\Signal\Recovery` is a gzip JSON archive protected with Windows DPAPI for the creating account. Keep the account recovery material secure. To rehearse recovery, use that account to unprotect the bytes with `ProtectedData.Unprotect` and `CurrentUser`, then decompress in private storage. Provision an empty isolated PostgreSQL database with pgvector. Use the archived migration SQL in order through 24.1 with Prisma. Retain the archived migration ledger for comparison. Load the application tables in foreign-key order using the archived column lists and bound values, preserving SQL nulls and text representations. Check sequence state, row counts and hashes against the manifest. Reapply later reviewed migrations only after verification. A production cutover requires a separate review. Never overwrite the original database or replay historical approvals.
+
 ### Local memory operations
 
 The [memory-assisted RCA worker](ARCHITECTURE.md#memory-assisted-rca) is off by default. Upgrade the database through `20261228200000_pipeline_memory_rca` and replace all old workers before enabling retrieval. Keep the same trusted `REMEDIATION_TARGET_PROFILE` on the worker and the execution service. Compose uses `compose` and reads `INCIDENT_MEMORY_ENABLED` from the root environment for both services. Standalone processes default to `local`. Capture can run with automatic RCA off.

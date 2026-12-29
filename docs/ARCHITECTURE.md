@@ -129,6 +129,27 @@ The dashboard reads collection leases, retry and finalization records, and downs
 
 ### Memory-assisted RCA
 
+```mermaid
+flowchart TD
+    E["Current evidence analysis"] --> R["Optional hybrid search and durable audit"]
+    R -->|eligible exact match| V["Revalidate recovery, policy and current citations"]
+    V -->|valid| A["New deterministic assessment"]
+    V -->|ineligible| F["Fresh RCA"]
+    R -->|similar| H["Bounded historical comparison and current evidence"]
+    H --> L["Provider and response validation"]
+    R -->|no match or unavailable| F
+    F --> L
+    A --> P["Deterministic recommendation policy"]
+    L --> P
+    P -->|eligible proposal| G["New request, independent approval and confirmation"]
+    G --> S["Simulator receipt and measured recovery"]
+    S -->|verified under traffic| M["Commit memory and pending embedding together"]
+    M --> B["Separate leased MiniLM batch"]
+    B -->|ready vector| R
+```
+
+The diagram shows the enabled private pipeline. Capture can run independently of provider automation. The [release exercise](acceptance/milestone-24-6.md) injected a mock provider and ran the encoder on the host. The standalone dashboard has no access to this pipeline.
+
 The [worker](../apps/incident-ingestion/src/workers/pipelineStages.js) schedules `RETRIEVAL` after analysis only with both `AUTO_RCA_ENABLED=true` and `INCIDENT_MEMORY_ENABLED=true` and a trusted target profile. Existing stages and manual RCA keep their original route. The worker asks [hybrid retrieval](#local-embeddings-and-hybrid-retrieval) for one hit. Local inference runs outside transactions. The search audit, selected hit, completion of the owned stage and creation of the RCA stage commit together. The retrieval result ID points to the search even on abstention. A search error before publication produces an audited `NO_MATCH`. Publication failures use stage recovery, with a final attempt to record abstention after the retry budget. A lost claim cannot publish a partial decision.
 
 The [assessment selector](../apps/incident-ingestion/src/rca/memory.js) checks the recorded first hit against its query, profile, model, embedding, content hash and compatible policy versions. It locks the source memory against concurrent invalidation, verifies the original approved action and traffic-backed recovery and rebuilds current evidence and the AI context from the latest snapshot.

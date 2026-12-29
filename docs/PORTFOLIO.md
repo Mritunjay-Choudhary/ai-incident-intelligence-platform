@@ -2,6 +2,8 @@
 
 ## Resume bullets
 
+- Verified incident reuse with real simulator traffic, Prometheus, Loki, Jaeger and local MiniLM. A corroborated recurrence skipped the mock RCA provider, while fresh approval remained mandatory. [Acceptance results](acceptance/milestone-24-6.md)
+
 - Built a searchable incident memory dashboard backed by PostgreSQL and pgvector. Verified 24/24 controlled retrieval decisions across two payment symptoms with zero unsafe exact matches in 20 ineligible scenarios. [Evaluation limits](acceptance/milestone-24-4.md)
 
 - Built a Node.js incident intelligence platform and React/TypeScript dashboard that turn Alertmanager notifications into persisted incidents and correlate Prometheus metrics, Loki logs, and Jaeger traces in a shared evidence window.
@@ -15,7 +17,7 @@ Optional quantified bullet for an engineering-focused resume:
 
 ## Incident memory walkthrough
 
-Use the [local portfolio build](../README.md#run-the-portfolio-demo) for this extension. The hosted release predates the local memory changes.
+Open the [Signal showcase](https://signal-incident-intelligence.vercel.app/) or [run the portfolio locally](../README.md#run-the-portfolio-demo). The browser uses a bundled dataset. The simulator measurements in the acceptance report are a separate experiment.
 
 1. In **Incident memory replay**, compare **First occurrence** and **Recurrence**. Explain why verified recovery and new corroboration permit a new assessment without calling the provider. The replay uses simulated calls.
 2. Select **Similar symptoms** and **Novel incident**. The former supplies a small comparison to the provider. The latter omits history entirely. Both require fresh analysis of current evidence.
